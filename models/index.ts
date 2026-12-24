@@ -170,6 +170,7 @@ export { PlatformMessagingSettings } from "./platform-messaging-settings.model";
 export { CronRun } from "./cron-run.model";
 export { ZeroResultSearch } from "./zero-result-search.model";
 export { PreorderWaitlist } from "./preorder-waitlist.model";
+export { StockAlert } from "./stock-alert.model";
 export { PosRegisterSession } from "./pos-register-session.model";
 export { PosQuickKeys } from "./pos-quick-keys.model";
 export { RiderProfile } from "./rider-profile.model";

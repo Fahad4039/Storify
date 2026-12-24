@@ -686,6 +686,7 @@ type BarcodePayload = Record<string, unknown> & { variants?: Record<string, unkn
 
 type StoredVariant = Record<string, unknown> & {
   _id?: unknown;
+  stock?: unknown;
   optionValues?: unknown;
   barcode?: string;
   locationInventory?: unknown[];
@@ -694,6 +695,7 @@ type StoredVariant = Record<string, unknown> & {
 type ExistingProduct = {
   inventoryFinanceGeneration?: number; updatedAt?: Date;
   _id: unknown;
+  stock?: number;
   vendorId?: unknown;
   slug?: string;
   status?: string;
@@ -1467,6 +1469,40 @@ async function updateProduct(
   // `findOneAndUpdate` skips the validate hook, so price ranges, the stock
   // roll-up and the search block are recomputed exactly as the PUT routes do.
   await syncProductAggregates(productId);
+  try {
+    const current = await Product.findById(productId)
+      .select("stock variants._id variants.stock")
+      .lean<{
+        stock?: number;
+        variants?: Array<{ _id?: unknown; stock?: number }>;
+      } | null>();
+    if (current) {
+      const { notifyStockAlertSubscribers } = await import(
+        "@/lib/products/stock-alerts"
+      );
+      if (existing.stock === 0 && Number(current.stock || 0) > 0) {
+        await notifyStockAlertSubscribers(productId);
+      }
+      const previousVariantStock = new Map(
+        (existing.variants || []).map((variant) => [
+          String(variant._id),
+          typeof variant.stock === "number" ? variant.stock : 0,
+        ]),
+      );
+      for (const variant of current.variants || []) {
+        const variantId = String(variant._id || "");
+        if (
+          variantId &&
+          (previousVariantStock.get(variantId) ?? 0) === 0 &&
+          Number(variant.stock || 0) > 0
+        ) {
+          await notifyStockAlertSubscribers(productId, variantId);
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Failed to process back-in-stock alerts after product import:", error);
+  }
   // Archiving or unpublishing a boosted product frees its booked positions,
   // the same as saving that change from the product form.
   await releaseBoostInventoryIfProductWentDark(productId, existing, updated);

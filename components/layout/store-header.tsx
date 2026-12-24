@@ -325,7 +325,7 @@ function StoreHeaderBar({
     [showVendorSignup, allLinkedMenus],
   );
   const { items: wishlistItems } = useWishlist();
-  const { storeName, logoUrl, darkModeLogoUrl, defaultLanguage } = useAppSettings();
+  const { storeName, logoUrl, darkModeLogoUrl, faviconUrl, defaultLanguage } = useAppSettings();
   const { isDark, setTheme } = useAppTheme();
   const { currency } = useCurrency();
   const { language, languages } = useLanguage();
@@ -2919,12 +2919,12 @@ function StoreHeaderBar({
               <div className="space-y-1.5 pb-1.5 pt-2.5">
                 {/* 3-Box Floating Glass Mobile Header (v3.2.6 — Zero legacy flash, adaptive ambient glow, product logo cycling) */}
                 <div className="mx-auto flex w-full items-center gap-2">
-                  {/* BOX 1 (Left Circle): Website Logo on Home/Subpages | Main + Store Logo cycling on Product Pages */}
+                  {/* BOX 1 (Left Circle): App Icon on Home/Subpages | App Icon + Store Logo cycling on Product Pages */}
                   {mobileShowLogo ? (
                     <MobileHeaderLogoOrb
                       locale={locale}
                       brandName={brandName}
-                      mainLogoUrl={currentLogoUrl}
+                      mainLogoUrl={faviconUrl || currentLogoUrl}
                       mainLogoAlt={headerLogoAlt || storeName || "Logo"}
                       vendorName={productHeaderContext?.vendorName}
                       vendorSlug={productHeaderContext?.vendorSlug}
@@ -2947,7 +2947,7 @@ function StoreHeaderBar({
                       "relative isolate flex min-w-0 flex-1 items-center rounded-full text-foreground",
                       mobileBoxMiddleHeight,
                       mobileGlassSurfaceClass,
-                      (mobileGlassy || mobileBgOpacity < 100) && "backdrop-blur-xl",
+                      (mobileGlassy || mobileBgOpacity < 100) && "backdrop-blur-md",
                     )}
                   >
                     {!mounted && !brandName ? (
@@ -2987,11 +2987,28 @@ function StoreHeaderBar({
                         isProductPage={isProductPage}
                         productContext={productHeaderContext}
                         enableProductContext={mobileProductContextHeader}
+                        websiteLogoUrl={currentLogoUrl}
+                        websiteLogoAlt={headerLogoAlt || brandName}
+                        headerVisible={mobileHeaderVisible}
                         cycleIntervalMs={Math.min(mobileCycleIntervalMs, 4800)}
                       />
                     ) : (
-                      <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-                        {mobileShowBrandName ? (
+                      <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2">
+                        {currentLogoUrl ? (
+                          <Link
+                            href={`/${locale}`}
+                            aria-label={headerLogoAlt || brandName}
+                            className="flex min-w-0 items-center justify-center"
+                          >
+                            <AppImage
+                              src={currentLogoUrl}
+                              alt={headerLogoAlt || brandName}
+                              width={140}
+                              height={32}
+                              className="h-7 w-auto max-w-[132px] object-contain"
+                            />
+                          </Link>
+                        ) : mobileShowBrandName ? (
                           <Link
                             href={`/${locale}`}
                             className="min-w-0 truncate text-[15px] font-extrabold tracking-tight leading-none"
@@ -3024,7 +3041,9 @@ function StoreHeaderBar({
                     actions={mobileActions}
                     isDark={isDark}
                     isProductPage={isProductPage}
-                    showShareButton={mobileShowShareButton}
+                    isVendorPage={/^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:vendors|store)\/[^/]+/i.test(pathname)}
+                    headerVisible={mobileHeaderVisible}
+                    showShareButton={mobileShowShareButton || /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:vendors|store)\/[^/]+/i.test(pathname)}
                     size={mobileSize}
                     glassy={mobileGlassy}
                     bgOpacity={mobileBgOpacity}

@@ -52,12 +52,24 @@ export function VendorFollowButton({
 
   const handleClick = async () => {
     if (!isAuthenticated) {
-      router.push(
-        buildLoginUrl(
-          locale,
-          currentBrowserPath() ?? `/${locale}/vendors/${slug}`,
-        ),
-      );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("storify:open-auth-sheet", {
+            detail: {
+              mode: "choose",
+              redirectTo: currentBrowserPath() ?? `/${locale}/vendors/${slug}`,
+              reason: "follow",
+            },
+          }),
+        );
+      } else {
+        router.push(
+          buildLoginUrl(
+            locale,
+            currentBrowserPath() ?? `/${locale}/vendors/${slug}`,
+          ),
+        );
+      }
       toast.info(labels.loginRequired);
       return;
     }
@@ -100,11 +112,17 @@ export function VendorFollowButton({
   return (
     <Button
       type="button"
-      variant={isFollowing ? "outline" : "default"}
+      variant="outline"
       onClick={handleClick}
       disabled={busy}
       aria-pressed={isFollowing}
-      className={cn("h-9 shrink-0", className)}
+      className={cn(
+        "h-10 shrink-0 rounded-full border border-border/55 px-5 font-semibold backdrop-blur-md shadow-sm transition-all active:scale-[0.96]",
+        isFollowing
+          ? "bg-foreground/10 text-foreground hover:bg-foreground/15"
+          : "bg-background/70 text-foreground hover:bg-background/90",
+        className,
+      )}
     >
       {busy ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

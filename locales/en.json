@@ -19330,7 +19330,7 @@
     },
     "secure": {
       "title": "Secure payment",
-      "text": "Online payments go through {gateways}. This store never sees your card number or wallet PIN."
+      "text": "Online payments go through Reliable Gateways This store never see your card number or wallet PIN."
     },
     "cod": {
       "title": "Cash on delivery",
@@ -19342,12 +19342,12 @@
     },
     "refund": {
       "title": "Refund if something's wrong",
-      "window": "Damaged, wrong item or not as described? Return it within {days, plural, one {# day} other {# days}} for a refund.",
+      "window": "Damaged, wrong item or not as described? Return it within {days} days for a refund.",
       "anyTime": "Damaged, wrong item or not as described? Return it for a refund."
     },
     "sellerHold": {
       "title": "Seller paid later",
-      "window": "When you pay online, the seller is paid only after your {days, plural, other {#-day}} return window closes.",
+      "window": "When you pay online, the seller is paid only after your {days}-day return window closes.",
       "cap": "When you pay online, the seller is paid only {days, plural, one {# day} other {# days}} after delivery."
     }
   }

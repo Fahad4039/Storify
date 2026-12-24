@@ -768,6 +768,47 @@ type StockAfterMovement = {
   variants?: Array<{ _id?: unknown; stock?: number }>;
 };
 
+async function notifyStockAlertsAfterRestock(
+  lines: InventoryAdjustmentLine[],
+  products: StockAfterMovement[],
+): Promise<void> {
+  try {
+    const productDeltas = new Map<string, number>();
+    const variantDeltas = new Map<string, number>();
+    for (const line of lines) {
+      const productId = String(line.productId || "");
+      if (!productId || !Number.isFinite(line.quantity) || line.quantity <= 0) continue;
+      productDeltas.set(productId, (productDeltas.get(productId) || 0) + line.quantity);
+      if (line.variantId) {
+        const key = `${productId}:${String(line.variantId)}`;
+        variantDeltas.set(key, (variantDeltas.get(key) || 0) + line.quantity);
+      }
+    }
+
+    const byId = new Map(products.map((product) => [String(product._id), product]));
+    const { notifyStockAlertSubscribers } = await import("@/lib/products/stock-alerts");
+    for (const [productId, delta] of productDeltas) {
+      const product = byId.get(productId);
+      const stock = Number(product?.stock || 0);
+      if (product && stock - delta === 0 && stock > 0) {
+        await notifyStockAlertSubscribers(productId);
+      }
+    }
+    for (const [key, delta] of variantDeltas) {
+      const [productId, variantId] = key.split(":");
+      const variant = byId
+        .get(productId)
+        ?.variants?.find((entry) => String(entry._id) === variantId);
+      const stock = Number(variant?.stock || 0);
+      if (variant && stock - delta === 0 && stock > 0) {
+        await notifyStockAlertSubscribers(productId, variantId);
+      }
+    }
+  } catch (error) {
+    console.error("Failed to process back-in-stock alerts after inventory movement:", error);
+  }
+}
+
 /**
  * Read back the moved products. `null` when the read failed or the model can't
  * do it (unit-test mocks), which callers treat as "can't tell".
@@ -953,6 +994,7 @@ export async function runStockMovementAftermath(
     invalidateProductCache(moved, slugs, docs, direction);
     await markForMetaCatalog(moved.map((line) => line.productId));
     if (direction === -1) await maybeNotifyLowStock(moved, docs);
+    else await notifyStockAlertsAfterRestock(moved, docs);
   } catch (err) {
     console.error("Failed to run the aftermath of a stock movement:", err);
   }
@@ -1125,8 +1167,10 @@ export async function restoreInventory(
   }
 
   const aftermath = async () => {
-    invalidateProductCache(lines, lineData.slugs, await readStockAfterMovement(lines), 1);
+    const after = await readStockAfterMovement(lines);
+    invalidateProductCache(lines, lineData.slugs, after, 1);
     await markForMetaCatalog(lines.map((line) => line.productId));
+    if (after) await notifyStockAlertsAfterRestock(lines, after);
   };
   if (financeSession() && afterFinanceCommit(aftermath)) return;
   await aftermath();
@@ -1153,7 +1197,16 @@ export type StockChangeRequest = {
   session?: import("mongoose").ClientSession;
 };
 
-export type StockChangeResult = { success: boolean; error?: string; replayed?: boolean };
+export type StockChangeResult = {
+  success: boolean;
+  error?: string;
+  replayed?: boolean;
+  stockTransitions?: Array<{
+    variantId?: string;
+    before: number;
+    after: number;
+  }>;
+};
 
 export const STOCK_ADJUSTMENT_KEY_REUSED = "Stock adjustment idempotency key reused";
 const STOCK_RECEIPT_LIFETIME_MS = 24 * 60 * 60_000;
@@ -1274,6 +1327,7 @@ export async function applyStockChangeAtomic(
 
     const scope = request.scopeFilter || {};
     let matched: number | null = null;
+    let stockTransitions: StockChangeResult["stockTransitions"] = [];
 
     if (request.locationId) {
       const entry = snapshot.locations.find(
@@ -1291,6 +1345,17 @@ export async function applyStockChangeAtomic(
 
       if (entry) {
         if (request.variantId) {
+          stockTransitions = [
+            {
+              before: snapshot.productStock,
+              after: snapshot.productStock + delta,
+            },
+            {
+              variantId: request.variantId,
+              before: snapshot.variantStock,
+              after: snapshot.variantStock + delta,
+            },
+          ];
           const result = await updateStock(
             {
               _id: request.productId,
@@ -1329,6 +1394,12 @@ export async function applyStockChangeAtomic(
           );
           matched = result.matchedCount;
         } else {
+          stockTransitions = [
+            {
+              before: snapshot.productStock,
+              after: snapshot.productStock + delta,
+            },
+          ];
           const result = await updateStock(
             {
               _id: request.productId,
@@ -1366,6 +1437,17 @@ export async function applyStockChangeAtomic(
         const nextAggregate = existingSum + nextValue;
         if (request.variantId) {
           const delta2 = nextAggregate - snapshot.variantStock;
+          stockTransitions = [
+            {
+              before: snapshot.productStock,
+              after: snapshot.productStock + delta2,
+            },
+            {
+              variantId: request.variantId,
+              before: snapshot.variantStock,
+              after: nextAggregate,
+            },
+          ];
           const result = await updateStock(
             {
               _id: request.productId,
@@ -1395,6 +1477,12 @@ export async function applyStockChangeAtomic(
           );
           matched = result.matchedCount;
         } else {
+          stockTransitions = [
+            {
+              before: snapshot.productStock,
+              after: nextAggregate,
+            },
+          ];
           const result = await updateStock(
             {
               _id: request.productId,
@@ -1425,6 +1513,17 @@ export async function applyStockChangeAtomic(
         request.adjustment ? current + request.quantity : request.quantity,
       );
       const delta = nextValue - current;
+      stockTransitions = [
+        {
+          before: snapshot.productStock,
+          after: snapshot.productStock + delta,
+        },
+        {
+          variantId: request.variantId,
+          before: snapshot.variantStock,
+          after: nextValue,
+        },
+      ];
       const result = await updateStock(
         {
           _id: request.productId,
@@ -1450,6 +1549,7 @@ export async function applyStockChangeAtomic(
         request.allowNegative ? Number.NEGATIVE_INFINITY : 0,
         request.adjustment ? current + request.quantity : request.quantity,
       );
+      stockTransitions = [{ before: current, after: nextValue }];
       const result = await updateStock(
         { _id: request.productId, ...scope, stock: current },
         { $set: { stock: nextValue } },
@@ -1457,7 +1557,7 @@ export async function applyStockChangeAtomic(
       matched = result.matchedCount;
     }
 
-    if (matched === 1) return { success: true };
+    if (matched === 1) return { success: true, stockTransitions };
     // matched 0 → a concurrent write moved the value we pinned; re-read and retry.
   }
 

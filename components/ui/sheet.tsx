@@ -78,9 +78,9 @@ function SheetOverlay({
       data-slot="sheet-overlay"
       style={style}
       className={cn(
-        "fixed inset-0 z-[80] bg-black/32 backdrop-blur-[3px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        "fixed inset-0 z-[80] bg-black/38 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        "data-[state=open]:duration-300 data-[state=closed]:duration-200",
+        "data-[state=open]:duration-250 data-[state=closed]:duration-180",
         className,
       )}
       {...props}
@@ -137,7 +137,7 @@ function canScrollInSwipeDirection(
 function SheetContent({
   className,
   children,
-  side = "right",
+  side = "bottom",
   showCloseButton = false,
   swipeable = true,
   style,
@@ -147,6 +147,8 @@ function SheetContent({
   showCloseButton?: boolean
   swipeable?: boolean
 }) {
+  // Storify v3.4.1: All side popups (left/right) open smoothly from the bottom across User, Admin, Staff & Seller panels.
+  const resolvedSide: "top" | "bottom" = side === "top" ? "top" : "bottom"
   const closeSheet = React.useContext(SheetCloseContext)
   const contentRef = React.useRef<HTMLDivElement | null>(null)
   const overlayRef = React.useRef<HTMLDivElement | null>(null)
@@ -170,7 +172,7 @@ function SheetContent({
     offset: 0,
   })
 
-  const isVertical = side === "bottom" || side === "top"
+  const isVertical = true
 
   React.useEffect(() => {
     return () => {
@@ -219,7 +221,7 @@ function SheetContent({
     const exitDistance = isVertical
       ? Math.max(el.offsetHeight + 40, window.innerHeight * 0.6)
       : Math.max(el.offsetWidth + 40, window.innerWidth * 0.8)
-    const dismissSign = side === "bottom" || side === "right" ? 1 : -1
+    const dismissSign = resolvedSide === "bottom" ? 1 : -1
     const targetOffset = exitDistance * dismissSign
 
     // Slide straight off-screen from the user's current finger offset (never bounce back to 0)
@@ -245,7 +247,7 @@ function SheetContent({
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (!swipeable || dragState.current.dismissing || e.touches.length !== 1) return
-    if (canScrollInSwipeDirection(e.target, contentRef.current, side)) return
+    if (canScrollInSwipeDirection(e.target, contentRef.current, resolvedSide)) return
     const touch = e.touches[0]
     dragState.current = {
       active: true,
@@ -277,7 +279,7 @@ function SheetContent({
     }
 
     const rawDelta = isVertical ? dy : dx
-    const dismissSign = side === "bottom" || side === "right" ? 1 : -1
+    const dismissSign = resolvedSide === "bottom" ? 1 : -1
     const aligned = rawDelta * dismissSign
 
     // Rubber-band damping when pulling past the resting edge
@@ -295,7 +297,7 @@ function SheetContent({
     if (!st.active || st.dismissing) return
     st.active = false
 
-    const dismissSign = side === "bottom" || side === "right" ? 1 : -1
+    const dismissSign = resolvedSide === "bottom" ? 1 : -1
     const dismissDistance = st.offset * dismissSign
     const elapsed = Math.max(16, performance.now() - st.startTime)
     const velocity = (dismissDistance / elapsed) * 1000 // px/s
@@ -323,29 +325,27 @@ function SheetContent({
           ...style,
         }}
         className={cn(
-          "fixed z-[90] flex flex-col gap-4 overscroll-contain border-white/25 bg-background/76 shadow-2xl outline-none backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-background/74",
+          "fixed z-[90] flex flex-col gap-4 overscroll-contain border-white/25 bg-background/88 shadow-2xl outline-none backdrop-blur-md dark:border-white/12 dark:bg-background/86",
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
-          "ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:duration-300 data-[state=closed]:duration-200",
-          side === "right" &&
-            "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-[86%] max-w-[400px] rounded-l-2xl border-l sm:max-w-sm",
-          side === "left" &&
-            "data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left inset-y-0 left-0 h-full w-[86%] max-w-[400px] rounded-r-2xl border-r sm:max-w-sm",
-          side === "top" &&
+          "ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:duration-250 data-[state=closed]:duration-180",
+          resolvedSide === "top" &&
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 max-h-[88dvh] rounded-b-[26px] border-b",
-          side === "bottom" &&
-            "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 max-h-[90dvh] rounded-t-[26px] border-t pb-[env(safe-area-inset-bottom)]",
+          resolvedSide === "bottom" &&
+            "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-2xl rounded-t-[26px] border-t pb-[env(safe-area-inset-bottom)]",
           className,
+          // Neutralize legacy side-drawer width/height classes when converted to bottom popup
+          resolvedSide === "bottom" && "!inset-x-0 !bottom-0 !top-auto !h-auto !max-h-[88dvh] !w-full !max-w-2xl !rounded-t-[26px] !rounded-b-none",
         )}
         {...props}
       >
-        {side === "bottom" && swipeable && (
+        {resolvedSide === "bottom" && swipeable && (
           <div
             aria-hidden="true"
-            className="mx-auto mt-2.5 -mb-2 h-1.5 w-11 shrink-0 rounded-full bg-foreground/20"
+            className="mx-auto mt-2.5 -mb-1 h-1.5 w-11 shrink-0 rounded-full bg-foreground/20"
           />
         )}
         {children}
-        {side === "top" && swipeable && (
+        {resolvedSide === "top" && swipeable && (
           <div
             aria-hidden="true"
             className="mx-auto -mt-2 mb-2 h-1.5 w-11 shrink-0 rounded-full bg-foreground/20"

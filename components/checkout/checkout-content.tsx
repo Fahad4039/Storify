@@ -462,6 +462,23 @@ function CheckoutForm({
 
   const { formatPrice, currency } = useCurrency();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const [checkoutStep, setCheckoutStep] = useState<1 | 2 | 3>(1);
+  const authSheetPromptedRef = useRef(false);
+
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated && !authSheetPromptedRef.current) {
+      authSheetPromptedRef.current = true;
+      window.dispatchEvent(
+        new CustomEvent("storify:open-auth-sheet", {
+          detail: {
+            mode: "choose",
+            redirectTo: `/${locale}/checkout`,
+            reason: "checkout",
+          },
+        }),
+      );
+    }
+  }, [authLoading, isAuthenticated, locale]);
   // The shopper's store credit (R8): what it can pay at this checkout, and
   // whether they use it — on unless they untick it.
   const [storeCreditFetched, setStoreCreditFetched] = useState(0);
@@ -3667,31 +3684,59 @@ function CheckoutForm({
     return <CheckoutSkeleton />;
   }
 
-  // Guest checkout off and no account creation here: sign in first. The
-  // payment routes refuse the order anyway; this says so before the form.
-  if (!authLoading && !isAuthenticated && !guestCheckout && !signupAtCheckout) {
+  // Require login on Checkout: show clean Sign In / Create Account prompt and trigger VIP AuthBottomSheet.
+  if (!authLoading && !isAuthenticated) {
     return (
-      <div className="container mx-auto max-w-md px-4 py-16 text-center">
-        <Lock className="mx-auto mb-4 h-8 w-8 text-muted-foreground" />
-        <h1 className="mb-2 text-2xl font-bold">
-          {tr("checkout.account.loginRequiredTitle", "Log in to check out")}
+      <div className="container mx-auto max-w-md px-4 py-14 text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Lock className="h-6 w-6" />
+        </div>
+        <h1 className="mb-2 text-2xl font-bold tracking-tight">
+          {tr("checkout.account.loginRequiredTitle", "Sign in to check out")}
         </h1>
-        <p className="mb-6 text-muted-foreground">
+        <p className="mb-6 text-sm text-muted-foreground">
           {tr(
             "checkout.account.loginRequired",
-            "This store takes orders from signed-in customers. Log in or create an account to continue.",
+            "Sign in or create an account to complete your order and track delivery easily.",
           )}
         </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button asChild>
-            <Link href={buildLoginUrl(locale, `/${locale}/checkout`)}>
-              {t("common.login")}
-            </Link>
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <Button
+            type="button"
+            size="lg"
+            className="rounded-xl"
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent("storify:open-auth-sheet", {
+                  detail: {
+                    mode: "login",
+                    redirectTo: `/${locale}/checkout`,
+                    reason: "checkout",
+                  },
+                }),
+              );
+            }}
+          >
+            {t("common.login")}
           </Button>
-          <Button variant="outline" asChild>
-            <Link href="/register">
-              {tr("common.register", "Create account")}
-            </Link>
+          <Button
+            type="button"
+            size="lg"
+            variant="outline"
+            className="rounded-xl bg-transparent"
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent("storify:open-auth-sheet", {
+                  detail: {
+                    mode: "register",
+                    redirectTo: `/${locale}/checkout`,
+                    reason: "checkout",
+                  },
+                }),
+              );
+            }}
+          >
+            {tr("common.register", "Create account")}
           </Button>
         </div>
       </div>
@@ -4425,7 +4470,42 @@ function CheckoutForm({
                   </Alert>
                 ) : null}
 
+                {/* Mobile-Friendly Step-by-Step Progress Bar (Storify v3.4.1) */}
+                <nav
+                  aria-label="Checkout steps"
+                  className="mb-6 flex items-center justify-between gap-2 rounded-2xl border border-border/50 bg-foreground/[0.03] p-1.5"
+                >
+                  {(
+                    [
+                      { id: 1 as const, label: "1. Details" },
+                      { id: 2 as const, label: "2. Shipping" },
+                      { id: 3 as const, label: "3. Payment" },
+                    ]
+                  ).map((step) => {
+                    const active = checkoutStep === step.id;
+                    const done = checkoutStep > step.id;
+                    return (
+                      <button
+                        key={step.id}
+                        type="button"
+                        onClick={() => setCheckoutStep(step.id)}
+                        className={cn(
+                          "flex-1 rounded-xl px-2.5 py-2 text-xs font-semibold transition-all active:scale-[0.97]",
+                          active
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : done
+                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                              : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {step.label}
+                      </button>
+                    );
+                  })}
+                </nav>
+
                 <div className="space-y-8">
+                  <div className={cn("space-y-8", checkoutStep !== 1 && "hidden")}>
                   {/* Contact Section — what it asks for is the checkout
                       settings' contact mode; see evaluateCheckoutSubmission. */}
                   <section className="space-y-4 border-b pb-6">
@@ -4922,6 +5002,22 @@ function CheckoutForm({
 
                   {!isDigitalOnly && <Separator />}
 
+                    <div className="pt-2">
+                      <Button
+                        type="button"
+                        size="lg"
+                        className="h-12 w-full rounded-xl font-bold"
+                        onClick={() => {
+                          setCheckoutStep(2);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                      >
+                        Continue to Shipping
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className={cn("space-y-8", checkoutStep !== 2 && "hidden")}>
                   {/* Shipping Method — meaningless for digital-only carts,
                       and for pickup there is nothing to ship. */}
                   {fulfillmentMethod === "delivery" && !isDigitalOnly ? (
@@ -5177,6 +5273,48 @@ function CheckoutForm({
                     </section>
                   ) : null}
 
+                    <div className="flex items-center gap-3 pt-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        className="h-12 rounded-xl bg-transparent px-5"
+                        onClick={() => {
+                          setCheckoutStep(1);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                      >
+                        Back
+                      </Button>
+                      <Button
+                        type="button"
+                        size="lg"
+                        className="h-12 flex-1 rounded-xl font-bold"
+                        onClick={() => {
+                          setCheckoutStep(3);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                      >
+                        Continue to Payment
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className={cn("space-y-8", checkoutStep !== 3 && "hidden")}>
+                    <div className="flex items-center justify-between">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="rounded-xl px-2 text-xs text-muted-foreground"
+                        onClick={() => {
+                          setCheckoutStep(2);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                      >
+                        ← Back to Shipping
+                      </Button>
+                    </div>
                   {/* Payment */}
                   <section className="space-y-4">
                     <div className="space-y-2">
@@ -5941,6 +6079,7 @@ function CheckoutForm({
                       {checkoutSettings.trust.supportText}
                     </p>
                   ) : null}
+                  </div>
                 </div>
               </div>
             </div>

@@ -89,7 +89,7 @@ export function BlogArticleCard({
             </div>
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-foreground sm:text-sm">
-                {article.authorName}
+                By {article.authorName}
               </p>
               <p className="truncate text-[11px] text-muted-foreground sm:text-xs">
                 {formatDate(article.publishedAt)}

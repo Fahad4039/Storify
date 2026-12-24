@@ -159,9 +159,9 @@ export function GlobalAmbientBackdrop() {
     const onScroll = () => {
       if (productPaletteRef.current) return;
       const currentY = window.scrollY || 0;
-      if (Math.abs(currentY - lastScrollYRef.current) < 80) return;
+      if (Math.abs(currentY - lastScrollYRef.current) < 320) return;
       lastScrollYRef.current = currentY;
-      scheduleScan(500);
+      scheduleScan(900);
     };
     const onResize = () => scheduleScan(400);
 
@@ -198,25 +198,20 @@ export function GlobalAmbientBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 -top-16 -bottom-28 min-h-[120lvh] -z-10 overflow-hidden bg-background"
-      style={{ contain: "strict", transform: "translate3d(0,0,0)" }}
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background"
     >
       <div
-        className="absolute inset-0 transition-opacity duration-[1600ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="absolute inset-0 transition-opacity duration-700 ease-out"
         style={{
           opacity: layers.active === "a" ? 1 : 0,
           backgroundImage: buildBackdropBackground(layers.a),
-          willChange: "opacity",
-          transform: "translate3d(0,0,0)",
         }}
       />
       <div
-        className="absolute inset-0 transition-opacity duration-[1600ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="absolute inset-0 transition-opacity duration-700 ease-out"
         style={{
           opacity: layers.active === "b" ? 1 : 0,
           backgroundImage: buildBackdropBackground(layers.b),
-          willChange: "opacity",
-          transform: "translate3d(0,0,0)",
         }}
       />
     </div>

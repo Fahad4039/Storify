@@ -44,6 +44,11 @@ export type AppliedStockEdit = StockTarget & {
   reason?: string;
   /** The editor's own words about it. */
   note?: string;
+  stockTransitions?: Array<{
+    variantId?: string;
+    before: number;
+    after: number;
+  }>;
 };
 
 type LocationQuantities = Array<{ locationId?: unknown; quantity?: number }>;

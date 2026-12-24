@@ -78,7 +78,7 @@ export function ProductFiltersMobile({
           side="bottom"
           className="mx-auto flex max-h-[84dvh] w-full max-w-lg flex-col gap-0 rounded-t-3xl border-t border-border/60 bg-background/92 p-0 backdrop-blur-2xl dark:border-white/15 dark:bg-zinc-950/92"
         >
-          <div className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-muted-foreground/25" />
+
           <SheetHeader className="border-b border-border/50 px-5 py-3.5">
             <SheetTitle>
               {t("common.filters")}

@@ -36,16 +36,16 @@ export function WishlistButton({
         const success = await removeFromWishlist(productId);
         if (success) {
           toast.success("Removed from wishlist");
-        } else {
-          toast.error("Please login to manage wishlist");
+        } else if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("storify:open-auth-sheet"));
         }
       } else {
         const success = await addToWishlist(productId);
         if (success) {
           posthogClient.capture("wishlist_item_added", { product_id: productId });
           toast.success("Added to wishlist");
-        } else {
-          toast.error("Please login to add to wishlist");
+        } else if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("storify:open-auth-sheet"));
         }
       }
     } finally {
@@ -80,7 +80,7 @@ export function WishlistButton({
         disabled={isLoading}
         aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
       >
-        <Heart className={cn(iconSizes[size], inWishlist && "fill-current")} />
+        <Heart className={cn(iconSizes[size], "transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]", inWishlist ? "scale-115 fill-rose-500 text-rose-500" : "scale-100 hover:scale-110")} />
       </Button>
     );
   }

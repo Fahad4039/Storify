@@ -134,7 +134,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">{author}</p>
+              <p className="text-sm font-semibold text-foreground">By {author}</p>
               {meta.length > 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {meta.join(" · ")}

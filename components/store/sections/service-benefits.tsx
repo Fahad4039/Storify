@@ -45,7 +45,9 @@ export interface ServiceBenefitItem {
   text: string;
 }
 
-/** The perks strip: free shipping / secure payment / easy returns columns. */
+import { ServiceBenefitsRail } from "./service-benefits-rail";
+
+/** The perks strip: horizontal one-by-one scrolling perks with vibrant colored icons. */
 export function ServiceBenefits({ items }: { items: ServiceBenefitItem[] }) {
   const visible = items.filter((item) => item.title || item.text);
   if (visible.length === 0) return null;
@@ -53,34 +55,7 @@ export function ServiceBenefits({ items }: { items: ServiceBenefitItem[] }) {
   return (
     <section className="py-5 lg:py-8">
       <div className="container mx-auto px-4">
-        <div className="grid grid-cols-1 gap-3 rounded-md border border-border/70 bg-card p-4 sm:grid-cols-2 sm:gap-4 sm:p-6 lg:grid-cols-4">
-          {visible.map((item) => {
-            const Icon =
-              SERVICE_BENEFIT_ICON_COMPONENTS[
-                item.icon as (typeof SERVICE_BENEFIT_ICONS)[number]
-              ] ??
-              Truck;
-            return (
-              <div key={item.id} className="flex items-start gap-3 p-2">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-foreground">
-                  <Icon className="h-5 w-5" aria-hidden />
-                </div>
-                <div className="min-w-0 space-y-0.5">
-                  {item.title ? (
-                    <p className="text-sm font-semibold text-foreground">
-                      {item.title}
-                    </p>
-                  ) : null}
-                  {item.text ? (
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {item.text}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <ServiceBenefitsRail items={visible} />
       </div>
     </section>
   );

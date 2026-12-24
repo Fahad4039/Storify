@@ -184,7 +184,7 @@ export const PUT = withApi<{ id: string }>(
     );
 
     const existing = await Product.findOne({ _id: id, vendorId: vendor._id })
-      .select("slug price preorder priceOnRequest collectionIds category status sku barcode barcodeFormat barcodeSource variants shipping.isPhysicalProduct shipping.countryOfOrigin digitalAssets chargeTax taxRate taxClass")
+      .select("stock slug price preorder priceOnRequest collectionIds category status sku barcode barcodeFormat barcodeSource variants shipping.isPhysicalProduct shipping.countryOfOrigin digitalAssets chargeTax taxRate taxClass")
       .lean();
     if (!existing) {
       return notFoundResponse("Product");

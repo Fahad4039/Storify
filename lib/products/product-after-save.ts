@@ -10,6 +10,7 @@ import {
 } from "@/lib/catalog/collections";
 import { markForMetaCatalog } from "@/lib/meta-catalog/mark-later";
 import { notifyPreorderWaitlistsForProduct } from "@/lib/orders/preorder-waitlist";
+import { notifyStockAlertSubscribers } from "@/lib/products/stock-alerts";
 import { deleteRemovedProductDigitalFiles } from "@/lib/products/digital-assets";
 import { moveOpenQuotesWithProduct } from "@/lib/quotes/quote-ownership";
 import { syncProductAggregates } from "@/models/product.model";
@@ -122,6 +123,30 @@ export async function runProductAfterSave(input: {
 
   // Best-effort: the daily sweep catches a miss.
   defer(() => notifyPreorderWaitlistsForProduct(String(id)));
+  const beforeStock = typeof before.stock === "number" ? before.stock : 0;
+  const afterStock = typeof after.stock === "number" ? after.stock : 0;
+  if (beforeStock === 0 && afterStock > 0) {
+    defer(() => notifyStockAlertSubscribers(String(id)));
+  }
+  const beforeVariants = Array.isArray(before.variants)
+    ? (before.variants as Array<{ _id?: unknown; stock?: unknown }>)
+    : [];
+  const afterVariants = Array.isArray(after.variants)
+    ? (after.variants as Array<{ _id?: unknown; stock?: unknown }>)
+    : [];
+  const previousVariantStock = new Map(
+    beforeVariants.map((variant) => [
+      String(variant._id),
+      typeof variant.stock === "number" ? variant.stock : 0,
+    ]),
+  );
+  for (const variant of afterVariants) {
+    const variantId = String(variant._id || "");
+    const stock = typeof variant.stock === "number" ? variant.stock : 0;
+    if (variantId && (previousVariantStock.get(variantId) ?? 0) === 0 && stock > 0) {
+      defer(() => notifyStockAlertSubscribers(String(id), variantId));
+    }
+  }
 
   return { boostReleases };
 }

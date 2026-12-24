@@ -166,7 +166,7 @@ export const PUT = withApi<{ id: string }>(
 
     const existing = await Product.findOne(
       mergeScopeFilter({ _id: id }, buildStaffProductScopeFilter(access.staffScope)),
-    ).select("inventoryFinanceGeneration vendorId slug collectionIds category status sku barcode barcodeFormat barcodeSource preorder priceOnRequest variants shipping.isPhysicalProduct shipping.countryOfOrigin digitalAssets chargeTax taxRate taxClass").lean();
+    ).select("stock inventoryFinanceGeneration vendorId slug collectionIds category status sku barcode barcodeFormat barcodeSource preorder priceOnRequest variants shipping.isPhysicalProduct shipping.countryOfOrigin digitalAssets chargeTax taxRate taxClass").lean();
     if (!existing) {
       return notFoundResponse("Product");
     }

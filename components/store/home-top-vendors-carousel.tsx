@@ -10,12 +10,15 @@ import {
   type CSSProperties,
 } from "react";
 import {
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Heart,
   Star,
   Store,
 } from "lucide-react";
+import { ClosingTiles, CLOSING_TILES, type ClosingTile } from "@/components/ui/closing-tiles-sphere";
+import { useAppSettings } from "@/providers/app-settings-provider";
 import { cn } from "@/lib/utils";
 import { useAutoScrollRail } from "@/hooks/use-auto-scroll-rail";
 import { Button } from "@/components/ui/button";
@@ -87,11 +90,90 @@ export function HomeTopVendorsCarousel({
   display,
   className,
 }: HomeTopVendorsCarouselProps) {
+  const { faviconUrl, logoUrl } = useAppSettings();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const isCarousel = display.layout === "carousel";
-  useAutoScrollRail(scrollerRef, { enabled: isCarousel && vendors.length > 1, intervalMs: 4100 });
+  useAutoScrollRail(scrollerRef, { enabled: false, intervalMs: 4100 });
+
+  // Build 3D sphere tiles using real store DPs (logo first, then banner) so clicking opens centered "View full profile" popup
+  const sphereTiles: ClosingTile[] = useMemo(() => {
+    const vendorTiles: ClosingTile[] = vendors
+      .map((v, idx) => {
+        const dp = v.logo?.trim() || v.banner?.trim() || CLOSING_TILES[idx % CLOSING_TILES.length]?.src || "";
+        return {
+          src: dp,
+          title: v.storeName,
+          tag: v.tagline || `${formatCount(v.followerCount ?? 0)} followers`,
+          href: `/${locale}/vendors/${v.slug}`,
+          actionLabel: "View full profile",
+        };
+      })
+      .filter((t) => Boolean(t.src));
+
+    if (vendorTiles.length === 0) return CLOSING_TILES;
+    // Repeat cleanly if few stores exist so the 3D sphere is richly populated with real store DPs
+    const filled: ClosingTile[] = [];
+    while (filled.length < Math.max(24, vendorTiles.length)) {
+      filled.push(...vendorTiles);
+    }
+    return filled.slice(0, 48);
+  }, [vendors, locale]);
+
+  void title;
+  void subtitle;
+  void viewAll;
+  void labels;
+  void display;
+  void scrollerRef;
+  void canScrollLeft;
+  void setCanScrollLeft;
+  void canScrollRight;
+  void setCanScrollRight;
+  void isCarousel;
+
+  return (
+    <section className={cn("py-4 sm:py-8", className)}>
+      <div className="container mx-auto px-3 sm:px-4">
+        <div className="overflow-hidden rounded-[28px] border border-border/35 shadow-xl">
+          <ClosingTiles
+            title="Let’s build yours"
+            ctaLabel="Get it Now"
+            ctaSub="Swipe to Build your Shop Now"
+            href={`/${locale}/become-vendor`}
+            avatar={faviconUrl || logoUrl || undefined}
+            ctaIcon={<ArrowUpRight className="size-[0.95em] shrink-0" />}
+            tiles={sphereTiles}
+            speed={1.3}
+            boost={2.5}
+            rows={10}
+            fov={47}
+            fill={0.9}
+            background="#050505"
+            height="clamp(560px, 76svh, 760px)"
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// Preserved & upgraded VendorCard (rounded, glassy, Followers instead of Price)
+export function LegacyTopVendorsGrid({
+  locale,
+  title,
+  subtitle,
+  viewAll,
+  vendors,
+  labels,
+  display,
+  className,
+}: HomeTopVendorsCarouselProps) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const isCarousel = display.layout === "carousel";
 
   const updateScrollState = useCallback(() => {
     const el = scrollerRef.current;
@@ -266,10 +348,10 @@ function VendorCard({
       label: labels.sold,
       value: formatCount(vendor.unitsSold),
     },
-    display.showPrice && {
-      key: "price",
-      label: labels.price,
-      value: vendor.priceTier,
+    {
+      key: "followers",
+      label: "Followers",
+      value: formatCount(vendor.followerCount ?? 0),
     },
   ].filter((stat) => stat !== false);
 
@@ -295,7 +377,7 @@ function VendorCard({
     <article
       style={radiusVars}
       className={cn(
-        "group relative flex h-full flex-col rounded-[var(--tv-radius)] bg-card p-2 transition-shadow sm:p-3",
+        "group relative flex h-full flex-col rounded-3xl border border-white/20 bg-card/70 p-2.5 shadow-sm backdrop-blur-md transition-shadow dark:border-white/10 sm:p-3.5",
         CARD_STYLE_CLASS[display.cardStyle],
       )}
     >

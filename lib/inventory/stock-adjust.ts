@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { withInventoryWrite } from "./finance-context";
+import { afterFinanceCommit } from "@/lib/finance/transaction";
 
 import type { AuditContext } from "@/lib/audit";
 import { revalidateProductContent } from "@/lib/cache-invalidation";
@@ -11,6 +12,7 @@ import {
   readStockBeforeEdit,
   type AppliedStockEdit,
 } from "@/lib/inventory/stock-edit-audit";
+import { notifyStockAlertSubscribers } from "@/lib/products/stock-alerts";
 
 /**
  * A manual stock edit, from the website's inventory screens (the vendor and
@@ -21,8 +23,8 @@ import {
  * An edit either sets a figure (`adjustment: false`, `quantity` is the new
  * count) or moves it (`adjustment: true`, `quantity` is the signed change), at
  * one location or, without one, on the product's or variant's total. Stock
- * never goes below zero. No low-stock alert is sent from here, as none is for
- * an edit on the website: alerts follow sales (lib/inventory/inventory.ts).
+ * never goes below zero. Back-in-stock alerts are sent only for a successful
+ * zero-to-positive transition; low-stock alerts still follow sales.
  */
 
 /** Where a caller may edit stock. */
@@ -109,6 +111,9 @@ export async function applyStockEdit(edit: StockEdit, scope: StockEditScope): Pr
         adjustment: edit.adjustment,
         ...(edit.reason ? { reason: edit.reason } : {}),
         ...(edit.note ? { note: edit.note } : {}),
+        ...(outcome.stockTransitions
+          ? { stockTransitions: outcome.stockTransitions }
+          : {}),
       },
     };
   } catch (err) {
@@ -133,6 +138,19 @@ export async function finishStockEdits(audit: AuditContext, applied: AppliedStoc
     revalidateProductContent();
     await markForMetaCatalog(applied.map((edit) => edit.productId));
   }
+  const notify = async () => {
+    for (const edit of applied) {
+      for (const transition of edit.stockTransitions || []) {
+        if (transition.before !== 0 || transition.after <= 0) continue;
+        try {
+          await notifyStockAlertSubscribers(edit.productId, transition.variantId);
+        } catch (error) {
+          console.error("Failed to process a back-in-stock alert:", error);
+        }
+      }
+    }
+  };
+  if (!afterFinanceCommit(notify)) await notify();
 }
 
 /** One row of the website's bulk edit, as its inventory screens send it. */

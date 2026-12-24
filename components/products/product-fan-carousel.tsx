@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
-import { ArrowUpRight, Star } from "lucide-react";
+import { ArrowUpRight, Heart, Star } from "lucide-react";
+import { useWishlist } from "@/hooks/use-wishlist";
+import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
 import {
   GalleryMediaFrame,
@@ -33,6 +35,8 @@ interface ProductFanCarouselProps {
   ribbonBadges?: Array<{ label: string; color?: string; textColor?: string }>;
   /** Public live preview URL for digital products (cycles with Reviews pill every 10s). */
   livePreviewUrl?: string;
+  /** Product ID for double-tap wishlist inside the carousel gallery box only. */
+  productId?: string;
 }
 
 /**
@@ -52,7 +56,7 @@ function HangingDiscountTag({
   const [badgeIdx, setBadgeIdx] = useState(0);
   const currentBadge = badges[badgeIdx % Math.max(1, badges.length)] ?? badges[0];
   const fullText = currentBadge?.label || "";
-  const [typedLen, setTypedLen] = useState(fullText.length);
+  const [typedLen, setTypedLen] = useState(1);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
@@ -121,44 +125,37 @@ function HangingDiscountTag({
       onClick={(e) => e.stopPropagation()}
       className="pointer-events-none absolute left-3 top-0 z-30 flex flex-col items-center"
     >
-      {/* Anchored top stretchy cord ("doori") — stretches longer as you pull, never moves upward */}
+      {/* Anchored top stretchy cord ("doori") — color matched to active badge */}
       <motion.span
         aria-hidden="true"
         style={{
           height: cordLength,
           rotate: cordAngle,
           transformOrigin: "top center",
+          ...(currentBadge?.color ? { backgroundColor: currentBadge.color } : {}),
         }}
-        className="pointer-events-none absolute left-1/2 top-0 w-[2px] -translate-x-1/2 rounded-full bg-store-sale/85 shadow-xs"
+        className="pointer-events-none absolute left-1/2 top-0 w-[2px] -translate-x-1/2 rounded-full bg-store-sale/90 shadow-xs"
       />
 
-      {/* Draggable tag body (never goes above top, snaps straight back if pulled outside carousel) */}
+      {/* Single combined badge box: constrained inside carousel box + swipe up/tap to cycle badges */}
       <motion.div
         drag={!reducedMotion}
-        dragConstraints={{ left: -12, right: 180, top: 0, bottom: 180 }}
-        dragElastic={0.18}
+        dragConstraints={boundsRef}
+        dragElastic={0.05}
         dragMomentum={false}
         onDragStart={() => setDragging(true)}
-        onDrag={(event) => {
-          if (tagY.get() < 0) tagY.set(0);
-          const rect = boundsRef.current?.getBoundingClientRect();
-          if (rect) {
-            const pt =
-              "touches" in event && (event as TouchEvent).touches.length > 0
-                ? (event as TouchEvent).touches[0]
-                : (event as PointerEvent | MouseEvent);
-            if (
-              pt &&
-              (pt.clientX < rect.left + 4 ||
-                pt.clientX > rect.right - 4 ||
-                pt.clientY < rect.top + 4 ||
-                pt.clientY > rect.bottom - 4)
-            ) {
-              snapBack();
-            }
+        onDragEnd={(_, info) => {
+          if (badges.length > 1 && info.offset.y < -10) {
+            setBadgeIdx((prev) => (prev + 1) % badges.length);
+          }
+          snapBack();
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (badges.length > 1) {
+            setBadgeIdx((prev) => (prev + 1) % badges.length);
           }
         }}
-        onDragEnd={snapBack}
         animate={
           reducedMotion || !active || dragging
             ? undefined
@@ -211,9 +208,30 @@ export function ProductFanCarousel({
   ratingColor,
   ribbonBadges,
   livePreviewUrl,
+  productId,
 }: ProductFanCarouselProps) {
   const reducedMotion = Boolean(useReducedMotion());
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const frontCardRef = useRef<HTMLDivElement | null>(null);
+  const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
+  const [heartBurst, setHeartBurst] = useState(false);
+  const lastTapRef = useRef<number>(0);
+  const clickTimerRef = useRef<number | null>(null);
+
+  const triggerDoubleTapHeart = useCallback(async () => {
+    if (!productId) return;
+    setHeartBurst(true);
+    window.setTimeout(() => setHeartBurst(false), 750);
+    const already = isInWishlist(productId);
+    const ok = already
+      ? await removeFromWishlist(productId)
+      : await addToWishlist(productId);
+    if (ok) {
+      toast.success(already ? "Removed from wishlist" : "Added to wishlist");
+    } else if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("storify:open-auth-sheet"));
+    }
+  }, [productId, isInWishlist, addToWishlist, removeFromWishlist]);
   const [inView, setInView] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
   const [touchPaused, setTouchPaused] = useState(false);
@@ -382,7 +400,7 @@ export function ProductFanCarousel({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onPointerDown={pauseOnInteraction}
-      className={cn("relative mx-auto flex w-full max-w-full flex-col items-center px-2 select-none focus-visible:outline-none", isDraggingRatingPill ? "z-[9999] overflow-visible" : "overflow-x-clip")}
+      className={cn("relative mx-auto flex w-full max-w-full flex-col items-center px-4 pb-5 select-none focus-visible:outline-none", isDraggingRatingPill ? "z-[9999] overflow-visible" : "overflow-visible")}
     >
       {/* Balanced 3D Fanned Card Stage — subtle adaptive height for wide vs tall products */}
       <div
@@ -464,17 +482,35 @@ export function ProductFanCarousel({
               whileDrag={
                 reducedMotion ? undefined : { scale: 0.98, cursor: "grabbing" }
               }
+              ref={isFront ? frontCardRef : undefined}
               onClick={() => {
                 if (isDragging) return;
                 pauseOnInteraction();
                 if (!isFront) {
                   goTo(index);
-                } else {
-                  onOpenFullscreen();
+                  return;
                 }
+                const now = Date.now();
+                if (productId && now - lastTapRef.current < 300) {
+                  lastTapRef.current = 0;
+                  if (clickTimerRef.current !== null) {
+                    window.clearTimeout(clickTimerRef.current);
+                    clickTimerRef.current = null;
+                  }
+                  void triggerDoubleTapHeart();
+                  return;
+                }
+                lastTapRef.current = now;
+                if (clickTimerRef.current !== null) {
+                  window.clearTimeout(clickTimerRef.current);
+                }
+                clickTimerRef.current = window.setTimeout(() => {
+                  clickTimerRef.current = null;
+                  onOpenFullscreen();
+                }, productId ? 280 : 0);
               }}
               className={cn(
-                "absolute overflow-visible rounded-[26px] border border-border/50 bg-card shadow-[0_14px_34px_rgba(0,0,0,0.14)] dark:border-white/15 dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]",
+                "absolute overflow-visible rounded-[26px] border-0 bg-card shadow-[0_12px_28px_-6px_rgba(0,0,0,0.16)] dark:shadow-[0_10px_26px_-6px_rgba(0,0,0,0.45)]",
                 (ratiosById[item.id] ?? frontRatio ?? 1) > 1.12
                   ? "h-[284px] w-[83%] max-w-[332px] sm:h-[346px] sm:max-w-[396px] lg:h-[388px] lg:max-w-[446px]"
                   : (ratiosById[item.id] ?? frontRatio ?? 1) < 0.88
@@ -512,30 +548,37 @@ export function ProductFanCarousel({
                   hoverZoom={false}
                 />
 
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[26px] ring-1 ring-inset ring-white/25 dark:ring-white/10"
-                />
+                {isFront && heartBurst ? (
+                  <motion.div
+                    initial={{ scale: 0.4, opacity: 0 }}
+                    animate={{ scale: [0.4, 1.25, 1], opacity: [0, 1, 0] }}
+                    transition={{ duration: 0.7, ease: "easeOut" }}
+                    className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center"
+                  >
+                    <Heart className="h-16 w-16 fill-rose-500 text-rose-500 drop-shadow-[0_8px_20px_rgba(244,63,94,0.45)]" />
+                  </motion.div>
+                ) : null}
               </div>
 
-              {/* TOP-LEFT: Hanging ("Doori") Discount Tag with stretchy cord & boundary snap-back */}
+              {/* TOP-LEFT: Hanging ("Doori") Badge strictly inside front card bounds */}
               {isFront && resolvedRibbonBadges.length > 0 ? (
                 <HangingDiscountTag
                   badges={resolvedRibbonBadges}
                   active={inView}
                   reducedMotion={reducedMotion}
-                  boundsRef={containerRef}
+                  boundsRef={frontCardRef}
                 />
               ) : null}
 
-              {/* BOTTOM-RIGHT (Half-In / Half-Out): Floating Rounded Rating Pill (smooth zero-flicker drag) */}
+              {/* BOTTOM-RIGHT: Floating Rounded Rating Pill strictly constrained inside front card bounds */}
               {isFront ? (
                 <motion.button
                   type="button"
                   aria-label="Open reviews"
                   drag={!reducedMotion}
+                  dragConstraints={frontCardRef}
                   dragSnapToOrigin
-                  dragElastic={0.45}
+                  dragElastic={0.05}
                   dragMomentum={false}
                   dragTransition={{ bounceStiffness: 460, bounceDamping: 22 }}
                   onPointerDown={(e) => {

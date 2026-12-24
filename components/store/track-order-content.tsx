@@ -309,7 +309,7 @@ export function TrackOrderContent({
 
         <form
           onSubmit={handleSubmit}
-          className="mt-8 rounded-lg border bg-card p-4 shadow-sm md:p-5"
+          className="mt-8 rounded-2xl border border-border/45 bg-transparent p-4 backdrop-blur-md md:p-5"
         >
           <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
             <div className="space-y-2">
@@ -334,7 +334,7 @@ export function TrackOrderContent({
                 className="h-11"
               />
             </div>
-            <Button type="submit" size="lg" disabled={isLoading} className="h-11">
+            <Button type="submit" size="lg" disabled={isLoading} className="h-11 rounded-xl font-semibold">
               {isLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
@@ -402,7 +402,7 @@ export function TrackOrderContent({
                 </p>
               </div>
 
-              <div className="mt-5 rounded-lg border bg-card p-5 shadow-sm">
+              <div className="mt-5 rounded-2xl border border-border/45 bg-transparent p-5 backdrop-blur-md">
                 <div
                   className="grid gap-6 md:px-10 md:[grid-template-columns:repeat(var(--step-count),minmax(0,1fr))]"
                   style={

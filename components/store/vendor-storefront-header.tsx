@@ -1,6 +1,5 @@
 import { BadgeCheck, MapPin, Star, Store, Truck } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
-import { ProductShareButtons } from "@/components/products/product-share-buttons";
 import { cn } from "@/lib/utils";
 import type { StorefrontVendor } from "@/lib/storefront/storefront-vendors";
 
@@ -167,22 +166,17 @@ export function VendorStorefrontHeader({
         />
       </div>
 
-      {/* No horizontal padding: with the card frame gone, the name, the trust
-          row and the action cluster line up with the tabs and product grid
-          below instead of sitting on their own inset. Only the logo is inset,
-          by just enough to clear the banner's rounded corner. */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
-        {/* relative + z-10: the banner's <AppImage fill> is absolutely
-            positioned, so without its own stacking context this logo — a later
-            in-flow sibling — was painted underneath it and its overlapping top
-            was invisible. */}
-        <div className="relative z-10 -mt-10 ms-4 h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-[3px] border-background bg-muted shadow-sm sm:-mt-11 sm:ms-5 sm:h-24 sm:w-24">
+      {/* Centered Store Profile Identity Block (Storify v3.4.1):
+          Centered DP overlapping banner, glassy Follow + Chat centered neatly,
+          Share removed from body (handled cleanly in Header Box 3). */}
+      <div className="flex flex-col items-center text-center">
+        <div className="relative z-10 -mt-12 h-24 w-24 shrink-0 overflow-hidden rounded-full border-4 border-background bg-muted shadow-md sm:-mt-14 sm:h-28 sm:w-28">
           {vendor.logo ? (
             <AppImage
               src={vendor.logo}
               alt={vendor.storeName}
-              width={96}
-              height={96}
+              width={112}
+              height={112}
               className="h-full w-full object-cover"
             />
           ) : (
@@ -192,87 +186,67 @@ export function VendorStorefrontHeader({
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:pt-3">
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">
-              {vendor.storeName}
-            </h1>
-            {vendor.description ? (
-              <p className="mt-1 line-clamp-2 text-sm text-muted-foreground sm:text-base">
-                {vendor.description}
-              </p>
+        <div className="mt-3 flex w-full max-w-2xl flex-col items-center">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            {vendor.storeName}
+          </h1>
+          {vendor.description ? (
+            <p className="mt-1.5 line-clamp-2 max-w-xl text-sm text-muted-foreground sm:text-base">
+              {vendor.description}
+            </p>
+          ) : null}
+
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
+            {vendor.rating > 0 ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Star
+                  className="h-3.5 w-3.5 fill-current text-amber-500"
+                  aria-hidden="true"
+                />
+                <strong className="font-semibold text-foreground">
+                  {vendor.rating.toFixed(1)}
+                </strong>
+                {labels.reviews ? <span>{labels.reviews}</span> : null}
+              </span>
             ) : null}
 
-            {/* Trust row: rating, sales and followers are buying signals, while
-                the product count is already a tab badge and the join date
-                lives in About. Each is omitted rather than shown as a zero — an
-                unrated new store should read as new, not as badly rated. */}
-            <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
-              {vendor.rating > 0 ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Star
-                    className="h-3.5 w-3.5 fill-current text-(--store-rating,#a86500)"
-                    aria-hidden="true"
-                  />
-                  <strong className="font-semibold text-foreground">
-                    {vendor.rating.toFixed(1)}
-                  </strong>
-                  {labels.reviews ? <span>{labels.reviews}</span> : null}
-                </span>
-              ) : null}
+            {vendor.rating > 0 && vendor.unitsSold > 0 ? (
+              <span aria-hidden="true">·</span>
+            ) : null}
 
-              {vendor.rating > 0 && vendor.unitsSold > 0 ? (
-                <span aria-hidden="true">·</span>
-              ) : null}
+            {vendor.unitsSold > 0 ? <span>{labels.sold}</span> : null}
 
-              {vendor.unitsSold > 0 ? <span>{labels.sold}</span> : null}
+            {labels.followers && (vendor.rating > 0 || vendor.unitsSold > 0) ? (
+              <span aria-hidden="true">·</span>
+            ) : null}
 
-              {labels.followers && (vendor.rating > 0 || vendor.unitsSold > 0) ? (
-                <span aria-hidden="true">·</span>
-              ) : null}
-
-              {labels.followers ? <span>{labels.followers}</span> : null}
-            </div>
-
-            {/* Fact pills. The coarsest appearance of the address — the full
-                one, with directions, stays in the store-info panel. */}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {location ? <FactPill icon={MapPin}>{location}</FactPill> : null}
-
-              {labels.ships ? (
-                <FactPill icon={Truck}>{labels.ships}</FactPill>
-              ) : null}
-
-              {vendor.pickup ? (
-                <FactPill icon={Store}>{labels.pickupAvailable}</FactPill>
-              ) : null}
-
-              {/* Only for a store an admin has actually vetted. Every vendor
-                  reaching this page is approved, so an unconditional badge said
-                  nothing — and said it about sellers nobody had checked. */}
-              {vendor.verified ? (
-                <FactPill icon={BadgeCheck} tone="success">
-                  {labels.verified}
-                </FactPill>
-              ) : null}
-            </div>
+            {labels.followers ? <span>{labels.followers}</span> : null}
           </div>
 
-          {/* Follow first, then the quiet controls: following is the action a
-              returning shopper wants, chatting and sharing are occasional. */}
-          <div className="flex shrink-0 items-center gap-1 self-start">
-            {followAction}
-            {contactAction}
-            <ProductShareButtons
-              productName={vendor.storeName}
-              image={vendor.logo || vendor.banner}
-              shareSettings={vendor.shareSettings}
-              shareText={vendor.storeName}
-              compact
-              ghost
-              compactLabel={labels.share}
-            />
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {location ? <FactPill icon={MapPin}>{location}</FactPill> : null}
+
+            {labels.ships ? (
+              <FactPill icon={Truck}>{labels.ships}</FactPill>
+            ) : null}
+
+            {vendor.pickup ? (
+              <FactPill icon={Store}>{labels.pickupAvailable}</FactPill>
+            ) : null}
+
+            {vendor.verified ? (
+              <FactPill icon={BadgeCheck} tone="success">
+                {labels.verified}
+              </FactPill>
+            ) : null}
           </div>
+
+          {(followAction || contactAction) ? (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              {followAction}
+              {contactAction}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

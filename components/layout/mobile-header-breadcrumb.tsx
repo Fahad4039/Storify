@@ -16,6 +16,9 @@ interface MobileHeaderBreadcrumbProps {
   isProductPage?: boolean;
   productContext?: HeaderProductContext | null;
   enableProductContext?: boolean;
+  websiteLogoUrl?: string;
+  websiteLogoAlt?: string;
+  headerVisible?: boolean;
   cycleIntervalMs?: number;
   className?: string;
 }
@@ -51,6 +54,9 @@ export function MobileHeaderBreadcrumb({
   isProductPage = false,
   productContext = null,
   enableProductContext = true,
+  websiteLogoUrl,
+  websiteLogoAlt = "Logo",
+  headerVisible = true,
   cycleIntervalMs = 4500,
   className,
 }: MobileHeaderBreadcrumbProps) {
@@ -61,9 +67,19 @@ export function MobileHeaderBreadcrumb({
   const didSwipe = useRef(false);
 
   const slides: HeaderCenterSlide[] = useMemo(() => {
-    // Product Page: Category first -> Brand (Admin logo) second, NEVER product title
+    const logoSlide: HeaderCenterSlide | null = websiteLogoUrl
+      ? {
+          key: "site-logo-first",
+          label: websiteLogoAlt,
+          href: "/",
+          logoUrl: websiteLogoUrl,
+          logoOnly: true,
+        }
+      : null;
+
+    // Product Page: Website Logo first -> Category -> Brand (Admin logo), NEVER product title
     if (isProductPage && enableProductContext && productContext) {
-      const list: HeaderCenterSlide[] = [];
+      const list: HeaderCenterSlide[] = logoSlide ? [logoSlide] : [];
       if (productContext.categoryName) {
         list.push({
           key: `cat-${productContext.categorySlug || productContext.categoryName}`,
@@ -83,28 +99,28 @@ export function MobileHeaderBreadcrumb({
             ? `/brands/${encodeURIComponent(productContext.brandSlug)}`
             : undefined,
           logoUrl: productContext.brandLogo || undefined,
-          // When Admin Panel uploaded a real brand logo (e.g. Apple), show the crisp logo!
           logoOnly: Boolean(productContext.brandLogo),
         });
       }
       if (list.length > 0) return list;
     }
 
-    // All other pages: strip "Home" completely; if product page without brand/category, skip product title fallback gracefully
+    // All other pages: Website Logo first -> strip "Home" -> page breadcrumbs
     const filtered = items.filter((item) => !isHomeCrumb(item));
     const finalItems =
       isProductPage && filtered.length > 1
         ? filtered.slice(0, -1)
         : filtered;
 
-    return finalItems.map((item, idx) => ({
+    const crumbSlides: HeaderCenterSlide[] = finalItems.map((item, idx) => ({
       key: `crumb-${idx}-${item.label}`,
       label: item.label,
       href: item.href,
       logoUrl: item.logoUrl,
       logoOnly: false,
     }));
-  }, [enableProductContext, isProductPage, items, productContext]);
+    return logoSlide ? [logoSlide, ...crumbSlides] : crumbSlides;
+  }, [enableProductContext, isProductPage, items, productContext, websiteLogoAlt, websiteLogoUrl]);
 
   const slidesSignature = slides.map((s) => s.key).join("|");
 
@@ -114,16 +130,23 @@ export function MobileHeaderBreadcrumb({
     setDirection(1);
   }, [slidesSignature]);
 
-  // Smooth vertical one-by-one cycle when 2+ items exist (Category -> Brand or Page -> Subpage)
+  // Smooth vertical one-by-one cycle: pauses when header is hidden off-screen,
+  // and gives long marquee lines enough time to finish scrolling completely before advancing!
   useEffect(() => {
-    if (slides.length <= 1) return;
-    const ms = Math.min(12000, Math.max(2600, Math.round(cycleIntervalMs || 4500)));
-    const id = window.setInterval(() => {
+    if (!headerVisible || slides.length <= 1) return;
+    const baseMs = Math.min(12000, Math.max(2800, Math.round(cycleIntervalMs || 4500)));
+    const cur = slides[((activeIndex % slides.length) + slides.length) % slides.length];
+    const extraMarqueeMs =
+      cur && !cur.logoOnly && cur.label.length > 18
+        ? Math.min(9000, Math.round((cur.label.length - 14) * 260) + 1800)
+        : 0;
+    const waitMs = baseMs + extraMarqueeMs;
+    const id = window.setTimeout(() => {
       setDirection(1);
       setActiveIndex((prev) => (prev + 1) % slides.length);
-    }, ms);
-    return () => window.clearInterval(id);
-  }, [slides.length, cycleIntervalMs, slidesSignature]);
+    }, waitMs);
+    return () => window.clearTimeout(id);
+  }, [headerVisible, slides, activeIndex, cycleIntervalMs, slidesSignature]);
 
   const stepSlide = (dir: 1 | -1) => {
     if (slides.length <= 1) return;

@@ -134,32 +134,41 @@ const CARD_IMAGE_SIZES_BELOW_LG = "(max-width: 640px) 46vw, (max-width: 1024px) 
 const CARD_IMAGE_SIZES = `${CARD_IMAGE_SIZES_BELOW_LG}, 25vw`;
 
 function TypingBadgeText({ text }: { text: string }) {
-  const [len, setLen] = useState(text.length);
+  const [len, setLen] = useState(1);
 
   useEffect(() => {
     if (!text) return;
-    let idx = 0;
-    let stepTimer: number | null = null;
-    let pauseTimer: number | null = null;
+    let idx = 1;
+    let deleting = false;
+    let timer: number | null = null;
 
-    const run = () => {
-      idx = 0;
-      setLen(1);
-      stepTimer = window.setInterval(() => {
-        idx += 1;
-        setLen(idx);
-        if (idx >= text.length) {
-          if (stepTimer !== null) window.clearInterval(stepTimer);
-          pauseTimer = window.setTimeout(run, 4200);
+    setLen(1);
+
+    const tick = () => {
+      if (!deleting) {
+        if (idx < text.length) {
+          idx += 1;
+          setLen(idx);
+          timer = window.setTimeout(tick, 75);
+        } else {
+          deleting = true;
+          timer = window.setTimeout(tick, 2800);
         }
-      }, 95);
+      } else {
+        if (idx > 1) {
+          idx -= 1;
+          setLen(idx);
+          timer = window.setTimeout(tick, 45);
+        } else {
+          deleting = false;
+          timer = window.setTimeout(tick, 240);
+        }
+      }
     };
 
-    const startTimer = window.setTimeout(run, 350);
+    timer = window.setTimeout(tick, 80);
     return () => {
-      window.clearTimeout(startTimer);
-      if (stepTimer !== null) window.clearInterval(stepTimer);
-      if (pauseTimer !== null) window.clearTimeout(pauseTimer);
+      if (timer !== null) window.clearTimeout(timer);
     };
   }, [text]);
 
@@ -412,13 +421,9 @@ function CyclingCardBadges({ badges }: { badges: CardCycleBadge[] }) {
     return (
       <span
         key={active.key}
-        className="inline-flex items-center gap-1.5 rounded-full border border-red-400/35 bg-black/75 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md transition-all duration-300"
+        className="inline-flex items-center rounded-full bg-black px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-all duration-300"
       >
-        <span className="relative flex h-2 w-2 shrink-0 items-center justify-center">
-          <span className="storify-live-dot-ring absolute inset-0 rounded-full bg-red-400" />
-          <span className="storify-live-dot-core relative h-1.5 w-1.5 rounded-full bg-red-500" />
-        </span>
-        {active.label}
+        <TypingBadgeText text={active.label} />
       </span>
     );
   }
@@ -471,6 +476,8 @@ function RotatingCardMeta({
   style?: CSSProperties;
 }) {
   const [index, setIndex] = useState(0);
+  const swipeStartY = useRef<number | null>(null);
+  const didSwipe = useRef(false);
 
   useEffect(() => {
     setIndex(0);
@@ -487,14 +494,52 @@ function RotatingCardMeta({
   if (items.length === 0) return null;
   const current = items[index % items.length] ?? items[0];
 
+  const advance = (dir: 1 | -1 = 1) => {
+    if (items.length <= 1) return;
+    setIndex((prev) => (prev + dir + items.length) % items.length);
+  };
+
   return (
-    <p
-      key={`${index}-${current}`}
-      className="truncate px-0.5 text-xs leading-snug text-muted-foreground transition-opacity duration-300 sm:text-[13px]"
-      style={style}
+    <div
+      onPointerDown={(e) => {
+        if (items.length <= 1) return;
+        swipeStartY.current = e.clientY;
+        didSwipe.current = false;
+      }}
+      onPointerMove={(e) => {
+        if (swipeStartY.current === null || didSwipe.current) return;
+        const dy = e.clientY - swipeStartY.current;
+        if (Math.abs(dy) >= 12) {
+          didSwipe.current = true;
+          e.preventDefault();
+          e.stopPropagation();
+          advance(dy < 0 ? 1 : -1);
+        }
+      }}
+      onPointerUp={(e) => {
+        if (didSwipe.current) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        swipeStartY.current = null;
+      }}
+      onClick={(e) => {
+        if (didSwipe.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          didSwipe.current = false;
+        }
+      }}
+      className="touch-pan-x select-none py-0.5"
     >
-      {current}
-    </p>
+      <p
+        key={`${index}-${current}`}
+        className="truncate px-0.5 text-xs leading-snug text-muted-foreground transition-all duration-300 animate-in fade-in slide-in-from-bottom-1 sm:text-[13px]"
+        style={style}
+      >
+        {current}
+      </p>
+    </div>
   );
 }
 
@@ -1137,18 +1182,18 @@ export const ModernProductCard = memo(function ModernProductCard({
                   <Loader2 className="h-3.5 w-3.5 animate-spin sm:h-5 sm:w-5" />
                 ) : (
                   <span className="relative inline-flex items-center justify-center">
-                    <span
-                      aria-hidden="true"
-                      className="storify-heart-spark-left pointer-events-none absolute left-1/2 top-1/2 -ml-1 -mt-1 h-1.5 w-1.5 rounded-[2px] bg-current opacity-0"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="storify-heart-spark-right pointer-events-none absolute left-1/2 top-1/2 -ml-1 -mt-1 h-1.5 w-1.5 rounded-[2px] bg-current opacity-0"
-                    />
+                    {inWishlist ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 -m-1 rounded-full bg-rose-500/20 animate-ping [animation-iteration-count:1] [animation-duration:550ms]"
+                      />
+                    ) : null}
                     <Heart
                       className={cn(
-                        "storify-card-heart-icon h-4 w-4 transition-all sm:h-5 sm:w-5",
-                        inWishlist && "fill-red-500 text-red-500",
+                        "h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:h-5 sm:w-5",
+                        inWishlist
+                          ? "scale-115 fill-rose-500 text-rose-500"
+                          : "scale-100 hover:scale-110",
                       )}
                     />
                   </span>
@@ -1264,7 +1309,7 @@ export const ModernProductCard = memo(function ModernProductCard({
                 useful distinguishing text without making the card overly
                 tall. */}
             <h3
-              className="line-clamp-2 text-[13px] font-semibold leading-tight text-foreground transition-colors group-hover:text-store-link group-focus-within:text-store-link sm:text-sm"
+              className="line-clamp-2 text-[13px] font-semibold leading-tight text-foreground transition-colors group-hover:text-primary group-focus-within:text-primary sm:text-sm"
               style={cardTypographyCss(typography.product)}
             >
               {product.name}
@@ -1300,19 +1345,14 @@ export const ModernProductCard = memo(function ModernProductCard({
         return (
           <div
             key={key}
-            className="@container flex items-center justify-between gap-2 px-0.5 pt-1"
+            className="@container flex items-center justify-between gap-2 px-0.5 pt-2.5"
           >
-            {/* Price. Plain bold by default — price is primary information,
-                and a bordered green pill on every card reads as "on sale",
-                which left a genuine markdown with no way to stand out. The
-                pill is reserved for exactly that case, and only while the
-                configurator keeps it (Style → Price pill). */}
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="flex min-w-0 flex-nowrap items-baseline gap-x-1.5 overflow-hidden">
               <span
                 className={cn(
-                  "whitespace-nowrap text-xs font-bold leading-snug tabular-nums sm:text-sm",
+                  "shrink-0 whitespace-nowrap text-[clamp(11px,3.1vw,14px)] font-bold leading-none tabular-nums",
                   hasDiscount && cardStyle.pricePill
-                    ? "inline-flex items-center rounded-[6px] border border-store-sale px-1.5 py-0.5 font-semibold text-store-sale-text sm:border-2 sm:px-2.5"
+                    ? "inline-flex items-center rounded-[6px] border border-store-sale px-1.5 py-0.5 font-semibold text-store-sale-text sm:border-2 sm:px-2"
                     : "text-foreground",
                 )}
                 style={cardTypographyCss(typography.price)}
@@ -1321,7 +1361,7 @@ export const ModernProductCard = memo(function ModernProductCard({
               </span>
               {hasDiscount && compareAtLabel && (
                 <span
-                  className="whitespace-nowrap text-[11px] text-muted-foreground line-through sm:text-sm"
+                  className="truncate whitespace-nowrap text-[clamp(11px,3.1vw,14px)] font-medium leading-none text-muted-foreground line-through tabular-nums"
                   style={cardTypographyCss(typography.discounted)}
                 >
                   {compareAtLabel}
@@ -1420,28 +1460,8 @@ export const ModernProductCard = memo(function ModernProductCard({
       }
 
       case "stock":
-        if (!isUnavailable) return null;
-        return (
-          <div
-            key={key}
-            className={cn(
-              "flex items-center justify-center px-3 py-2 text-xs font-semibold",
-              !cardStyle.stockBackground &&
-                "bg-status-warning text-status-on-warning",
-            )}
-            style={{
-              backgroundColor: cardStyle.stockBackground || undefined,
-              borderRadius: cardStyle.stockRadius,
-              border:
-                cardStyle.stockBorderWidth > 0 && cardStyle.stockBorder
-                  ? `${cardStyle.stockBorderWidth}px solid ${cardStyle.stockBorder}`
-                  : undefined,
-              ...cardTypographyCss(typography.stock),
-            }}
-          >
-            {t("common.outOfStock")}
-          </div>
-        );
+        // Storify v3.4.1: Out of Stock is shown strictly as the black image badge (no dot), never below the card.
+        return null;
 
       case "cart": {
         // The persistent button row; the hover/touch controls on the preview
@@ -1465,13 +1485,8 @@ export const ModernProductCard = memo(function ModernProductCard({
         // shopper can actually do. A styled span, not a control — the card is
         // already a link to the product page, where the form is.
         if (quoteOnly) {
-          return (
-            <span key={key} className={buttonClass} style={buttonStyle}>
-              <span className="min-w-0 truncate whitespace-nowrap">
-                {getQuoteButtonLabel(product, t("product.requestQuote"))}
-              </span>
-            </span>
-          );
+          // Storify v3.4.1: Hide Request a Quote text/button on home product cards; keep it on the Product page only.
+          return null;
         }
 
         if (cardAction.cart === "view") {

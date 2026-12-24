@@ -21,6 +21,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { signOutAndReload } from "@/lib/auth/auth-client";
@@ -208,15 +209,35 @@ export function CustomerDashboard({
     // a list row stretched edge to edge leaves its name and its price a
     // thousand pixels apart.
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      {/* Page Header — desktop only; the top bar carries the title on phones. */}
-      <div className="hidden items-center justify-between lg:flex">
-        <div>
-          <h1 className="text-xl font-bold sm:text-2xl">
-            {t("account.welcome", { name: firstName })}
-          </h1>
-          <p className="text-sm text-muted-foreground sm:text-base">
-            {t("account.overviewDesc")}
-          </p>
+      {/* Fast Mobile-First Welcome Profile Card (Hey + DP + Name + @username + Email) */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-border/55 bg-card/70 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-border/60 bg-foreground/10 shadow-sm sm:h-16 sm:w-16">
+            {user.image ? (
+              <AppImage
+                src={user.image}
+                alt={user.name || firstName}
+                width={64}
+                height={64}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center bg-primary/15 text-lg font-bold text-primary">
+                {(firstName || "U").slice(0, 1).toUpperCase()}
+              </div>
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Hey, {firstName}
+            </p>
+            <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+              {user.name || firstName}
+            </h1>
+            <p className="truncate text-xs text-muted-foreground">
+              @{user.email.split("@")[0]} · {user.email}
+            </p>
+          </div>
         </div>
         {/* Hidden while the store has loyalty switched off. */}
         {loyaltyEnabled && stats.loyaltyTier && (

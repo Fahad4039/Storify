@@ -579,7 +579,17 @@ async function moveLines(
     done.push(line);
   }
 
-  const refresh = async () => { await refreshStorefrontStock(lines, direction); await markForMetaCatalog(lines.map((line) => line.productId)); };
+  const refresh = async () => {
+    if (direction === 1) {
+      const { runStockMovementAftermath } = await import(
+        "@/lib/inventory/inventory"
+      );
+      await runStockMovementAftermath(lines, direction);
+      return;
+    }
+    await refreshStorefrontStock(lines, direction);
+    await markForMetaCatalog(lines.map((line) => line.productId));
+  };
   if (!afterFinanceCommit(refresh)) await refresh();
 }
 

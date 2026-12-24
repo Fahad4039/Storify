@@ -35,7 +35,7 @@ import {
   type AuthErrorPayload,
   type Translate,
 } from "@/lib/auth/auth-error-message";
-import { FacebookIcon, GoogleIcon } from "@/components/auth/oauth-icons";
+import { AppleIcon, FacebookIcon, GoogleIcon, OAuthComingSoonPopup, ShopComIcon } from "@/components/auth/oauth-icons";
 
 /**
  * Sign-in, minus any chrome. The /login page wraps these in its card layout and
@@ -355,44 +355,74 @@ export function LoginOAuthButtons({
   dividerClassName?: string;
 }) {
   const t = useTranslations();
-
-  if (!oauthEnabled.google && !oauthEnabled.facebook) return null;
+  const [comingSoonProvider, setComingSoonProvider] = useState<string | null>(null);
 
   return (
     <>
-      <div className="space-y-2">
-        {oauthEnabled.google && (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full gap-2"
-            onClick={state.handleGoogleSignIn}
-            disabled={state.busy}
-          >
-            {state.isGoogleLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <GoogleIcon className="h-4 w-4" />
-            )}
-            {t("auth.continueWithGoogle")}
-          </Button>
-        )}
-        {oauthEnabled.facebook && (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full gap-2"
-            onClick={state.handleFacebookSignIn}
-            disabled={state.busy}
-          >
-            {state.isFacebookLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <FacebookIcon className="h-4 w-4" />
-            )}
-            {t("auth.continueWithFacebook")}
-          </Button>
-        )}
+      <div className="space-y-2.5">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
+          onClick={() => {
+            if (oauthEnabled.google) {
+              void state.handleGoogleSignIn();
+            } else {
+              setComingSoonProvider("Google");
+            }
+          }}
+          disabled={state.busy}
+        >
+          {state.isGoogleLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <GoogleIcon className="h-4 w-4 shrink-0" />
+          )}
+          <span>Continue with Google</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
+          onClick={() => setComingSoonProvider("Apple")}
+          disabled={state.busy}
+        >
+          <AppleIcon className="h-4 w-4 shrink-0" />
+          <span>Continue with Apple</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
+          onClick={() => {
+            if (oauthEnabled.facebook) {
+              void state.handleFacebookSignIn();
+            } else {
+              setComingSoonProvider("Facebook");
+            }
+          }}
+          disabled={state.busy}
+        >
+          {state.isFacebookLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <FacebookIcon className="h-4 w-4 shrink-0" />
+          )}
+          <span>Continue with Facebook</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
+          onClick={() => setComingSoonProvider("Shop.com")}
+          disabled={state.busy}
+        >
+          <ShopComIcon className="h-4 w-4 shrink-0" />
+          <span>Continue with Shop.com</span>
+        </Button>
       </div>
       <div className="relative my-4">
         <div className="absolute inset-0 flex items-center">
@@ -400,12 +430,16 @@ export function LoginOAuthButtons({
         </div>
         <div className="relative flex justify-center text-xs uppercase">
           <span
-            className={cn("px-2 text-muted-foreground", dividerClassName ?? "bg-card")}
+            className={cn("px-2 text-muted-foreground", dividerClassName ?? "bg-background")}
           >
             {t("auth.orContinueWith")}
           </span>
         </div>
       </div>
+      <OAuthComingSoonPopup
+        provider={comingSoonProvider}
+        onClose={() => setComingSoonProvider(null)}
+      />
     </>
   );
 }
@@ -516,7 +550,7 @@ export function LoginFields({
         <div className="flex items-center justify-end">
           <Link
             href={`/${state.locale}/forgot-password`}
-            className="text-sm text-store-link hover:underline"
+            className="text-sm text-store-link underline underline-offset-4"
           >
             {t("auth.forgotPassword")}
           </Link>

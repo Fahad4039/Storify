@@ -263,10 +263,9 @@ export function ThemeProvider({
         }
       ).startViewTransition;
 
-      // Real circular expanding reveal from the tapped button — now lag-free because
-      // universal `* { transition-duration: 0.3s }` was removed and `.storify-theme-switching`
-      // prevents any competing CSS transitions during the single snapshot swap.
-      if (typeof startViewTransition === "function") {
+      // Storify v3.4.1: Skip root ViewTransition snapshot because Android Chrome clips/hides
+      // fixed floating headers during root view-transition swaps. Use crisp instantFlip instead.
+      if (false && typeof startViewTransition === "function") {
         try {
           htmlEl.classList.add("storify-theme-switching");
           const transition = startViewTransition.call(document, () => {

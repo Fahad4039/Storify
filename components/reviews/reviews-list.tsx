@@ -333,10 +333,10 @@ export function ReviewsList({ productId, locale }: ReviewsListProps) {
             className="flex min-w-0 items-center justify-between gap-2 rounded-2xl bg-foreground/[0.05] px-3.5 py-2.5 text-left transition hover:bg-foreground/[0.09] active:scale-[0.98] dark:bg-white/[0.06]"
           >
             <span className="flex min-w-0 flex-col leading-tight">
-              <span className="text-[10.5px] font-medium text-muted-foreground">
+              <span className="text-[9.5px] font-medium text-muted-foreground">
                 {tf("product.sortBy", "Sort by")}
               </span>
-              <span className="truncate text-[13px] font-semibold text-foreground">
+              <span className="truncate text-[11px] font-semibold text-foreground">
                 {sortLabels[sortBy]}
               </span>
             </span>
@@ -406,7 +406,7 @@ export function ReviewsList({ productId, locale }: ReviewsListProps) {
                     setSortSheetOpen(false);
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold transition active:scale-[0.99]",
+                    "flex w-full items-center justify-between rounded-2xl px-4 py-2.5 text-xs font-semibold transition active:scale-[0.99]",
                     active
                       ? "bg-primary/15 text-primary"
                       : "bg-foreground/[0.04] text-foreground hover:bg-foreground/[0.08]",

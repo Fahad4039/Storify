@@ -20,6 +20,8 @@ interface MobileHeaderActionOrbProps {
   actions: MobileHeaderOrbAction[];
   isDark: boolean;
   isProductPage: boolean;
+  isVendorPage?: boolean;
+  headerVisible?: boolean;
   showShareButton: boolean;
   size: "compact" | "normal" | "large";
   glassy: boolean;
@@ -65,6 +67,8 @@ export function MobileHeaderActionOrb({
   actions,
   isDark,
   isProductPage,
+  isVendorPage = false,
+  headerVisible = true,
   showShareButton,
   size,
   glassy,
@@ -163,14 +167,14 @@ export function MobileHeaderActionOrb({
       }
     }
 
-    if (isProductPage && showShareButton) {
+    if ((isProductPage || isVendorPage) && showShareButton) {
       return [
         { id: "__share__", type: "share", icon: "share", label: "Share", enabled: true },
         ...merged,
       ];
     }
     return merged;
-  }, [actions, isProductPage, showShareButton]);
+  }, [actions, isProductPage, isVendorPage, showShareButton]);
 
   const safeIndex =
     effectiveActions.length > 0
@@ -219,16 +223,16 @@ export function MobileHeaderActionOrb({
     };
   }, [effectiveActions]);
 
-  // Auto-cycle every cycleIntervalMs (default 10,000ms = 10s)
+  // Auto-cycle ONLY while header is visible on screen; pauses off-screen and resumes from same icon
   useEffect(() => {
-    if (effectiveActions.length <= 1) return;
+    if (!headerVisible || effectiveActions.length <= 1) return;
     const ms = Math.min(30000, Math.max(2000, Math.round(cycleIntervalMs || 10000)));
     const id = window.setInterval(() => {
       setDirection(1);
       setActiveIndex((prev) => (prev + 1) % effectiveActions.length);
     }, ms);
     return () => window.clearInterval(id);
-  }, [effectiveActions.length, cycleIntervalMs, cycleTick]);
+  }, [headerVisible, effectiveActions.length, cycleIntervalMs, cycleTick]);
 
   const stepIcon = (dir: 1 | -1) => {
     if (effectiveActions.length <= 1) return;

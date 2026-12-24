@@ -1,7 +1,8 @@
 "use client";
 
 import { DEVICES, resolveDimensions, responsivePaddingStyle, viewportStyle } from "@/lib/site-config/responsive-dimensions";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Facebook,
@@ -197,9 +198,19 @@ export function StoreFooter({
   const { isDark } = useAppTheme();
   // "Become a Vendor" is for shoppers; see lib/vendors/vendor-signup-links.ts.
   const showVendorSignup = useVendorSignupVisible();
+  const pathname = usePathname();
   const [openAccordionId, setOpenAccordionId] = useState<string | null>(null);
+  const [clickedLinkKey, setClickedLinkKey] = useState<string | null>(null);
+  const [bottomTickerMode, setBottomTickerMode] = useState<"payments" | "social">("payments");
+  const tickerSwipeStartY = useRef<number | null>(null);
   const toggleAccordion = (id: string) =>
     setOpenAccordionId((prev) => (prev === id ? null : id));
+
+  // Storify v3.4.1: Auto-close any open footer dropdown whenever user navigates to another page
+  useEffect(() => {
+    setOpenAccordionId(null);
+    setClickedLinkKey(null);
+  }, [pathname]);
 
   const resolvedStoreName =
     typeof storeName === "string" && storeName.trim()
@@ -525,47 +536,62 @@ export function StoreFooter({
                 : "flex w-full flex-col items-stretch space-y-1 text-left"
             }
           >
-            {links.map((link, linkIdx) => (
-              <li key={`${link.id}-${linkIdx}`} className={isDropdownLinks ? "w-full" : undefined}>
-                <Link
-                  href={resolveHref(link.url)}
-                  prefetch={true}
-                  className={
-                    isDropdownLinks
-                      ? "group flex w-full items-center justify-between gap-2 rounded-lg py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
-                      : "text-xs text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
-                  }
-                  style={mutedStyle}
-                >
-                  <span className="truncate">{link.label}</span>
-                  {isDropdownLinks ? (
-                    <ArrowUpRight
-                      className="h-3.5 w-3.5 shrink-0 opacity-50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </Link>
-              </li>
-            ))}
+            {links.map((link, linkIdx) => {
+              const linkKey = `${link.id}-${linkIdx}`;
+              const isClicked = clickedLinkKey === linkKey;
+              return (
+                <li key={linkKey} className={isDropdownLinks ? "w-full" : undefined}>
+                  <Link
+                    href={resolveHref(link.url)}
+                    prefetch={true}
+                    onClick={() => {
+                      setClickedLinkKey(linkKey);
+                      setOpenAccordionId(null);
+                    }}
+                    className={cn(
+                      "storify-footer-link group inline-flex items-center gap-1.5 rounded-lg py-1.5 text-xs text-muted-foreground underline decoration-current/45 underline-offset-4 transition-colors active:scale-[0.98] hover:text-foreground sm:text-sm",
+                      isClicked && "storify-footer-link-clicked text-foreground",
+                    )}
+                    style={mutedStyle}
+                  >
+                    <span className="truncate">{link.label}</span>
+                    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
+                      <ArrowUpRight
+                        className={cn(
+                          "h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200",
+                          isClicked && "storify-footer-arrow-replay opacity-100",
+                        )}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
             {item.id === cookieHostId ? (
               <li className={isDropdownLinks ? "w-full" : undefined}>
                 <button
                   type="button"
-                  onClick={openCookieSettings}
-                  className={
-                    isDropdownLinks
-                      ? "group flex w-full items-center justify-between gap-2 rounded-lg py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
-                      : "text-xs text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
-                  }
+                  onClick={() => {
+                    setClickedLinkKey("cookie-settings");
+                    openCookieSettings();
+                  }}
+                  className={cn(
+                    "storify-footer-link group inline-flex items-center gap-1.5 rounded-lg py-1.5 text-xs text-muted-foreground underline decoration-current/45 underline-offset-4 transition-colors active:scale-[0.98] hover:text-foreground sm:text-sm",
+                    clickedLinkKey === "cookie-settings" && "storify-footer-link-clicked text-foreground",
+                  )}
                   style={mutedStyle}
                 >
                   <span className="truncate">{t("consent.footerLink")}</span>
-                  {isDropdownLinks ? (
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
                     <ArrowUpRight
-                      className="h-3.5 w-3.5 shrink-0 opacity-50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200",
+                        clickedLinkKey === "cookie-settings" && "storify-footer-arrow-replay opacity-100",
+                      )}
                       aria-hidden="true"
                     />
-                  ) : null}
+                  </span>
                 </button>
               </li>
             ) : null}
@@ -903,37 +929,145 @@ export function StoreFooter({
         color: activeColors ? "var(--footer-text)" : undefined,
       }}
     >
-      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[28px] bg-background/55 px-2 py-4 shadow-[0_8px_28px_rgba(0,0,0,0.04)] backdrop-blur-xl dark:bg-background/45 sm:px-4 sm:py-5">
+      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[28px] bg-background/60 px-2 py-4 shadow-[0_8px_24px_rgba(0,0,0,0.04)] backdrop-blur-md dark:bg-background/50 sm:px-4 sm:py-5">
         <div className="relative z-10">{layout.rows.map(renderRow)}</div>
-        {/* Giant animated background watermark: Store Name + Meta Title (light opacity so links stay clear) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none relative z-0 mt-5 select-none overflow-hidden pb-1 pt-2 text-center"
-        >
-          <div className="storify-footer-watermark-name mx-auto w-full text-[clamp(2.85rem,13vw,8.5rem)] font-black leading-[0.88] tracking-[-0.04em] text-foreground/[0.08] dark:text-foreground/[0.1]">
-            <AutoMarqueeLine
-              pauseSeconds={2.2}
-              speedPxPerSec={26}
-              centerWhenFits
-              className="w-full"
-              innerClassName="uppercase"
-            >
-              {resolvedStoreName}
-            </AutoMarqueeLine>
-          </div>
-          {resolvedDescription ? (
-            <div className="mt-2 w-full text-[clamp(0.85rem,3.2vw,1.35rem)] font-semibold tracking-[0.04em] text-foreground/[0.16] dark:text-foreground/[0.18]">
-              <AutoMarqueeLine
-                pauseSeconds={2}
-                speedPxPerSec={30}
-                centerWhenFits
-                className="w-full"
-              >
-                {resolvedDescription}
-              </AutoMarqueeLine>
+
+        {/* Storify v3.4.1: Full-zoom smooth horizontal Payment & Real Social Media ticker (swipe up/down to switch) */}
+        {(() => {
+          const paymentMedia: Array<{ id: string; src: string; alt: string }> = [];
+          for (const row of layout.rows) {
+            for (const col of row.columns) {
+              for (const item of col.items) {
+                if (item.type === "payments") {
+                  if (item.imageUrl.trim()) {
+                    paymentMedia.push({
+                      id: `${item.id}-strip`,
+                      src: item.imageUrl.trim(),
+                      alt: item.imageAlt || "Payment methods",
+                    });
+                  }
+                  for (const logo of item.logos) {
+                    if (logo.imageUrl.trim()) {
+                      paymentMedia.push({
+                        id: logo.id,
+                        src: logo.imageUrl.trim(),
+                        alt: logo.imageAlt || "Payment option",
+                      });
+                    }
+                  }
+                }
+              }
+            }
+          }
+          const hasPayments = paymentMedia.length > 0;
+          const hasSocial = socialItems.length > 0;
+          const activeMode: "payments" | "social" =
+            bottomTickerMode === "payments" && hasPayments
+              ? "payments"
+              : hasSocial
+                ? "social"
+                : "payments";
+
+          const socialBrandColor = (label: string) => {
+            const k = label.toLowerCase();
+            if (k.includes("facebook")) return { bg: "#1877F2", fg: "#FFFFFF" };
+            if (k.includes("instagram")) return { bg: "linear-gradient(135deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)", fg: "#FFFFFF" };
+            if (k.includes("youtube")) return { bg: "#FF0000", fg: "#FFFFFF" };
+            if (k.includes("linkedin")) return { bg: "#0A66C2", fg: "#FFFFFF" };
+            if (k.includes("whatsapp")) return { bg: "#25D366", fg: "#FFFFFF" };
+            if (k.includes("tiktok")) return { bg: "#111111", fg: "#FFFFFF" };
+            if (k.includes("twitter") || k.includes("x")) return { bg: "#0F1419", fg: "#FFFFFF" };
+            return { bg: "var(--primary)", fg: "#FFFFFF" };
+          };
+
+          const handleTickerPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+            tickerSwipeStartY.current = e.clientY;
+          };
+          const handleTickerPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+            if (tickerSwipeStartY.current === null) return;
+            const dy = e.clientY - tickerSwipeStartY.current;
+            tickerSwipeStartY.current = null;
+            if (Math.abs(dy) >= 18 && hasPayments && hasSocial) {
+              setBottomTickerMode((prev) => (prev === "payments" ? "social" : "payments"));
+            }
+          };
+
+          return (
+            <div className="relative z-10 mt-5 space-y-3 border-t border-border/35 pt-4">
+              {(hasPayments || hasSocial) ? (
+                <div
+                  onPointerDown={handleTickerPointerDown}
+                  onPointerUp={handleTickerPointerUp}
+                  onClick={() => {
+                    if (hasPayments && hasSocial && activeMode === "payments") {
+                      setBottomTickerMode("social");
+                    }
+                  }}
+                  className="relative overflow-hidden py-1.5 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    {activeMode === "payments" && hasPayments ? (
+                      <motion.div
+                        key="footer-payments-ticker"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -12 }}
+                        transition={{ duration: 0.25 }}
+                        className="storify-footer-ticker-track flex w-max items-center gap-6"
+                      >
+                        {[...paymentMedia, ...paymentMedia].map((pm, idx) => (
+                          <div
+                            key={`${pm.id}-${idx}`}
+                            className="flex h-11 shrink-0 items-center justify-center rounded-xl border border-border/40 bg-background/80 px-3.5 shadow-xs"
+                          >
+                            <AppImage
+                              src={pm.src}
+                              alt={pm.alt}
+                              width={120}
+                              height={44}
+                              className="h-8 w-auto max-w-[116px] object-contain"
+                            />
+                          </div>
+                        ))}
+                      </motion.div>
+                    ) : hasSocial ? (
+                      <motion.div
+                        key="footer-social-ticker"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -12 }}
+                        transition={{ duration: 0.25 }}
+                        className="storify-footer-ticker-track flex w-max items-center gap-4"
+                      >
+                        {[...socialItems, ...socialItems].map((social, idx) => {
+                          const brand = socialBrandColor(social.label);
+                          return (
+                            <a
+                              key={`${social.label}-${idx}`}
+                              href={social.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={social.label}
+                              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold shadow-sm transition-transform active:scale-95 hover:scale-[1.03]"
+                              style={{ background: brand.bg, color: brand.fg }}
+                            >
+                              <social.icon className="h-4 w-4 shrink-0" />
+                              <span>{social.label}</span>
+                            </a>
+                          );
+                        })}
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
+              ) : null}
+
+              <p className="w-full truncate text-center text-[11px] font-extrabold tracking-[0.16em] text-foreground/75 uppercase sm:text-xs">
+                YOUR ALL ECOMMERCE NEED ONE PLATFORM
+              </p>
             </div>
-          ) : null}
-        </div>
+          );
+        })()}
       </div>
     </motion.footer>
   );

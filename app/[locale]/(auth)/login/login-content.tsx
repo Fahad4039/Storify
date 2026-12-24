@@ -95,7 +95,7 @@ function LoginContent({ oauthEnabled, demoCredentials }: LoginPageProps) {
   // 2FA Verification Screen
   if (state.requires2FA) {
     return (
-      <Card className="rounded-3xl border border-primary/20 bg-transparent shadow-[0_14px_44px_-14px_color-mix(in_srgb,var(--primary)_22%,rgba(0,0,0,0.12))] backdrop-blur-xl dark:border-white/15 dark:bg-transparent">
+      <Card className="rounded-3xl border-0 bg-transparent shadow-none">
         <CardHeader className="space-y-1 text-center">
           <div className="flex justify-center mb-2">
             <Shield className="h-12 w-12 text-store-link" />
@@ -126,7 +126,7 @@ function LoginContent({ oauthEnabled, demoCredentials }: LoginPageProps) {
           : "lg:grid-cols-[minmax(0,26rem)] lg:justify-center",
       )}
     >
-      <Card className="rounded-3xl border border-primary/20 bg-transparent shadow-[0_14px_44px_-14px_color-mix(in_srgb,var(--primary)_22%,rgba(0,0,0,0.12))] backdrop-blur-xl dark:border-white/15 dark:bg-transparent">
+      <Card className="rounded-3xl border-0 bg-transparent shadow-none">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-2xl font-bold">
             {t("auth.welcomeBack")}
