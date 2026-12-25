@@ -86,7 +86,7 @@ function RegisterContent({
         <p className="text-center text-xs uppercase text-muted-foreground">
           {t("auth.hasAccount")}
         </p>
-        <Button variant="outline" className="w-full" asChild>
+        <Button variant="secondary" className="h-11 w-full rounded-xl border-0 bg-foreground/[0.08] font-semibold text-foreground shadow-none hover:bg-foreground/[0.14]" asChild>
           <Link
             href={`/${locale}/login${
               redirectParam

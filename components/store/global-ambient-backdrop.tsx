@@ -12,18 +12,18 @@ import {
 function buildBackdropBackground(palette: AmbientColorPalette | null): string {
   if (!palette) {
     return [
-      "radial-gradient(84% 64% at 14% 12%, color-mix(in srgb, var(--primary) 44%, transparent) 0%, color-mix(in srgb, var(--primary) 18%, transparent) 52%, transparent 82%)",
-      "radial-gradient(78% 60% at 88% 38%, color-mix(in srgb, var(--primary) 34%, transparent) 0%, color-mix(in srgb, var(--primary) 12%, transparent) 52%, transparent 80%)",
-      "radial-gradient(82% 56% at 48% 92%, color-mix(in srgb, var(--primary) 30%, transparent) 0%, transparent 80%)",
-      "linear-gradient(165deg, color-mix(in srgb, var(--primary) 16%, transparent) 0%, color-mix(in srgb, var(--primary) 5%, transparent) 52%, color-mix(in srgb, var(--primary) 14%, transparent) 100%)",
+      "radial-gradient(72% 54% at 12% 10%, color-mix(in srgb, var(--primary) 22%, transparent) 0%, color-mix(in srgb, var(--primary) 8%, transparent) 48%, transparent 78%)",
+      "radial-gradient(68% 52% at 88% 28%, color-mix(in srgb, var(--primary) 16%, transparent) 0%, color-mix(in srgb, var(--primary) 5%, transparent) 46%, transparent 76%)",
+      "radial-gradient(76% 52% at 50% 94%, color-mix(in srgb, var(--primary) 14%, transparent) 0%, transparent 76%)",
+      "linear-gradient(180deg, color-mix(in srgb, var(--primary) 6%, transparent) 0%, transparent 38%, color-mix(in srgb, var(--primary) 5%, transparent) 100%)",
     ].join(", ");
   }
 
   return [
-    `radial-gradient(80% 60% at 15% 14%, rgb(${palette.primaryRgb} / 0.48) 0%, rgb(${palette.primaryRgb} / 0.20) 50%, transparent 82%)`,
-    `radial-gradient(74% 56% at 88% 42%, rgb(${palette.secondaryRgb} / 0.40) 0%, rgb(${palette.accentRgb} / 0.16) 52%, transparent 80%)`,
-    `radial-gradient(78% 52% at 46% 90%, rgb(${palette.accentRgb} / 0.34) 0%, transparent 78%)`,
-    `linear-gradient(165deg, rgb(${palette.primaryRgb} / 0.16) 0%, rgb(${palette.secondaryRgb} / 0.10) 52%, rgb(${palette.accentRgb} / 0.14) 100%)`,
+    `radial-gradient(74% 56% at 14% 12%, rgb(${palette.primaryRgb} / 0.28) 0%, rgb(${palette.primaryRgb} / 0.10) 48%, transparent 80%)`,
+    `radial-gradient(68% 52% at 86% 36%, rgb(${palette.secondaryRgb} / 0.22) 0%, rgb(${palette.accentRgb} / 0.08) 50%, transparent 78%)`,
+    `radial-gradient(74% 50% at 48% 92%, rgb(${palette.accentRgb} / 0.18) 0%, transparent 76%)`,
+    `linear-gradient(170deg, rgb(${palette.primaryRgb} / 0.08) 0%, transparent 46%, rgb(${palette.accentRgb} / 0.07) 100%)`,
   ].join(", ");
 }
 
@@ -32,11 +32,10 @@ function paletteKey(p: AmbientColorPalette | null): string {
 }
 
 /**
- * Ultra-Smooth 60fps Dual-Layer Crossfading Ambient Backdrop (Storify v3.3.2).
- *
- * - Keeps the smooth 1.6s GPU dual-layer crossfade without blur lag or sudden color snaps.
- * - Keeps `productPalette` in a ref so automatic carousel image changes on Product Pages
- *   IMMEDIATELY crossfade the entire background WITHOUT waiting for user scroll!
+ * Refined 60fps Dual-Layer Crossfading Ambient Backdrop (Storify v3.4.4):
+ * - Softer, cleaner diffused mesh lighting that feels airy in light mode and
+ *   rich/atmospheric in dark mode without washing out cards or text.
+ * - Immediately crossfades with Product Page gallery images without scroll lag.
  */
 export function GlobalAmbientBackdrop() {
   const pathname = usePathname();
@@ -111,8 +110,6 @@ export function GlobalAmbientBackdrop() {
 
     const runScan = () => {
       if (cancelled) return;
-      // On product pages where ProductAmbientBackdrop drives the live palette,
-      // skip heavy DOM image scanning & main-thread canvas reads during scroll so scrolling stays 60/120fps!
       if (productPaletteRef.current) {
         setScrolledPastHero(false);
         return;
@@ -200,15 +197,17 @@ export function GlobalAmbientBackdrop() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[100lvh] min-h-[100dvh] w-full overflow-hidden bg-background"
     >
+      {/* Subtle architectural base sheen for crisp light & rich dark depth */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.65),transparent_62%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.04),transparent_60%)]" />
       <div
-        className="absolute inset-0 transition-opacity duration-700 ease-out"
+        className="absolute inset-0 opacity-90 transition-opacity duration-700 ease-out dark:opacity-100"
         style={{
           opacity: layers.active === "a" ? 1 : 0,
           backgroundImage: buildBackdropBackground(layers.a),
         }}
       />
       <div
-        className="absolute inset-0 transition-opacity duration-700 ease-out"
+        className="absolute inset-0 opacity-90 transition-opacity duration-700 ease-out dark:opacity-100"
         style={{
           opacity: layers.active === "b" ? 1 : 0,
           backgroundImage: buildBackdropBackground(layers.b),

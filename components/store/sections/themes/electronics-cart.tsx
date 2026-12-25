@@ -660,7 +660,7 @@ export function ElectronicsCart() {
               {quantityBlockedText}
             </p>
           ) : null}
-          <CartProtection allFinalSale={allFinalSale} className="mt-3" />
+          <CartProtection allFinalSale={allFinalSale} showPaymentMarks={false} className="mt-3" />
 
           <div className="my-3.5 flex items-center gap-3 text-[12px] leading-4 text-muted-foreground">
             <span className="h-px flex-1 bg-border" aria-hidden />

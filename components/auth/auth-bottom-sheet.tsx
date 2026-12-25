@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, LogIn, UserPlus } from "lucide-react";
+import { ArrowLeft, Lock, LogIn, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,9 +34,11 @@ export interface OpenAuthSheetDetail {
 }
 
 /**
- * Global Auth Bottom Sheet (Storify v3.4.3):
- * Clean border-free bottom sheet without close X icon, sharing the unified
- * 4-option progressive auth flow (Google, Facebook, Apple, Continue with Email).
+ * Global Auth Bottom Sheet (Storify v3.4.4):
+ * Unified real Auth Popup shared by Checkout, Bottom Navigation Bar, Wishlist,
+ * and Notify flows — clean border-free bottom sheet without close X icon,
+ * solid high-contrast buttons in both light and dark modes, and no
+ * "All sign-up options" clutter inside the popup.
  */
 export function AuthBottomSheet({
   locale,
@@ -80,14 +82,19 @@ export function AuthBottomSheet({
     onSuccess: handleClose,
   });
 
+  const chooseTitle =
+    reason === "checkout"
+      ? "Sign in to check out"
+      : t("auth.welcomeBack");
+
   const reasonSubtitle =
     reason === "checkout"
-      ? "Sign in or create an account to complete your checkout safely."
+      ? "Sign in or create an account to complete your order and track delivery easily."
       : reason === "wishlist"
         ? "Sign in or create an account to save items to your wishlist."
         : reason === "notify"
           ? "Sign in or create an account to get back-in-stock alerts."
-          : "Sign in to your existing account or create a new one in seconds.";
+          : "Sign in or create an account to manage your orders, track deliveries, and more.";
 
   return (
     <Sheet
@@ -106,13 +113,16 @@ export function AuthBottomSheet({
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        className="max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-0 px-5 pb-7 pt-2"
+        className="max-h-[90dvh] w-full max-w-[100vw] overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl border-0 px-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-3"
       >
         {view === "choose" ? (
           <div className="mx-auto max-w-md space-y-5 py-2">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Lock className="h-5 w-5" />
+            </div>
             <SheetHeader className="space-y-1.5 p-0 text-center">
               <SheetTitle className="text-xl font-bold tracking-tight">
-                {t("auth.welcomeBack")}
+                {chooseTitle}
               </SheetTitle>
               <SheetDescription className="text-sm text-muted-foreground">
                 {reasonSubtitle}
@@ -123,7 +133,7 @@ export function AuthBottomSheet({
               <Button
                 type="button"
                 size="lg"
-                className="h-12 w-full gap-2 rounded-xl text-sm font-bold"
+                className="h-12 w-full gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground hover:bg-primary/90"
                 onClick={() => {
                   loginState.setStep("options");
                   setView("login");
@@ -135,8 +145,8 @@ export function AuthBottomSheet({
               <Button
                 type="button"
                 size="lg"
-                variant="outline"
-                className="h-12 w-full gap-2 rounded-xl bg-transparent text-sm font-bold"
+                variant="secondary"
+                className="h-12 w-full gap-2 rounded-xl border-0 bg-foreground/[0.08] text-sm font-bold text-foreground hover:bg-foreground/[0.14]"
                 onClick={() => {
                   registerState.setStep("options");
                   setView("register");
@@ -153,8 +163,11 @@ export function AuthBottomSheet({
               <button
                 type="button"
                 onClick={() => {
-                  loginState.setStep("options");
-                  setView("choose");
+                  if (loginState.step !== "options") {
+                    loginState.setStep("options");
+                  } else {
+                    setView("choose");
+                  }
                 }}
                 aria-label="Back"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06] text-foreground transition active:scale-95"
@@ -201,8 +214,11 @@ export function AuthBottomSheet({
               <button
                 type="button"
                 onClick={() => {
-                  registerState.setStep("options");
-                  setView("choose");
+                  if (registerState.step !== "options") {
+                    registerState.setStep("options");
+                  } else {
+                    setView("choose");
+                  }
                 }}
                 aria-label="Back"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06] text-foreground transition active:scale-95"
@@ -220,7 +236,7 @@ export function AuthBottomSheet({
               state={registerState}
               oauthEnabled={oauthEnabled}
             />
-            <RegisterFields state={registerState} />
+            <RegisterFields state={registerState} hideBackToOptions />
             <RegisterTermsNotice />
             <div className="pt-1 text-center text-xs text-muted-foreground">
               {t("auth.hasAccount")}{" "}

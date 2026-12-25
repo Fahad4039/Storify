@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -9,9 +11,9 @@ import {
   type TouchEvent as ReactTouchEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useTheme } from "next-themes";
 import * as TablerPayments from "@tabler/payments-react";
-import { useTheme } from "@/providers/theme-provider";
 import { cn } from "@/lib/utils";
 
 export interface FooterSocialTickerItem {
@@ -21,9 +23,8 @@ export interface FooterSocialTickerItem {
 }
 
 type TablerPaymentIconProps = {
+  size?: number | string;
   variant?: "light" | "dark";
-  size?: number;
-  width?: number;
   title?: string;
   className?: string;
 };
@@ -35,38 +36,41 @@ type TablerPaymentEntry = {
   Component: ComponentType<TablerPaymentIconProps>;
 };
 
-// User's exact 23 requested payment icons + 2 popular extras = 25 total
-const PRIORITY_PAYMENT_SLUGS: string[] = [
-  "amazonpay",
-  "applepay",
-  "bkash",
-  "discover",
-  "easypaisa",
-  "ebay",
-  "googlepay",
-  "mastercard",
-  "payoneer",
-  "paypal",
-  "samsungpay",
-  "shoppay",
+// Explicitly excluded payment icons per Storify v3.4.4 (never picked by priority or fallback)
+const EXCLUDED_PAYMENT_SLUGS = new Set([
   "shopify",
-  "stripe",
-  "tether",
-  "unionpay",
-  "visa",
-  "upi",
-  "paytm",
-  "phonepe",
-  "jazzcash",
-  "razorpay",
-  "paystack",
-  // +2 to make 25
+  "shoppay",
   "americanexpress",
   "amex",
   "klarna",
+  "ebay",
+]);
+
+// Curated payment icons (Stripe included; Shopify, Amex, Klarna, eBay removed)
+const PRIORITY_PAYMENT_SLUGS: string[] = [
+  "stripe",
+  "visa",
+  "mastercard",
+  "applepay",
+  "googlepay",
+  "paypal",
+  "amazonpay",
+  "samsungpay",
+  "discover",
+  "unionpay",
+  "payoneer",
+  "tether",
+  "easypaisa",
+  "jazzcash",
+  "bkash",
+  "upi",
+  "paytm",
+  "phonepe",
+  "razorpay",
+  "paystack",
 ];
 
-// Fallback popular icons from @tabler/payments-react if any regional slug is absent from the installed package
+// Fallback popular icons if any regional slug is absent from @tabler/payments-react
 const FALLBACK_PAYMENT_SLUGS: string[] = [
   "jcb",
   "dinersclub",
@@ -100,13 +104,21 @@ const FALLBACK_PAYMENT_SLUGS: string[] = [
   "verve",
 ];
 
-const TARGET_PAYMENT_COUNT = 25;
+const TARGET_PAYMENT_COUNT = 20;
 
 function normalizeSlug(value: string): string {
   return value
     .replace(/^Payment/, "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
+}
+
+function isExcludedSlug(slug: string): boolean {
+  if (EXCLUDED_PAYMENT_SLUGS.has(slug)) return true;
+  for (const blocked of EXCLUDED_PAYMENT_SLUGS) {
+    if (slug.includes(blocked)) return true;
+  }
+  return false;
 }
 
 function formatProviderTitle(exportName: string): string {
@@ -131,6 +143,7 @@ export function getSelectedTablerPaymentIcons(): TablerPaymentEntry[] {
       (typeof value === "object" && value !== null && "$$typeof" in value);
     if (!isComponent) continue;
     const slug = normalizeSlug(key);
+    if (isExcludedSlug(slug)) continue;
     const entry: TablerPaymentEntry = {
       key,
       slug,
@@ -148,6 +161,7 @@ export function getSelectedTablerPaymentIcons(): TablerPaymentEntry[] {
 
   const tryPickBySlug = (targetSlug: string) => {
     if (picked.length >= TARGET_PAYMENT_COUNT) return;
+    if (isExcludedSlug(targetSlug)) return;
     const exact = bySlug.get(targetSlug);
     if (exact && !seenKeys.has(exact.key)) {
       seenKeys.add(exact.key);
@@ -157,6 +171,7 @@ export function getSelectedTablerPaymentIcons(): TablerPaymentEntry[] {
     const partial = allEntries.find(
       (e) =>
         !seenKeys.has(e.key) &&
+        !isExcludedSlug(e.slug) &&
         (e.slug === targetSlug ||
           e.slug.startsWith(targetSlug) ||
           targetSlug.startsWith(e.slug)),
@@ -173,13 +188,6 @@ export function getSelectedTablerPaymentIcons(): TablerPaymentEntry[] {
   for (const slug of FALLBACK_PAYMENT_SLUGS) {
     if (picked.length >= TARGET_PAYMENT_COUNT) break;
     tryPickBySlug(slug);
-  }
-  for (const entry of allEntries) {
-    if (picked.length >= TARGET_PAYMENT_COUNT) break;
-    if (!seenKeys.has(entry.key)) {
-      seenKeys.add(entry.key);
-      picked.push(entry);
-    }
   }
 
   cachedSelectedPaymentIcons = picked;
@@ -199,15 +207,20 @@ function socialAccentColor(label: string): string {
 }
 
 /**
- * Reusable single-line transparent 25-icon payment strip using @tabler/payments-react.
- * Shared by Footer, Cart Drawer popup, and Buyer Protection popup.
+ * Reusable single-line transparent payment strip using @tabler/payments-react.
+ * Shared by Footer, Checkout Footer, and Buyer Protection popup.
  */
 export function PaymentIconsRow({
   size = 26,
   className,
+  singlePass = false,
+  onPassComplete,
 }: {
   size?: number;
   className?: string;
+  /** When true, runs one complete horizontal pass and invokes `onPassComplete`. */
+  singlePass?: boolean;
+  onPassComplete?: () => void;
 }) {
   const { theme } = useTheme();
   const paymentIcons = useMemo(() => getSelectedTablerPaymentIcons(), []);
@@ -222,7 +235,15 @@ export function PaymentIconsRow({
         className,
       )}
     >
-      <div className="storify-footer-ticker-payments flex w-max items-center gap-3 py-0.5">
+      <div
+        onAnimationEnd={singlePass ? onPassComplete : undefined}
+        className={cn(
+          "flex w-max items-center gap-3 py-0.5",
+          singlePass
+            ? "storify-footer-ticker-payments-once"
+            : "storify-footer-ticker-payments",
+        )}
+      >
         {[...paymentIcons, ...paymentIcons].map((entry, idx) => {
           const Icon = entry.Component;
           return (
@@ -245,20 +266,28 @@ export function PaymentIconsRow({
   );
 }
 
+/**
+ * Footer & Checkout Payment Icons <-> Social Media Alternating Ticker (Storify v3.4.4):
+ * - Runs one complete horizontal pass of Payment Icons, then smoothly flips vertically
+ *   (matching the Product Page Buyer Protection / Chat vertical flip) to Social Media.
+ * - Runs one complete horizontal pass of Social Media, then flips back to Payment Icons.
+ * - Users can still swipe vertically up/down anytime to switch immediately.
+ */
 export function FooterPaymentSocialTicker({
   socialItems,
 }: {
   socialItems: FooterSocialTickerItem[];
 }) {
+  const reducedMotion = Boolean(useReducedMotion());
   const [mode, setMode] = useState<"payments" | "social">("payments");
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const lastToggleAtRef = useRef(0);
 
-  // Repeat social list so the continuous horizontal loop has no visual gaps
+  // Repeat social list so the horizontal pass fills any viewport width seamlessly
   const repeatedSocial = useMemo(() => {
     if (socialItems.length === 0) return [];
-    const repeats = Math.max(2, Math.ceil(12 / socialItems.length));
+    const repeats = Math.max(2, Math.ceil(10 / socialItems.length));
     const list: FooterSocialTickerItem[] = [];
     for (let i = 0; i < repeats; i++) {
       list.push(...socialItems);
@@ -266,12 +295,29 @@ export function FooterPaymentSocialTicker({
     return list;
   }, [socialItems]);
 
-  const toggleMode = () => {
+  const hasSocial = repeatedSocial.length > 0;
+
+  const toggleMode = useCallback(() => {
+    if (!hasSocial) return;
     const now = Date.now();
     if (now - lastToggleAtRef.current < 260) return;
     lastToggleAtRef.current = now;
     setMode((prev) => (prev === "payments" ? "social" : "payments"));
-  };
+  }, [hasSocial]);
+
+  // Safety fallback timer in case reduced-motion disables CSS animations
+  useEffect(() => {
+    if (!hasSocial) return;
+    const fallbackMs = reducedMotion
+      ? 9000
+      : mode === "payments"
+        ? 23500
+        : 16500;
+    const id = window.setTimeout(() => {
+      setMode((prev) => (prev === "payments" ? "social" : "payments"));
+    }, fallbackMs);
+    return () => window.clearTimeout(id);
+  }, [mode, hasSocial, reducedMotion]);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "touch") return;
@@ -306,6 +352,7 @@ export function FooterPaymentSocialTicker({
   };
 
   const handleWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
+    if (!hasSocial) return;
     if (Math.abs(e.deltaY) < 18 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) {
       return;
     }
@@ -327,27 +374,34 @@ export function FooterPaymentSocialTicker({
     >
       <div className="relative min-h-[36px] overflow-hidden bg-transparent">
         <AnimatePresence mode="wait" initial={false}>
-          {mode === "payments" ? (
+          {mode === "payments" || !hasSocial ? (
             <motion.div
               key="footer-payments-ticker"
-              initial={{ opacity: 0, y: 8 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="py-0.5"
             >
-              <PaymentIconsRow size={26} />
+              <PaymentIconsRow
+                size={26}
+                singlePass={hasSocial && !reducedMotion}
+                onPassComplete={toggleMode}
+              />
             </motion.div>
           ) : (
             <motion.div
               key="footer-social-ticker"
-              initial={{ opacity: 0, y: -8 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden py-0.5 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
             >
-              <div className="storify-footer-ticker-social flex w-max items-center gap-4">
+              <div
+                onAnimationEnd={toggleMode}
+                className="storify-footer-ticker-social-once flex w-max items-center gap-4"
+              >
                 {[...repeatedSocial, ...repeatedSocial].map((social, idx) => {
                   const accent = socialAccentColor(social.label);
                   const isRealHref = social.href.startsWith("http");

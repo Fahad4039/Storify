@@ -22,7 +22,6 @@ import {
   MessageCircle,
   Minus,
   Plus,
-  Send,
   ShieldCheck,
   ShoppingCart,
   Zap,
@@ -52,6 +51,7 @@ import {
 import { useProductPurchase } from "./product-purchase";
 import { useHeaderAmbientColor } from "@/components/store/header-breadcrumb-bridge";
 import { QuoteButton } from "./product-purchase-rows";
+import { ProductQuickChatSheet } from "@/components/chat/product-quick-chat-sheet";
 
 /**
  * Clean unclipped Header Glassy Surface (smooth subtle border + natural shadow, no harsh cut-off).
@@ -417,7 +417,6 @@ function RotatingInfoLine({
   const [pointsSheetOpen, setPointsSheetOpen] = useState(false);
   const [protectionSheetOpen, setProtectionSheetOpen] = useState(false);
   const [chatSheetOpen, setChatSheetOpen] = useState(false);
-  const [chatDraft, setChatDraft] = useState("");
 
   const returns = fulfillment?.returns ?? null;
   const isFinalSaleChoice = Boolean(
@@ -454,26 +453,6 @@ function RotatingInfoLine({
     }, 9000);
     return () => window.clearInterval(id);
   }, [slides.length, pointsSheetOpen, protectionSheetOpen, chatSheetOpen]);
-
-  const openSellerChat = (prefill?: string) => {
-    const params = new URLSearchParams();
-    if (product?._id) params.set("product", String(product._id));
-    const vendorRef = (product as { vendor?: unknown })?.vendor;
-    const vendorId =
-      typeof vendorRef === "string"
-        ? vendorRef
-        : vendorRef && typeof vendorRef === "object" && "_id" in vendorRef
-          ? String((vendorRef as { _id?: string })._id || "")
-          : "";
-    if (vendorId) params.set("vendor", vendorId);
-    if (selectedVariant?._id) params.set("variant", String(selectedVariant._id));
-    if (selectedVariant?.name) params.set("variantName", selectedVariant.name);
-    const msg = (prefill ?? chatDraft).trim();
-    if (msg) params.set("draft", msg);
-    const query = params.toString();
-    setChatSheetOpen(false);
-    router.push(`/${locale}/account/inbox${query ? `?${query}` : ""}`);
-  };
 
   if (slides.length === 0) return null;
 
@@ -645,63 +624,37 @@ function RotatingInfoLine({
         </SheetContent>
       </Sheet>
 
-      <Sheet open={chatSheetOpen} onOpenChange={setChatSheetOpen}>
-        <SheetContent
-          side="bottom"
-          className="rounded-t-3xl border-0 px-5 pb-[calc(1.4rem+env(safe-area-inset-bottom))] pt-2"
-        >
-          <SheetHeader className="pb-2 text-center">
-            <SheetTitle className="flex items-center justify-center gap-2 text-base font-bold">
-              <MessageCircle className="h-5 w-5 text-primary" />
-              <span>Chat with Store Owner</span>
-            </SheetTitle>
-          </SheetHeader>
-          <div className="space-y-3.5 pt-1">
-            <p className="text-center text-xs leading-relaxed text-muted-foreground">
-              Have a question about <span className="font-semibold text-foreground">{product?.name}</span>? Pick a quick question or type your own message below.
-            </p>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {[
-                "Is this item currently in stock?",
-                "How long does delivery take?",
-                "Can you share more product details?",
-              ].map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => openSellerChat(q)}
-                  className="rounded-full bg-foreground/[0.06] px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-primary/15 hover:text-primary active:scale-95"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={chatDraft}
-                onChange={(e) => setChatDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    openSellerChat();
+      {(() => {
+        const vendorRef = (product as { vendor?: unknown })?.vendor;
+        const resolvedVendorId =
+          typeof vendorRef === "string"
+            ? vendorRef
+            : vendorRef && typeof vendorRef === "object" && "_id" in vendorRef
+              ? String((vendorRef as { _id?: string })._id || "")
+              : undefined;
+        const resolvedVendorName =
+          vendorRef && typeof vendorRef === "object" && "storeName" in vendorRef
+            ? String((vendorRef as { storeName?: string }).storeName || "Store Owner")
+            : "Store Owner";
+        return (
+          <ProductQuickChatSheet
+            open={chatSheetOpen}
+            onOpenChange={setChatSheetOpen}
+            vendorId={resolvedVendorId}
+            vendorName={resolvedVendorName}
+            product={
+              product?._id
+                ? {
+                    id: String(product._id),
+                    name: product.name,
+                    variantId: selectedVariant?._id ? String(selectedVariant._id) : undefined,
+                    variantName: selectedVariant?.name || undefined,
                   }
-                }}
-                placeholder="Ask the store owner anything..."
-                className="h-11 min-w-0 flex-1 rounded-full bg-foreground/[0.06] px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/40"
-              />
-              <button
-                type="button"
-                onClick={() => openSellerChat()}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold text-white shadow-sm transition active:scale-95 dark:text-neutral-950"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Chat</span>
-              </button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+                : undefined
+            }
+          />
+        );
+      })()}
     </>
   );
 }
@@ -766,7 +719,7 @@ export function ProductMobileBottomBar() {
     }
     stepResumeTimerRef.current = window.setTimeout(() => {
       userTouchedStepsRef.current = false;
-    }, 5500);
+    }, 8000);
   }, []);
 
   // Direct keyboard-editable quantity input state (always synced to product purchase state)
@@ -1057,7 +1010,7 @@ export function ProductMobileBottomBar() {
       if (!t) return;
       const dx = t.clientX - specSwipeStart.current.x;
       const dy = t.clientY - specSwipeStart.current.y;
-      if (Math.abs(dy) >= 16 && Math.abs(dy) > Math.abs(dx) * 1.1) {
+      if (Math.abs(dy) >= 22 && Math.abs(dy) > Math.abs(dx) * 1.5) {
         if (e.cancelable) e.preventDefault();
         specDidSwipe.current = true;
         // Swipe Up (dy < 0) -> previous/old (-1); Swipe Down (dy > 0) -> next/new (+1)
@@ -1136,14 +1089,14 @@ export function ProductMobileBottomBar() {
       // Wait 1.4s so user reads the start, then glide smoothly across all options, then advance step
       startDelayId = window.setTimeout(() => {
         if (cancelled || userTouchedStepsRef.current || isInteracting) {
-          scheduleNextStep(3800);
+          scheduleNextStep(7500);
           return;
         }
         const duration = Math.min(5200, Math.max(2000, maxScroll * 16));
         const startTime = performance.now();
         const tick = (now: number) => {
           if (cancelled || userTouchedStepsRef.current || isInteracting) {
-            scheduleNextStep(3200);
+            scheduleNextStep(6500);
             return;
           }
           const t = Math.min(1, (now - startTime) / duration);
@@ -1153,7 +1106,7 @@ export function ProductMobileBottomBar() {
           if (t < 1) {
             rafId = window.requestAnimationFrame(tick);
           } else {
-            scheduleNextStep(1100);
+            scheduleNextStep(2600);
           }
         };
         rafId = window.requestAnimationFrame(tick);
@@ -1503,15 +1456,15 @@ export function ProductMobileBottomBar() {
                   initial={
                     reducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, y: stepDir > 0 ? 10 : -10 }
+                      : { opacity: 0, y: stepDir > 0 ? 6 : -6 }
                   }
                   animate={{ opacity: 1, y: 0 }}
                   exit={
                     reducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, y: stepDir > 0 ? -10 : 10 }
+                      : { opacity: 0, y: stepDir > 0 ? -6 : 6 }
                   }
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                   className="flex w-full min-w-0 items-center"
                 >
                   {activeStep.kind === "option" ? (

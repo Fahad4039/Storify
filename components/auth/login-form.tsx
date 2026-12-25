@@ -338,7 +338,7 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.12]"
           onClick={() => {
             if (oauthEnabled.google) {
               void state.handleGoogleSignIn();
@@ -359,7 +359,7 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.12]"
           onClick={() => {
             if (oauthEnabled.facebook) {
               void state.handleFacebookSignIn();
@@ -380,7 +380,7 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.12]"
           onClick={() => setComingSoonProvider("Apple")}
           disabled={state.busy}
         >

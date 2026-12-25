@@ -118,7 +118,7 @@ export default async function AccountLayout({ children, params }: LayoutProps) {
             the way product listings and the blog are. A card sidebar sits
             beside the content — above it on a phone — instead of the
             admin/vendor/staff dashboards' own collapsible rail. */}
-        <div className="container mx-auto px-4 py-6 lg:py-8">
+        <div className="container mx-auto px-4 pb-24 pt-4 lg:py-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-7">
             <CustomerSidebar
               locale={locale}

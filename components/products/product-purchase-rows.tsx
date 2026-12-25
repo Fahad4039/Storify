@@ -319,14 +319,18 @@ export function PurchasePriceRow() {
                   ? "text-store-sale-text"
                   : "text-foreground",
               )}
-              style={typographyCss(typo.price)}
+              style={{ ...typographyCss(typo.price), fontFamily: "var(--font-sans)" }}
             />
             {displayedComparePrice && displayedComparePrice > displayedPrice ? (
               <AnimatedStrikethroughPrice
                 amount={displayedComparePrice}
                 format={formatDisplayPrice}
-                className="shrink-0 whitespace-nowrap text-xl font-bold tracking-tight text-muted-foreground/80 sm:text-2xl"
-                style={typographyCss(typo.discounted)}
+                className="shrink-0 whitespace-nowrap font-sans text-[19px] font-normal tracking-tight text-muted-foreground/75 sm:text-[22.8px]"
+                style={{
+                  ...typographyCss(typo.discounted),
+                  fontFamily: "var(--font-sans)",
+                  fontWeight: 400,
+                }}
               />
             ) : null}
           </>

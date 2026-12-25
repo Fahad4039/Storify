@@ -1060,11 +1060,12 @@ html::-webkit-scrollbar-thumb:hover {
 /* Typography. Faces apply only when a token chose one (the attribute), so
    an untouched store keeps inheriting the app font; the treatment vars are
    always present. Weight/tracking/case stop at h3: h4+ are UI labels. */
+.store-surface,
 .store-surface[data-font-body] {
-  font-family: var(--store-font-body);
+  font-family: var(--font-sans) !important;
 }
 .store-surface[data-font-heading] :is(h1, h2, h3, h4) {
-  font-family: var(--store-font-heading);
+  font-family: var(--font-sans) !important;
 }
 .store-surface :is(h1, h2, h3) {
   font-weight: var(--store-heading-weight);
@@ -1091,7 +1092,7 @@ html::-webkit-scrollbar-thumb:hover {
 }
 :is(.store-surface, body[data-store-theme])[data-btn-font] [data-slot="button"]:not([role="combobox"]),
 .store-surface[data-btn-font] [data-slot="button"]:not([role="combobox"]) {
-  font-family: var(--store-btn-font);
+  font-family: var(--font-sans) !important;
 }
 :is(.store-surface, body[data-store-theme]) [data-slot="button"][data-size="default"]:not([role="combobox"]) {
   height: var(--store-btn-height);
@@ -2706,6 +2707,16 @@ body {
   will-change: transform;
 }
 
+.storify-footer-ticker-payments-once {
+  animation: storify-footer-ticker 22s linear 1 forwards;
+  will-change: transform;
+}
+
+.storify-footer-ticker-social-once {
+  animation: storify-footer-ticker 15s linear 1 forwards;
+  will-change: transform;
+}
+
 .storify-payment-transparent svg {
   background: transparent !important;
 }
@@ -2723,6 +2734,8 @@ body {
 .storify-footer-ticker-track:hover,
 .storify-footer-ticker-social:hover,
 .storify-footer-ticker-payments:hover,
+.storify-footer-ticker-payments-once:hover,
+.storify-footer-ticker-social-once:hover,
 .storify-footer-ticker-payments-reverse:hover {
   animation-play-state: paused;
 }
@@ -2731,8 +2744,30 @@ body {
   .storify-footer-ticker-track,
   .storify-footer-ticker-social,
   .storify-footer-ticker-payments,
+  .storify-footer-ticker-payments-once,
+  .storify-footer-ticker-social-once,
   .storify-footer-ticker-payments-reverse,
   .storify-footer-arrow-replay {
     animation: none;
   }
+}
+
+/* Storify v3.4.4 — Instant-tap responsiveness, GPU compositing & anti-scroll-hang */
+html {
+  overscroll-behavior-y: none;
+}
+
+button,
+a,
+[role="button"],
+input[type="button"],
+input[type="submit"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-sticky-header],
+[data-store-chrome="footer"] {
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }

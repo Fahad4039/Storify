@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCurrency } from "@/providers/currency-provider";
+import { RollingCounter } from "@/components/ui/rolling-counter";
 import { cn } from "@/lib/utils";
 
 interface AnimatedPriceProps {
@@ -16,14 +17,14 @@ interface AnimatedPriceProps {
   format?: (amount: number) => string;
   className?: string;
   style?: CSSProperties;
-  /** Animation duration in milliseconds (default 320ms). */
+  /** Animation duration in milliseconds (default 440ms). */
   durationMs?: number;
+  /** Roll digits up from 0 on initial mount. Default: true. */
+  animateOnMount?: boolean;
 }
 
 /**
- * Smooth GPU-friendly counter animation for prices across the storefront.
- * Renders the exact initial value on SSR/first mount (zero hydration mismatch),
- * then smoothly rolls between values whenever quantity, variant, or currency totals change.
+ * Smooth GPU digit-rolling counter for prices across Storefront, Cart, Checkout, and Dashboards.
  */
 export function AnimatedPrice({
   value,
@@ -32,66 +33,23 @@ export function AnimatedPrice({
   format: formatProp,
   className,
   style,
-  durationMs = 320,
+  durationMs = 440,
+  animateOnMount = true,
 }: AnimatedPriceProps) {
   const { formatPrice: storeFormatPrice } = useCurrency();
   const resolvedFormat = formatPriceProp ?? formatProp ?? storeFormatPrice;
   const rawTarget = value ?? amount ?? 0;
-  const reducedMotion = Boolean(useReducedMotion());
   const safeTarget = Number.isFinite(rawTarget) ? rawTarget : 0;
-  const [displayed, setDisplayed] = useState<number>(safeTarget);
-  const currentRef = useRef<number>(safeTarget);
-  const rafRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    const startVal = currentRef.current;
-    if (
-      reducedMotion ||
-      !Number.isFinite(startVal) ||
-      Math.abs(safeTarget - startVal) < 0.001
-    ) {
-      currentRef.current = safeTarget;
-      setDisplayed(safeTarget);
-      return;
-    }
-
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-
-    const startTime = performance.now();
-    const delta = safeTarget - startVal;
-
-    const tick = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / durationMs);
-      // Cubic ease-out for crisp, natural deceleration
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const next = progress >= 1 ? safeTarget : startVal + delta * eased;
-      currentRef.current = next;
-      setDisplayed(next);
-
-      if (progress < 1) {
-        rafRef.current = window.requestAnimationFrame(tick);
-      } else {
-        rafRef.current = null;
-      }
-    };
-
-    rafRef.current = window.requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-    };
-  }, [safeTarget, durationMs, reducedMotion]);
+  const formatted = resolvedFormat(safeTarget);
 
   return (
-    <span className={cn("tabular-nums", className)} style={style}>
-      {resolvedFormat(displayed)}
-    </span>
+    <RollingCounter
+      value={formatted}
+      className={className}
+      style={style}
+      durationMs={durationMs}
+      animateOnMount={animateOnMount}
+    />
   );
 }
 
@@ -105,8 +63,7 @@ interface AnimatedStrikethroughPriceProps {
 }
 
 /**
- * Compare-at (cut) price with an animated strikethrough line sweeping across
- * and matching the full font size of the active price.
+ * Compare-at (cut) price with an animated strikethrough line sweeping across.
  */
 export function AnimatedStrikethroughPrice({
   value,
@@ -139,7 +96,7 @@ export function AnimatedStrikethroughPrice({
         animate={{ scaleX: 1 }}
         transition={{ duration: 0.48, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
         style={{ transformOrigin: "left center" }}
-        className="pointer-events-none absolute left-0 right-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-current opacity-85"
+        className="pointer-events-none absolute left-0 right-0 top-1/2 h-[1.5px] -translate-y-1/2 rounded-full bg-current opacity-80"
       />
     </span>
   );

@@ -22,7 +22,7 @@ import { CartShippingEstimator } from "@/components/cart/cart-shipping-estimator
 import { EarnPointsNote } from "@/components/loyalty/earn-points-note";
 import { StoreBreadcrumb } from "@/components/store/store-breadcrumb";
 import { WishlistButton } from "@/components/products/wishlist-button";
-import { ChevronDown, Clock3, Loader2, Lock, ShoppingBag, Truck } from "lucide-react";
+import { ChevronDown, Clock3, Loader2, Lock, ShoppingBag, Trash2, Truck } from "lucide-react";
 import { CartProtection } from "@/components/checkout/payment-protection";
 import {
   formatPreorderDate,
@@ -175,13 +175,13 @@ export function CartPageContent() {
         // spans both rows as the original two-column layout.
         className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-4 py-6 first:pt-0 sm:grid-cols-[128px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0"
       >
-        <div className="relative h-32 w-24 overflow-hidden rounded-xl bg-muted sm:row-span-2 sm:h-40 sm:w-32">
+        <div className="relative h-28 w-24 overflow-hidden rounded-2xl border border-border/40 bg-card p-1.5 shadow-xs sm:row-span-2 sm:h-36 sm:w-32">
           {item.image ? (
             <AppImage
               src={item.image}
               alt={item.name}
               fill
-              className="object-cover"
+              className="object-contain p-1.5"
               sizes="(min-width: 640px) 128px, 96px"
             />
           ) : (
@@ -316,9 +316,11 @@ export function CartPageContent() {
           <button
             type="button"
             onClick={() => handleRemoveItem(productId, variantId)}
-            className="mt-4 text-[14px] leading-5 text-foreground underline underline-offset-2 transition-colors hover:text-destructive sm:mt-[17px]"
+            aria-label={t("common.remove")}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-destructive/20 bg-destructive/[0.06] px-3 py-1.5 text-xs font-semibold text-destructive transition-all hover:bg-destructive/15 active:scale-95 sm:mt-[17px]"
           >
-            {t("common.remove")}
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            <span>{t("common.remove")}</span>
           </button>
         </div>
       </article>
@@ -386,7 +388,7 @@ export function CartPageContent() {
           aria-labelledby="order-summary-heading"
           // Stacked under the bag on phones, so it needs its own rule to read
           // as a separate block rather than a continuation of the last line.
-          className="rounded-3xl border border-primary/15 bg-background/65 p-5 shadow-[0_10px_34px_-14px_color-mix(in_srgb,var(--primary)_22%,rgba(0,0,0,0.14))] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-950/65 lg:sticky lg:top-24"
+          className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm lg:sticky lg:top-24"
         >
           <h2
             id="order-summary-heading"
@@ -574,7 +576,7 @@ export function CartPageContent() {
               {quantityBlockedText}
             </p>
           ) : null}
-          <CartProtection allFinalSale={allFinalSale} className="mt-3" />
+          <CartProtection allFinalSale={allFinalSale} showPaymentMarks={false} className="mt-3" />
 
           <Link
             href="/products"

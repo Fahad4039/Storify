@@ -2,6 +2,7 @@ import Link from "@/components/language/link";
 import { getTranslations } from "next-intl/server";
 import { ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
+import { CheckoutFooterTicker } from "@/components/checkout/checkout-footer-ticker";
 import { appConfig } from "@/config/app.config";
 import type { CheckoutSettings } from "@/lib/checkout/checkout-config";
 
@@ -17,12 +18,12 @@ interface CheckoutChromeProps {
 }
 
 /**
- * Focused, mobile-friendly Checkout Chrome (Storify v3.4.1):
+ * Focused, mobile-friendly Checkout Chrome (Storify v3.4.4):
  * - Always hides the main storefront header, footer, and floating extras so
  *   checkout stays clean and distraction-free.
  * - Unpinned simple logo header with breathing room above the form.
- * - Separate unpinned trusted footer showing "100% protected checkout" with
- *   a light-intensity watermark of the store's main logo behind it.
+ * - Trusted checkout footer stacked in exact order:
+ *   100% protected checkout -> 2026 Copyright -> Payment/Social ticker -> Ecommerce tagline.
  */
 export async function CheckoutChrome({
   locale,
@@ -93,7 +94,7 @@ export async function CheckoutChrome({
 
       {children}
 
-      {/* Separate unpinned trusted checkout footer with subtle large main logo behind it */}
+      {/* Trusted checkout footer: 2026 Copyright -> Payment/Social ticker -> Ecommerce tagline */}
       <footer className="relative mt-8 overflow-hidden border-t border-border/40 bg-transparent py-10">
         {logoUrl ? (
           <div
@@ -128,9 +129,10 @@ export async function CheckoutChrome({
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>100% protected checkout</span>
           </span>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             © {new Date().getFullYear()} {storeName}
           </p>
+          <CheckoutFooterTicker />
         </div>
       </footer>
     </>

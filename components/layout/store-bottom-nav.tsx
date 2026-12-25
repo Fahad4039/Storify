@@ -255,7 +255,9 @@ export function StoreBottomNav({
       if (
         tab.action === "account" &&
         ((dashboardHref && within(dashboardHref)) ||
-          (within(accountPath) && !within(wishlistPath) && !within(notificationsPath)))
+          (within(accountPath) &&
+            !(within(wishlistPath) && enabledTabs.some((t) => t.action === "wishlist")) &&
+            !(within(notificationsPath) && enabledTabs.some((t) => t.action === "notifications"))))
       ) {
         return tab.id;
       }
@@ -340,10 +342,17 @@ export function StoreBottomNav({
 
   const activeTabId = matchedTabId ?? enabledTabs[0]?.id ?? "";
 
-  // Show Bottom Navigation ONLY on pages that belong to the Bottom Navigation tabs
+  const isAccountRoute = Boolean(
+    pathname === accountPath || pathname.startsWith(`${accountPath}/`),
+  );
+
+  // Show Bottom Navigation on all tab pages and EVERY /account subpage
   // (hide on product details, privacy policy, terms, checkout, legal/info pages, etc.)
   const isBottomNavVisible = Boolean(
-    config.enabled && tabItems.length > 0 && !isProductPage && matchedTabId,
+    config.enabled &&
+      tabItems.length > 0 &&
+      !isProductPage &&
+      (matchedTabId || isAccountRoute),
   );
 
   useEffect(() => {
@@ -378,7 +387,15 @@ export function StoreBottomNav({
       return;
     }
     if (selected.action === "account" && !isLoading && !isAuthenticated && !dashboardHref) {
-      setIsAccountOpen(!isAccountOpen);
+      window.dispatchEvent(
+        new CustomEvent("storify:open-auth-sheet", {
+          detail: {
+            mode: "choose",
+            redirectTo: accountPath,
+            reason: "account",
+          },
+        }),
+      );
       return;
     }
 
@@ -426,7 +443,7 @@ export function StoreBottomNav({
           colorMode={config.colorMode}
           glassy={config.glassy}
           bgOpacity={config.bgOpacity}
-          hidden={!scrollVisible || footerVisible}
+          hidden={!scrollVisible || (!isAccountRoute && footerVisible)}
           value={optimisticTabId ?? activeTabId}
           onChange={handleSelect}
           actionLabel={config.actionLabel}

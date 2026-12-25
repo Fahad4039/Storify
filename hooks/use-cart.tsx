@@ -144,10 +144,28 @@ export function CartProvider({
     committedItems.current = items;
   }, [items]);
 
+  // Generation counter & per-item debounce timers prevent stale API responses
+  // from overwriting newer optimistic +/- quantity updates (no backward/forward jumps).
+  const mutationGenRef = useRef(0);
+  const inFlightMutationsRef = useRef(0);
+  const itemUpdateTimersRef = useRef<Map<string, number>>(new Map());
+  const itemLatestQtyRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const timers = itemUpdateTimersRef.current;
+    return () => {
+      for (const id of timers.values()) {
+        window.clearTimeout(id);
+      }
+      timers.clear();
+    };
+  }, []);
+
   // Fetch cart from API
   const loadCart = useCallback(
-    () =>
-      apiClient
+    () => {
+      const requestGen = mutationGenRef.current;
+      return apiClient
         .get<{
           items?: CartItem[];
           hasShippableItems?: boolean;
@@ -158,6 +176,13 @@ export function CartProvider({
           anySellerOffersPickup?: boolean;
         }>("/api/cart")
         .then((data) => {
+          // Discard stale cart snapshots if a newer local +/- mutation is in progress
+          if (
+            mutationGenRef.current !== requestGen ||
+            inFlightMutationsRef.current > 0
+          ) {
+            return;
+          }
           setItems(data?.items || []);
           setHasShippableItems(data?.hasShippableItems !== false);
           setHasDigitalItems(data?.hasDigitalItems === true);
@@ -172,7 +197,8 @@ export function CartProvider({
           const refused = refusalMessage(error);
           if (refused) toast.error(refused);
         })
-        .finally(() => setIsLoading(false)),
+        .finally(() => setIsLoading(false));
+    },
     [],
   );
   // The initial load starts with `isLoading` already true; later refreshes
@@ -192,6 +218,7 @@ export function CartProvider({
 
   const addItem = useCallback(
     async (item: Omit<CartItem, "_id">) => {
+      mutationGenRef.current += 1;
       const previousItems = committedItems.current;
       const targetPid = item.productId.toString();
       const targetVid = item.variantId?.toString();
@@ -243,7 +270,13 @@ export function CartProvider({
     async (productId: string, quantity: number, variantId?: string) => {
       const safeQuantity = Math.max(0, quantity);
       const previousItems = committedItems.current;
+      const itemId = variantId ? `${productId}-${variantId}` : productId;
 
+      mutationGenRef.current += 1;
+      const thisGen = mutationGenRef.current;
+      itemLatestQtyRef.current.set(itemId, safeQuantity);
+
+      // Instant 0ms optimistic update — stays locked to latest desired value
       setItems((currentItems) =>
         currentItems
           .map((item) => {
@@ -265,18 +298,41 @@ export function CartProvider({
           .filter((item) => item.quantity > 0)
       );
 
-      try {
-        const itemId = variantId ? `${productId}-${variantId}` : productId;
-        await apiClient.put(`/api/cart/items/${itemId}`, {
-          quantity: safeQuantity,
-        });
-
-        await refreshCart(true);
-      } catch (error) {
-        setItems(previousItems);
-        console.error("Failed to update item:", error);
-        throw error;
+      const existingTimer = itemUpdateTimersRef.current.get(itemId);
+      if (existingTimer !== undefined) {
+        window.clearTimeout(existingTimer);
       }
+
+      return new Promise<void>((resolve, reject) => {
+        const timerId = window.setTimeout(async () => {
+          itemUpdateTimersRef.current.delete(itemId);
+          const finalQty = itemLatestQtyRef.current.get(itemId) ?? safeQuantity;
+          inFlightMutationsRef.current += 1;
+          try {
+            await apiClient.put(`/api/cart/items/${itemId}`, {
+              quantity: finalQty,
+            });
+            inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
+            // Only sync from server once all rapid taps settle
+            if (
+              mutationGenRef.current === thisGen &&
+              inFlightMutationsRef.current === 0 &&
+              itemUpdateTimersRef.current.size === 0
+            ) {
+              await refreshCart(true);
+            }
+            resolve();
+          } catch (error) {
+            inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
+            if (mutationGenRef.current === thisGen) {
+              setItems(previousItems);
+            }
+            console.error("Failed to update item:", error);
+            reject(error);
+          }
+        }, 180);
+        itemUpdateTimersRef.current.set(itemId, timerId);
+      });
     },
     [refreshCart]
   );
@@ -287,6 +343,7 @@ export function CartProvider({
       variantId?: string,
       options?: { silent?: boolean }
     ) => {
+      mutationGenRef.current += 1;
       const previousItems = committedItems.current;
       // Instant optimistic removal
       setItems((currentItems) =>

@@ -24,6 +24,7 @@ import type { LucideIcon } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { RollingCounter } from "@/components/ui/rolling-counter";
 import { signOutAndReload } from "@/lib/auth/auth-client";
 import { useCurrency } from "@/providers/currency-provider";
 import { useAppSettings } from "@/providers/app-settings-provider";
@@ -82,7 +83,7 @@ interface StatCard {
 }
 
 const statCardClassName =
-  "flex items-center gap-3 rounded-xl border bg-card p-3 shadow-sm xl:gap-4 xl:p-5";
+  "flex items-center gap-3 rounded-2xl border-0 bg-foreground/[0.04] p-3.5 backdrop-blur-sm xl:gap-4 xl:p-5";
 
 export function CustomerDashboard({
   locale,
@@ -210,7 +211,7 @@ export function CustomerDashboard({
     // thousand pixels apart.
     <div className="mx-auto w-full max-w-6xl space-y-6">
       {/* Fast Mobile-First Welcome Profile Card (Hey + DP + Name + @username + Email) */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-border/55 bg-card/70 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex flex-col gap-4 rounded-2xl border-0 bg-transparent px-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-2">
         <div className="flex items-center gap-3.5 min-w-0">
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-border/60 bg-foreground/10 shadow-sm sm:h-16 sm:w-16">
             {user.image ? (
@@ -294,7 +295,7 @@ export function CustomerDashboard({
                   the intrinsic width intact and the value overflows. */}
               <div className="min-w-0 flex-1">
                 <p className="break-words text-lg font-bold leading-6 tabular-nums xl:text-2xl xl:leading-8">
-                  {card.value}
+                  <RollingCounter value={card.value} animateOnMount />
                 </p>
                 <p className="break-words text-xs text-muted-foreground xl:text-[13px]">
                   {card.label}
@@ -308,7 +309,7 @@ export function CustomerDashboard({
               href={card.href}
               className={cn(
                 statCardClassName,
-                "transition-colors hover:bg-muted/50 active:bg-muted/50",
+                "transition-colors hover:bg-foreground/[0.08] active:bg-foreground/[0.08]",
               )}
             >
               {inner}
@@ -343,7 +344,7 @@ export function CustomerDashboard({
             </Button>
           </div>
           {recentOrders.length === 0 ? (
-            <div className="rounded-xl border bg-card py-8 text-center text-muted-foreground shadow-sm">
+            <div className="rounded-2xl border-0 bg-foreground/[0.04] py-8 text-center text-muted-foreground backdrop-blur-sm">
               <Package className="h-12 w-12 mx-auto mb-3 opacity-50" />
               <p>{t("account.noOrders")}</p>
               <Button variant="outline" className="mt-4" asChild>
@@ -353,7 +354,7 @@ export function CustomerDashboard({
           ) : (
             // The same row as the My Orders page: this list is its first few.
             // No month heading sits above it, so each row says its own year.
-            <div className="divide-y overflow-hidden rounded-xl border bg-card shadow-sm">
+            <div className="divide-y divide-foreground/[0.06] overflow-hidden rounded-2xl border-0 bg-foreground/[0.04] backdrop-blur-sm">
               {recentOrders.map((order) => (
                 <OrderRow
                   key={order._id}
@@ -385,7 +386,7 @@ export function CustomerDashboard({
           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             {activityLabel}
           </p>
-          <div className="divide-y overflow-hidden rounded-lg border bg-card">
+          <div className="divide-y divide-foreground/[0.06] overflow-hidden rounded-2xl border-0 bg-foreground/[0.04] backdrop-blur-sm">
             {activityLinks.map((link) => {
               const Icon = link.icon;
               return (
@@ -416,7 +417,7 @@ export function CustomerDashboard({
           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             {t("common.settings")}
           </p>
-          <div className="divide-y overflow-hidden rounded-lg border bg-card">
+          <div className="divide-y divide-foreground/[0.06] overflow-hidden rounded-2xl border-0 bg-foreground/[0.04] backdrop-blur-sm">
             {settingsMenuLinks.map((link) => {
               const Icon = link.icon;
               return (
@@ -438,7 +439,7 @@ export function CustomerDashboard({
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="overflow-hidden rounded-2xl border-0 bg-foreground/[0.04] backdrop-blur-sm">
           <button
             type="button"
             onClick={handleLogout}

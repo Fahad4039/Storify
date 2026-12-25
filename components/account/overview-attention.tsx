@@ -434,12 +434,12 @@ export function AttentionCard({
   return (
     <section
       aria-label={tf("account.overview.needsAttention", "Needs your attention")}
-      className="overflow-hidden rounded-xl border bg-card shadow-sm"
+      className="overflow-hidden rounded-2xl border-0 bg-foreground/[0.04] backdrop-blur-sm"
     >
-      <div className="divide-y">{visible}</div>
+      <div className="divide-y divide-foreground/[0.06]">{visible}</div>
       {foldable > 0 ? (
         // The rule is the wrapper's: a button's own radius would curve its ends.
-        <div className="border-t">
+        <div className="border-t border-foreground/[0.06]">
           <Button
             variant="ghost"
             size="sm"

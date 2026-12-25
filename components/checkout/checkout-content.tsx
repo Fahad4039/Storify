@@ -41,6 +41,7 @@ import { useRouter } from "@/hooks/use-locale-navigation";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Banknote,
+  Check,
   CreditCard,
   Loader2,
   AlertCircle,
@@ -48,8 +49,8 @@ import {
   Truck,
   Wallet,
   Smartphone,
-  Trash2,
 } from "lucide-react";
+import { motion } from "motion/react";
 import {
   Form,
   FormControl,
@@ -75,6 +76,7 @@ import {
   type CheckoutPickupLocation,
 } from "@/components/checkout/pickup-fulfillment-selector";
 import { SavedAddressSelector } from "@/components/checkout/saved-address-selector";
+import { CheckoutLocationQuickPicker } from "@/components/checkout/checkout-location-sheet";
 import { TurnstileCheck } from "@/components/checkout/turnstile-check";
 import {
   FAILURE_MESSAGE_FALLBACK,
@@ -3680,31 +3682,33 @@ function CheckoutForm({
   // mount — right after the SSR skeleton. Returning the same skeleton keeps the
   // frame identical instead of collapsing the page to a line of centred text
   // and then expanding it back out once the cart resolves.
-  if (isLoading) {
+  // Wait for auth session check to settle before rendering Checkout so guests
+  // never see a brief flash of the checkout form on initial load or mobile wake.
+  if (isLoading || authLoading) {
     return <CheckoutSkeleton />;
   }
 
-  // Require login on Checkout: show clean Sign In / Create Account prompt and trigger VIP AuthBottomSheet.
-  if (!authLoading && !isAuthenticated) {
+  // Require login on Checkout: centered, slightly lowered Sign In / Create Account prompt.
+  if (!isAuthenticated) {
     return (
-      <div className="container mx-auto max-w-md px-4 py-14 text-center">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+      <div className="container mx-auto flex min-h-[58svh] max-w-md flex-col items-center justify-center px-4 pt-12 pb-16 text-center">
+        <div className="mx-auto mb-4 flex h-13 w-13 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <Lock className="h-6 w-6" />
         </div>
         <h1 className="mb-2 text-2xl font-bold tracking-tight">
           {tr("checkout.account.loginRequiredTitle", "Sign in to check out")}
         </h1>
-        <p className="mb-6 text-sm text-muted-foreground">
+        <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
           {tr(
             "checkout.account.loginRequired",
             "Sign in or create an account to complete your order and track delivery easily.",
           )}
         </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
           <Button
             type="button"
             size="lg"
-            className="rounded-xl"
+            className="h-12 flex-1 rounded-xl bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
             onClick={() => {
               window.dispatchEvent(
                 new CustomEvent("storify:open-auth-sheet", {
@@ -3722,8 +3726,8 @@ function CheckoutForm({
           <Button
             type="button"
             size="lg"
-            variant="outline"
-            className="rounded-xl bg-transparent"
+            variant="secondary"
+            className="h-12 flex-1 rounded-xl border-0 bg-foreground/[0.08] font-semibold text-foreground hover:bg-foreground/[0.14]"
             onClick={() => {
               window.dispatchEvent(
                 new CustomEvent("storify:open-auth-sheet", {
@@ -4470,38 +4474,67 @@ function CheckoutForm({
                   </Alert>
                 ) : null}
 
-                {/* Mobile-Friendly Step-by-Step Progress Bar (Storify v3.4.1) */}
+                {/* Animated 3-Step Checkout Progress Header (Storify v3.4.4) */}
                 <nav
                   aria-label="Checkout steps"
-                  className="mb-6 flex items-center justify-between gap-2 rounded-2xl border border-border/50 bg-foreground/[0.03] p-1.5"
+                  className="mb-6 space-y-2.5 rounded-2xl border border-border/60 bg-card p-2.5 shadow-xs"
                 >
-                  {(
-                    [
-                      { id: 1 as const, label: "1. Details" },
-                      { id: 2 as const, label: "2. Shipping" },
-                      { id: 3 as const, label: "3. Payment" },
-                    ]
-                  ).map((step) => {
-                    const active = checkoutStep === step.id;
-                    const done = checkoutStep > step.id;
-                    return (
-                      <button
-                        key={step.id}
-                        type="button"
-                        onClick={() => setCheckoutStep(step.id)}
-                        className={cn(
-                          "flex-1 rounded-xl px-2.5 py-2 text-xs font-semibold transition-all active:scale-[0.97]",
-                          active
-                            ? "bg-primary text-primary-foreground shadow-sm"
-                            : done
-                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                              : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {step.label}
-                      </button>
-                    );
-                  })}
+                  <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <motion.div
+                      className="h-full rounded-full bg-primary"
+                      initial={false}
+                      animate={{ width: `${(checkoutStep / 3) * 100}%` }}
+                      transition={{ type: "spring", stiffness: 320, damping: 30 }}
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 1 as const, num: "1", label: "Details" },
+                        { id: 2 as const, num: "2", label: "Shipping" },
+                        { id: 3 as const, num: "3", label: "Payment" },
+                      ]
+                    ).map((step) => {
+                      const active = checkoutStep === step.id;
+                      const done = checkoutStep > step.id;
+                      return (
+                        <button
+                          key={step.id}
+                          type="button"
+                          onClick={() => setCheckoutStep(step.id)}
+                          className={cn(
+                            "relative flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors active:scale-[0.97]",
+                            active
+                              ? "text-primary-foreground"
+                              : done
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {active ? (
+                            <motion.span
+                              layoutId="checkout-active-step-pill"
+                              transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                              className="absolute inset-0 rounded-xl bg-primary shadow-sm"
+                            />
+                          ) : null}
+                          <span
+                            className={cn(
+                              "relative z-10 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                              active
+                                ? "bg-primary-foreground/20 text-primary-foreground"
+                                : done
+                                  ? "bg-emerald-500 text-white"
+                                  : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            {done ? <Check className="h-2.5 w-2.5" /> : step.num}
+                          </span>
+                          <span className="relative z-10 truncate">{step.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </nav>
 
                 <div className="space-y-8">
@@ -4765,6 +4798,39 @@ function CheckoutForm({
                         ? t("checkout.contactBilling")
                         : t("checkout.delivery")}
                     </h2>
+
+                    {fulfillmentMethod !== "pickup" ? (
+                      <CheckoutLocationQuickPicker
+                        locale={locale}
+                        currentValues={{
+                          country: form.getValues("country") || "",
+                          firstName: form.getValues("firstName") || "",
+                          lastName: form.getValues("lastName") || "",
+                          address: form.getValues("address") || "",
+                          apartment: form.getValues("apartment") || "",
+                          city: form.getValues("city") || "",
+                          state: form.getValues("state") || "",
+                          postalCode: form.getValues("postalCode") || "",
+                          phone: form.getValues("phone") || "",
+                        }}
+                        onApplyAddress={(draft) => {
+                          setSelectedSavedAddressIndex(null);
+                          if (draft.country !== undefined) form.setValue("country", draft.country, { shouldValidate: true });
+                          if (draft.firstName !== undefined) form.setValue("firstName", draft.firstName, { shouldValidate: true });
+                          if (draft.lastName !== undefined) form.setValue("lastName", draft.lastName, { shouldValidate: true });
+                          if (draft.address !== undefined) form.setValue("address", draft.address, { shouldValidate: true });
+                          if (draft.apartment !== undefined) form.setValue("apartment", draft.apartment, { shouldValidate: true });
+                          if (draft.city !== undefined) form.setValue("city", draft.city, { shouldValidate: true });
+                          if (draft.state !== undefined) form.setValue("state", draft.state, { shouldValidate: true });
+                          if (draft.postalCode !== undefined) form.setValue("postalCode", draft.postalCode, { shouldValidate: true });
+                          if (draft.phone !== undefined) form.setValue("phone", draft.phone, { shouldValidate: true });
+                        }}
+                        onCompleteAndContinue={() => {
+                          setCheckoutStep(2);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                      />
+                    ) : null}
 
                     {isAuthenticated && savedAddressesLoaded && savedAddresses.length > 0 ? (
                       deliveryAddressMode === "saved" ? (
@@ -6088,9 +6154,9 @@ function CheckoutForm({
                 down only: pr-2 covers the remove button's -mr-2, and
                 overflow-x-hidden keeps anything wider from adding a
                 sideways scrollbar under the items. */}
-            <aside className="border-t bg-muted/50 px-4 py-8 lg:border-t-0 lg:px-12 lg:py-12 dark:bg-background">
+            <aside className="px-4 py-6 lg:px-10 lg:py-10">
               <div
-                className="mx-auto max-w-[440px] lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain lg:pr-2"
+                className="mx-auto max-w-[440px] rounded-2xl border border-border/70 bg-card p-5 shadow-sm sm:p-6 lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain"
                 style={checkoutSummaryStyle}
               >
                 <div className="space-y-6">
@@ -6333,13 +6399,13 @@ function CheckoutForm({
                             isRemovingLine && "opacity-50",
                           )}
                         >
-                          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+                          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-background p-1">
                             {item.image ? (
                               <AppImage
                                 src={item.image}
                                 alt={item.name}
                                 fill
-                                className="object-cover"
+                                className="object-contain p-1"
                               />
                             ) : null}
                           </div>
@@ -6395,7 +6461,7 @@ function CheckoutForm({
                                   {part}
                                 </p>
                               ))}
-                              <p>Qty: {item.quantity}</p>
+                              <p>Qty: {item.quantity} · {formatPrice(item.price)} each</p>
                               {/* Said before they pay: it cannot be sent back. */}
                               {item.finalSale ? (
                                 <p>
@@ -6421,28 +6487,7 @@ function CheckoutForm({
                             </div>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleRemoveLine(
-                                lineKey,
-                                String(item.productId),
-                                item.variantId
-                                  ? String(item.variantId)
-                                  : undefined,
-                              )
-                            }
-                            disabled={Boolean(removingLineKey)}
-                            aria-label={`${t("common.remove")} ${item.name}`}
-                            title={t("common.remove")}
-                            className="-mr-2 -mt-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-zinc-200 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-muted"
-                          >
-                            {isRemovingLine ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
-                            )}
-                          </button>
+
                         </div>
                       );
                     })}

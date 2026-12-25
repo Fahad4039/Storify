@@ -91,8 +91,9 @@ const POINT_ICONS: Record<
 };
 
 /**
- * Shared single-line transparent 25-icon payment strip (same as Footer).
- * Replaces legacy COD pill and boxed gateway chips in Cart and Buyer Protection popups.
+ * Shared single-line transparent payment strip (same as Footer).
+ * Strictly contained with overflow-hidden so wide tracks never expand
+ * CSS Grid parents or cause horizontal screen blanking inside popups.
  */
 export function PaymentMarks({
   facts,
@@ -108,7 +109,7 @@ export function PaymentMarks({
     <div
       role="region"
       aria-label={label}
-      className={cn("w-full min-w-0", className)}
+      className={cn("w-full max-w-full min-w-0 overflow-hidden", className)}
     >
       <PaymentIconsRow size={22} />
     </div>
@@ -127,20 +128,20 @@ function ProtectionBody({
   const { say, locale } = usePaymentProtection();
   const points = protectionPoints(facts, scope, say, locale);
   return (
-    <div className="grid gap-4">
-      <div className="flex items-center gap-2.5 pr-6">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-4 overflow-x-hidden">
+      <div className="flex min-w-0 items-center gap-2.5 pr-6">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-emerald-600/10 text-emerald-600 dark:text-emerald-400">
           <ShieldCheck className="h-5 w-5" aria-hidden />
         </span>
-        <Title className="text-base font-semibold">
+        <Title className="truncate text-base font-semibold">
           {say("protection.title", "Buyer protection")}
         </Title>
       </div>
-      <ul className="grid gap-3">
+      <ul className="flex min-w-0 flex-col gap-3">
         {points.map((point) => {
           const { Icon, badgeClass } = POINT_ICONS[point.kind];
           return (
-            <li key={point.kind} className="grid grid-cols-[32px_1fr] items-start gap-3">
+            <li key={point.kind} className="grid min-w-0 grid-cols-[32px_minmax(0,1fr)] items-start gap-3">
               <span
                 className={cn(
                   "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl",
@@ -159,7 +160,7 @@ function ProtectionBody({
           );
         })}
       </ul>
-      <div className="space-y-2.5 border-t border-border/50 pt-3">
+      <div className="w-full min-w-0 max-w-full space-y-2.5 overflow-hidden border-t border-border/50 pt-3">
         <PaymentMarks facts={facts} />
         {facts.policyPage ? (
           <div className="flex justify-end">
@@ -209,7 +210,7 @@ export function ProtectionDetails({
         <SheetTrigger asChild>{children}</SheetTrigger>
         <SheetContent
           side="bottom"
-          className="max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5"
+          className="max-h-[85dvh] w-full max-w-[100vw] overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-2xl px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5"
         >
           <ProtectionBody facts={facts} scope={scope} Title={SheetHeading} />
         </SheetContent>
@@ -219,7 +220,7 @@ export function ProtectionDetails({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="w-[340px] rounded-2xl p-[18px]">
+      <PopoverContent align="start" className="w-[340px] max-w-[calc(100vw-2rem)] overflow-x-hidden rounded-2xl p-[18px]">
         <ProtectionBody facts={facts} scope={scope} Title={PopoverTitle} />
       </PopoverContent>
     </Popover>
@@ -229,19 +230,21 @@ export function ProtectionDetails({
 export function CartProtection({
   allFinalSale,
   compact = false,
+  showPaymentMarks = true,
   className,
 }: {
   allFinalSale: boolean;
   compact?: boolean;
+  showPaymentMarks?: boolean;
   className?: string;
 }) {
   const { facts, say } = usePaymentProtection();
   if (!facts?.places.cart) return null;
   if (compact) {
-    return <PaymentMarks facts={facts} className={className} />;
+    return showPaymentMarks ? <PaymentMarks facts={facts} className={className} /> : null;
   }
   return (
-    <div className={cn("grid w-full justify-items-center gap-2 text-center", className)}>
+    <div className={cn("grid w-full min-w-0 justify-items-center gap-2 text-center", className)}>
       <p className="flex flex-wrap items-center justify-center gap-1.5 text-[13px] text-muted-foreground">
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
         {say("protection.cart.secure", "Secure checkout")}
@@ -255,7 +258,7 @@ export function CartProtection({
           </button>
         </ProtectionDetails>
       </p>
-      <PaymentMarks facts={facts} />
+      {showPaymentMarks ? <PaymentMarks facts={facts} /> : null}
     </div>
   );
 }

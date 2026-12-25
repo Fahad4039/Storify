@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RollingCounter } from "@/components/ui/rolling-counter";
 
 type DashboardStatTrendDirection = "up" | "down" | "neutral";
 
@@ -117,7 +118,11 @@ export function DashboardStatCard({
           className="truncate text-lg font-semibold leading-none tracking-tight text-foreground"
           title={valueTitle}
         >
-          {value}
+          {typeof value === "string" || typeof value === "number" ? (
+            <RollingCounter value={value} animateOnMount />
+          ) : (
+            value
+          )}
         </p>
       )}
 
