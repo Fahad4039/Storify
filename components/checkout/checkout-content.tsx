@@ -43,12 +43,12 @@ import {
   Banknote,
   CreditCard,
   Loader2,
-  Trash2,
   AlertCircle,
   Lock,
   Truck,
   Wallet,
   Smartphone,
+  Trash2,
 } from "lucide-react";
 import {
   Form,
@@ -69,10 +69,7 @@ import { toast } from "@/components/ui/toast-notification";
 import { refusalMessage } from "@/lib/api/client";
 import { AppImage } from "@/components/ui/app-image";
 import { CouponInput } from "@/components/checkout/coupon-input";
-import { motion } from "motion/react";
 import { EarnPointsNote } from "@/components/loyalty/earn-points-note";
-import { AnimatedPrice } from "@/components/ui/animated-price";
-import { CheckoutLocationPopups } from "@/components/checkout/checkout-location-popups";
 import {
   PickupFulfillmentSelector,
   type CheckoutPickupLocation,
@@ -101,7 +98,6 @@ import { useAppTheme } from "@/providers/theme-provider";
 import { useAppSettings } from "@/providers/app-settings-provider";
 import {
   defaultCountryForAddressForms,
-  getAllowedCountryOptions,
   isCountryAllowed,
 } from "@/lib/intl/country-availability";
 import {
@@ -440,15 +436,6 @@ function CheckoutForm({
     () =>
       defaultCountryForAddressForms(countryAvailability, shippingOriginCountry),
     [countryAvailability, shippingOriginCountry],
-  );
-  const deliveryCountries = useMemo(
-    () =>
-      getAllowedCountryOptions(countryAvailability).map((country) => ({
-        value: country.label,
-        label: country.label,
-        code: country.value,
-      })),
-    [countryAvailability],
   );
   const couponCodeFromCart = (searchParams.get("coupon") || "")
     .trim()
@@ -3693,14 +3680,14 @@ function CheckoutForm({
   // mount — right after the SSR skeleton. Returning the same skeleton keeps the
   // frame identical instead of collapsing the page to a line of centred text
   // and then expanding it back out once the cart resolves.
-  if (isLoading || authLoading) {
+  if (isLoading) {
     return <CheckoutSkeleton />;
   }
 
-  // Require login on Checkout: centered slightly lower, never flashing guest checkout.
-  if (!isAuthenticated) {
+  // Require login on Checkout: show clean Sign In / Create Account prompt and trigger VIP AuthBottomSheet.
+  if (!authLoading && !isAuthenticated) {
     return (
-      <div className="container mx-auto flex min-h-[62dvh] max-w-md flex-col items-center justify-center px-4 pt-12 pb-16 text-center">
+      <div className="container mx-auto max-w-md px-4 py-14 text-center">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <Lock className="h-6 w-6" />
         </div>
@@ -3713,11 +3700,11 @@ function CheckoutForm({
             "Sign in or create an account to complete your order and track delivery easily.",
           )}
         </p>
-        <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Button
             type="button"
             size="lg"
-            className="h-12 flex-1 rounded-xl font-bold"
+            className="rounded-xl"
             onClick={() => {
               window.dispatchEvent(
                 new CustomEvent("storify:open-auth-sheet", {
@@ -3735,8 +3722,8 @@ function CheckoutForm({
           <Button
             type="button"
             size="lg"
-            variant="secondary"
-            className="h-12 flex-1 rounded-xl border-0 bg-foreground/[0.08] font-bold text-foreground hover:bg-foreground/[0.13] dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+            variant="outline"
+            className="rounded-xl bg-transparent"
             onClick={() => {
               window.dispatchEvent(
                 new CustomEvent("storify:open-auth-sheet", {
@@ -4483,67 +4470,38 @@ function CheckoutForm({
                   </Alert>
                 ) : null}
 
-                {/* Animated 3-Step Progress Bar (1. Details -> 2. Shipping -> 3. Payment) */}
-                <nav aria-label="Checkout steps" className="mb-6 space-y-2">
-                  <div className="relative flex items-center justify-between gap-1.5 rounded-2xl border border-border/40 bg-foreground/[0.03] p-1.5 dark:bg-white/[0.04]">
-                    {(
-                      [
-                        { id: 1 as const, num: "1", label: "Details" },
-                        { id: 2 as const, num: "2", label: "Shipping" },
-                        { id: 3 as const, num: "3", label: "Payment" },
-                      ]
-                    ).map((step) => {
-                      const active = checkoutStep === step.id;
-                      const done = checkoutStep > step.id;
-                      return (
-                        <button
-                          key={step.id}
-                          type="button"
-                          onClick={() => setCheckoutStep(step.id)}
-                          className={cn(
-                            "relative z-10 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition-colors active:scale-[0.97]",
-                            active
-                              ? "text-primary-foreground"
-                              : done
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          {active ? (
-                            <motion.span
-                              layoutId="checkout-step-active-pill"
-                              transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 -z-10 rounded-xl bg-primary shadow-sm"
-                            />
-                          ) : null}
-                          <span
-                            className={cn(
-                              "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold transition-colors",
-                              active
-                                ? "bg-primary-foreground/20 text-primary-foreground"
-                                : done
-                                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                                  : "bg-foreground/10 text-muted-foreground",
-                            )}
-                          >
-                            {done ? "✓" : step.num}
-                          </span>
-                          <span className="truncate">{step.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/* Smooth animated progress track */}
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-foreground/[0.07]">
-                    <motion.div
-                      className="h-full rounded-full bg-primary"
-                      initial={false}
-                      animate={{
-                        width: checkoutStep === 1 ? "33.33%" : checkoutStep === 2 ? "66.66%" : "100%",
-                      }}
-                      transition={{ type: "spring", stiffness: 320, damping: 30 }}
-                    />
-                  </div>
+                {/* Mobile-Friendly Step-by-Step Progress Bar (Storify v3.4.1) */}
+                <nav
+                  aria-label="Checkout steps"
+                  className="mb-6 flex items-center justify-between gap-2 rounded-2xl border border-border/50 bg-foreground/[0.03] p-1.5"
+                >
+                  {(
+                    [
+                      { id: 1 as const, label: "1. Details" },
+                      { id: 2 as const, label: "2. Shipping" },
+                      { id: 3 as const, label: "3. Payment" },
+                    ]
+                  ).map((step) => {
+                    const active = checkoutStep === step.id;
+                    const done = checkoutStep > step.id;
+                    return (
+                      <button
+                        key={step.id}
+                        type="button"
+                        onClick={() => setCheckoutStep(step.id)}
+                        className={cn(
+                          "flex-1 rounded-xl px-2.5 py-2 text-xs font-semibold transition-all active:scale-[0.97]",
+                          active
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : done
+                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                              : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {step.label}
+                      </button>
+                    );
+                  })}
                 </nav>
 
                 <div className="space-y-8">
@@ -4807,33 +4765,6 @@ function CheckoutForm({
                         ? t("checkout.contactBilling")
                         : t("checkout.delivery")}
                     </h2>
-
-                    {fulfillmentMethod !== "pickup" ? (
-                      <CheckoutLocationPopups
-                        countries={deliveryCountries}
-                        currentValues={{
-                          country: form.getValues("country") || "",
-                          address: form.getValues("address") || "",
-                          apartment: form.getValues("apartment") || "",
-                          city: form.getValues("city") || "",
-                          state: form.getValues("state") || "",
-                          postalCode: form.getValues("postalCode") || "",
-                        }}
-                        onConfirmLocation={(loc, advanceToShipping) => {
-                          setDeliveryAddressMode("manual");
-                          if (loc.country) form.setValue("country", loc.country, { shouldDirty: true, shouldValidate: true });
-                          if (loc.address) form.setValue("address", loc.address, { shouldDirty: true, shouldValidate: true });
-                          if (loc.apartment !== undefined) form.setValue("apartment", loc.apartment, { shouldDirty: true });
-                          if (loc.city) form.setValue("city", loc.city, { shouldDirty: true, shouldValidate: true });
-                          form.setValue("state", loc.state, { shouldDirty: true, shouldValidate: true });
-                          form.setValue("postalCode", loc.postalCode, { shouldDirty: true, shouldValidate: true });
-                          if (advanceToShipping) {
-                            setCheckoutStep(2);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }
-                        }}
-                      />
-                    ) : null}
 
                     {isAuthenticated && savedAddressesLoaded && savedAddresses.length > 0 ? (
                       deliveryAddressMode === "saved" ? (
@@ -6157,12 +6088,12 @@ function CheckoutForm({
                 down only: pr-2 covers the remove button's -mr-2, and
                 overflow-x-hidden keeps anything wider from adding a
                 sideways scrollbar under the items. */}
-            <aside className="px-4 py-6 lg:px-12 lg:py-12">
+            <aside className="border-t bg-muted/50 px-4 py-8 lg:border-t-0 lg:px-12 lg:py-12 dark:bg-background">
               <div
-                className="mx-auto max-w-[440px] lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain"
+                className="mx-auto max-w-[440px] lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain lg:pr-2"
                 style={checkoutSummaryStyle}
               >
-                <div className="space-y-6 rounded-3xl border border-border/40 bg-foreground/[0.03] p-5 shadow-xs dark:bg-white/[0.04] sm:p-6">
+                <div className="space-y-6">
                   {/* Order summary header */}
                   <div className="flex items-center justify-between">
                     <h3 className="text-lg font-semibold">
@@ -6182,7 +6113,7 @@ function CheckoutForm({
                       <span className="text-muted-foreground">
                         {t("common.subtotal")}
                       </span>
-                      <AnimatedPrice amount={subtotal} formatPrice={formatPrice} />
+                      <span>{formatPrice(subtotal)}</span>
                     </div>
                     {discount > 0 ? (
                       <div className="flex items-center justify-between text-status-on-positive">
@@ -6490,36 +6421,28 @@ function CheckoutForm({
                             </div>
                           </div>
 
-                          <div className="shrink-0 text-right">
-                            <span className="inline-flex items-center rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-semibold text-foreground/80 tabular-nums">
-                              ×{item.quantity}
-                            </span>
-                            <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
-                              {formatPrice(item.price)} ea
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleRemoveLine(
-                                  lineKey,
-                                  String(item.productId),
-                                  item.variantId
-                                    ? String(item.variantId)
-                                    : undefined,
-                                )
-                              }
-                              disabled={Boolean(removingLineKey)}
-                              aria-label={`${t("common.remove")} ${item.name}`}
-                              title={t("common.remove")}
-                              className="mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-zinc-200 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-muted"
-                            >
-                              {isRemovingLine ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleRemoveLine(
+                                lineKey,
+                                String(item.productId),
+                                item.variantId
+                                  ? String(item.variantId)
+                                  : undefined,
+                              )
+                            }
+                            disabled={Boolean(removingLineKey)}
+                            aria-label={`${t("common.remove")} ${item.name}`}
+                            title={t("common.remove")}
+                            className="-mr-2 -mt-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-zinc-200 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-muted"
+                          >
+                            {isRemovingLine ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </button>
                         </div>
                       );
                     })}

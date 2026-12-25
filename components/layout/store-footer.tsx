@@ -10,6 +10,7 @@ import {
   Link2,
   Linkedin,
   Mail,
+  ArrowUp,
   MapPin,
   Phone,
   Store,
@@ -840,7 +841,11 @@ export function StoreFooter({
   };
 
   return (
-    <footer
+    <motion.footer
+      initial={{ opacity: 0, y: 10 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
       className="border-0 bg-transparent px-3 pb-[calc(var(--storify-bottom-nav-offset,0px)+1rem)] pt-3 text-left text-foreground sm:px-4 sm:pb-[calc(var(--storify-bottom-nav-offset,0px)+1.5rem)]"
       style={{
         ...footerStyle,
@@ -863,14 +868,11 @@ export function StoreFooter({
           const effectiveSocial = socialItems.length > 0 ? socialItems : defaultSocialPlatforms;
 
           return (
-            <div className="relative z-10 mt-4 space-y-2 pt-1">
-              {/* Continuous horizontal Payment Icons -> Social Media auto-loop */}
-              <FooterPaymentSocialTicker socialItems={effectiveSocial} />
-
-              {/* Footer-end tagline BELOW payment/social icons (~10% larger) */}
+            <div className="relative z-10 mt-4 space-y-2.5 pt-1">
+              {/* Footer-end tagline */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none select-none overflow-hidden pt-0.5 text-center text-[7px] font-bold tracking-[0.14em] text-foreground/[0.24] uppercase dark:text-foreground/[0.26] sm:text-[8px]"
+                className="pointer-events-none select-none overflow-hidden pt-1 text-center text-[6px] font-bold tracking-[0.14em] text-foreground/[0.22] uppercase dark:text-foreground/[0.24] sm:text-[7px]"
                 style={{ WebkitTextSizeAdjust: "100%", textSizeAdjust: "100%" }}
               >
                 <AutoMarqueeLine
@@ -883,13 +885,28 @@ export function StoreFooter({
                 </AutoMarqueeLine>
               </div>
 
-              {/* Single-line Language · Currency · Country (separate arrows & bottom popups) · Back to Top · v3.4.5 */}
+              {/* Single-line transparent 25 Payment Icons <-> Social Media (local swipe up/down on row) */}
+              <FooterPaymentSocialTicker socialItems={effectiveSocial} />
+
+              {/* Clean Back to top button */}
+              <div className="flex items-center justify-center pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground active:scale-95"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.has("footer.backToTop") ? t("footer.backToTop") : "Back to top"}</span>
+                </button>
+              </div>
+
+              {/* Single centered Country Flag + Country + Language + Currency selector (opens Admin-backed popup) */}
               <FooterRegionBar />
             </div>
           );
         })()}
       </div>
-    </footer>
+    </motion.footer>
   );
 }
 

@@ -4,7 +4,6 @@ import { ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { appConfig } from "@/config/app.config";
 import type { CheckoutSettings } from "@/lib/checkout/checkout-config";
-import { CheckoutFooterTicker } from "@/components/checkout/checkout-footer-ticker";
 
 interface CheckoutChromeProps {
   locale: string;
@@ -132,7 +131,6 @@ export async function CheckoutChrome({
           <p className="text-xs text-muted-foreground">
             © {new Date().getFullYear()} {storeName}
           </p>
-          <CheckoutFooterTicker />
         </div>
       </footer>
     </>

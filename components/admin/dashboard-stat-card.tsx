@@ -2,7 +2,6 @@ import type { ComponentProps, ReactNode } from "react";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SmoothCounter } from "@/components/ui/animated-price";
 
 type DashboardStatTrendDirection = "up" | "down" | "neutral";
 
@@ -118,13 +117,7 @@ export function DashboardStatCard({
           className="truncate text-lg font-semibold leading-none tracking-tight text-foreground"
           title={valueTitle}
         >
-          {typeof value === "number" ? (
-            <SmoothCounter value={value} animateOnMount />
-          ) : typeof value === "string" && /\d/.test(value) ? (
-            <SmoothCounter formatted={value} animateOnMount />
-          ) : (
-            value
-          )}
+          {value}
         </p>
       )}
 

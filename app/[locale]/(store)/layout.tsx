@@ -288,7 +288,7 @@ export default async function StoreLayout({ children, params }: LayoutProps) {
           {/* Measures the chrome above so a full-height hero fills exactly
               the first viewport under it. */}
           <StoreChromeHeight />
-          <main className="flex-1 min-h-[82dvh]">{children}</main>
+          <main className="flex-1">{children}</main>
           <div data-store-chrome="footer">
             <StoreSections sections={footerGroup.sections} ctx={groupCtx} />
           </div>

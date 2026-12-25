@@ -338,7 +338,7 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.1] dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.14]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
           onClick={() => {
             if (oauthEnabled.google) {
               void state.handleGoogleSignIn();
@@ -359,7 +359,7 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.1] dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.14]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
           onClick={() => {
             if (oauthEnabled.facebook) {
               void state.handleFacebookSignIn();
@@ -380,7 +380,7 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.1] dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.14]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
           onClick={() => setComingSoonProvider("Apple")}
           disabled={state.busy}
         >
@@ -552,7 +552,7 @@ export function LoginFields({
                           autoComplete="current-password"
                           autoFocus
                           placeholder="••••••••"
-                          className="border-0 bg-foreground/[0.05] shadow-none dark:bg-white/[0.07] h-11 rounded-xl pl-10 pr-10"
+                          className="h-11 rounded-xl pl-10 pr-10"
                           disabled={isLoading}
                         />
                         <Button
@@ -686,9 +686,9 @@ export function DemoCredentialsList({
               <span className="text-sm font-semibold">{item.label}</span>
               <Button
                 type="button"
-                variant="secondary"
+                variant="outline"
                 size="sm"
-                className="shrink-0 whitespace-nowrap border-0 bg-foreground/[0.08] text-xs text-foreground shadow-none hover:bg-foreground/[0.13] dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                className="shrink-0 whitespace-nowrap text-xs"
                 disabled={state.busy}
                 onClick={() => state.quickLogin(item)}
               >

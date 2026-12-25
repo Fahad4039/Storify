@@ -383,7 +383,7 @@ function VendorCard({
 
         {stats.length > 0 ? (
           <div
-            className="mt-3 grid rounded-[var(--tv-radius-inner)] bg-transparent py-2 text-center sm:mt-4 sm:py-3"
+            className="mt-3 grid divide-x divide-border rounded-[var(--tv-radius-inner)] bg-muted/40 py-2 text-center sm:mt-4 sm:py-3"
             style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}
           >
             {stats.map((stat) => (

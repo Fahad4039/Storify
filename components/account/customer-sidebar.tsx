@@ -135,7 +135,7 @@ export function CustomerSidebar({
 
   return (
     <aside className="w-full shrink-0 space-y-5 lg:w-64">
-      <div className="divide-y divide-border/25 overflow-hidden rounded-2xl border-0 bg-foreground/[0.03] dark:bg-white/[0.04]">
+      <div className="divide-y overflow-hidden rounded-lg border bg-card">
         {dashboardGroup.map(renderLink)}
       </div>
 
@@ -145,12 +145,12 @@ export function CustomerSidebar({
         <p className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           {t("admin.settings.title")}
         </p>
-        <div className="divide-y divide-border/25 overflow-hidden rounded-2xl border-0 bg-foreground/[0.03] dark:bg-white/[0.04]">
+        <div className="divide-y overflow-hidden rounded-lg border bg-card">
           {settingsGroup.map(renderLink)}
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border-0 bg-foreground/[0.03] dark:bg-white/[0.04]">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <button
           type="button"
           onClick={() => signOutAndReload(locale)}

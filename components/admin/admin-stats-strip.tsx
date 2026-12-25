@@ -1,7 +1,6 @@
 import { ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SmoothCounter } from "@/components/ui/animated-price";
 
 export interface AdminStatsStripItem {
   title: string;
@@ -94,13 +93,9 @@ export function AdminStatsStrip({
             </CardHeader>
             <CardContent className="space-y-2 px-0 pb-0">
               <p className="text-xl font-bold tracking-tight text-foreground">
-                {typeof item.value === "number" ? (
-                  <SmoothCounter value={item.value} animateOnMount />
-                ) : typeof item.value === "string" && /\d/.test(item.value) ? (
-                  <SmoothCounter formatted={item.value} animateOnMount />
-                ) : (
-                  item.value
-                )}
+                {typeof item.value === "number"
+                  ? item.value.toLocaleString()
+                  : item.value}
               </p>
               <p className="text-xs text-muted-foreground">
                 {item.description}

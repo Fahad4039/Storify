@@ -135,8 +135,8 @@ export function AuthBottomSheet({
               <Button
                 type="button"
                 size="lg"
-                variant="secondary"
-                className="h-12 w-full gap-2 rounded-xl border-0 bg-foreground/[0.08] text-sm font-bold text-foreground hover:bg-foreground/[0.13] dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                variant="outline"
+                className="h-12 w-full gap-2 rounded-xl bg-transparent text-sm font-bold"
                 onClick={() => {
                   registerState.setStep("options");
                   setView("register");
@@ -220,7 +220,7 @@ export function AuthBottomSheet({
               state={registerState}
               oauthEnabled={oauthEnabled}
             />
-            <RegisterFields state={registerState} hideBackOptionsText />
+            <RegisterFields state={registerState} />
             <RegisterTermsNotice />
             <div className="pt-1 text-center text-xs text-muted-foreground">
               {t("auth.hasAccount")}{" "}
