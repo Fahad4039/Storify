@@ -4,7 +4,7 @@ import { priceServiceFee, serviceFeeWaiverGap } from "@/lib/checkout/service-fee
 import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/language/link";
 import { useTranslations } from "next-intl";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { X, ShoppingBag, ShoppingCart, Trash2, ChevronDown, Loader2, ArrowRight, Minus, Plus } from "lucide-react";
 import {
   Sheet,
@@ -79,7 +79,6 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
   );
   const [removingItems, setRemovingItems] = useState<Set<string>>(new Set());
   const [tossingItems, setTossingItems] = useState<Record<string, 1 | -1>>({});
-  const [trolleyExpanded, setTrolleyExpanded] = useState(false);
   const cartViewSignature = useMemo(
     () =>
       items
@@ -215,7 +214,6 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
             </div>
 
             <motion.div
-              layout
               drag={isRemoving || Boolean(tossDir) ? false : "x"}
               dragConstraints={{ left: -140, right: 140 }}
               dragElastic={0.22}
@@ -241,13 +239,14 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
             >
             <div className="flex gap-4">
               {/* Product Image */}
-              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/40">
                 {item.image ? (
                   <AppImage
                     src={item.image}
                     alt={item.name}
                     fill
-                    className="object-contain p-2"
+                    sizes="96px"
+                    className="object-cover"
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -258,13 +257,18 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
 
               {/* Product Details */}
               <div className="flex-1 min-w-0">
-                <h3 className="font-medium text-sm leading-tight line-clamp-2 mb-1">
+                <h3 className="text-sm font-semibold leading-snug text-foreground mb-1 break-words">
                   {item.name}
                 </h3>
 
+                {/* Unit price & quantity summary */}
+                <p className="text-xs text-muted-foreground mb-1.5 tabular-nums">
+                  {formatPrice(item.price)} each{item.quantity > 1 ? ` × ${item.quantity}` : ""}
+                </p>
+
                 {/* What was chosen on this line: "Color: White · Size: M" */}
                 {variantLines.length > 0 && (
-                  <p className="text-sm text-muted-foreground mb-2">
+                  <p className="text-xs text-muted-foreground mb-2 leading-relaxed">
                     {variantLines.join(" · ")}
                   </p>
                 )}
@@ -368,22 +372,14 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                 </div>
               </div>
 
-              {/* Price & Remove */}
+              {/* Line Total */}
               <div className="flex flex-col items-end justify-between shrink-0">
-                <span className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-sm font-semibold text-foreground">
+                <span className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-sm font-semibold tabular-nums text-foreground">
                   {formatPrice(item.price * item.quantity)}
                 </span>
-                <button
-                  onClick={() => triggerTossRemove(-1)}
-                  disabled={isRemoving || Boolean(tossDir)}
-                  className="text-sm font-medium text-store-link hover:underline disabled:opacity-50"
-                >
-                  {isRemoving ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    t("common.remove")
-                  )}
-                </button>
+                {isRemoving ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                ) : null}
               </div>
             </div>
             </motion.div>
@@ -411,114 +407,6 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
           </div>
         </SheetHeader>
 
-        {/* Interactive Trolley / Bucket Peek Bar */}
-        {!isLoading && items.length > 0 ? (
-          <div className="border-b border-border/60 bg-muted/30 px-5 py-3">
-            <button
-              type="button"
-              onClick={() => setTrolleyExpanded((prev) => !prev)}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/85 px-3.5 py-2.5 text-left shadow-xs transition hover:bg-background active:scale-[0.99]"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <motion.div
-                  key={items.length}
-                  initial={{ scale: 0.88, rotate: -6 }}
-                  animate={{ scale: 1, rotate: 0 }}
-                  transition={{ type: "spring", stiffness: 420, damping: 20 }}
-                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary"
-                >
-                  <ShoppingCart className="h-5 w-5" />
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                    {items.reduce((sum, it) => sum + it.quantity, 0)}
-                  </span>
-                </motion.div>
-                <div className="min-w-0">
-                  <div className="flex items-center -space-x-2">
-                    {items.slice(0, 4).map((it, idx) => (
-                      <div
-                        key={`peek-${it.productId}-${it.variantId ?? idx}`}
-                        className="relative h-7 w-7 overflow-hidden rounded-full border-2 border-background bg-muted shadow-xs"
-                      >
-                        {it.image ? (
-                          <AppImage
-                            src={it.image}
-                            alt={it.name}
-                            fill
-                            className="object-cover"
-                          />
-                        ) : (
-                          <ShoppingBag className="m-auto h-3.5 w-3.5 text-muted-foreground" />
-                        )}
-                      </div>
-                    ))}
-                    {items.length > 4 ? (
-                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-muted text-[10px] font-bold text-foreground">
-                        +{items.length - 4}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 truncate text-[11px] font-medium text-muted-foreground">
-                    Swipe any item sideways to toss out · Tap to peek
-                  </p>
-                </div>
-              </div>
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${
-                  trolleyExpanded ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            <AnimatePresence initial={false}>
-              {trolleyExpanded ? (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.22 }}
-                  className="overflow-hidden"
-                >
-                  <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    {items.map((it) => {
-                      const k = getItemKey(it.productId.toString(), it.variantId?.toString());
-                      return (
-                        <div
-                          key={`tray-${k}`}
-                          className="group relative flex w-20 shrink-0 flex-col items-center rounded-xl border border-border/60 bg-background p-1.5 text-center shadow-xs"
-                        >
-                          <button
-                            type="button"
-                            aria-label={`Remove ${it.name}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleRemoveItem(it.productId.toString(), it.variantId?.toString());
-                            }}
-                            className="absolute -right-1 -top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white shadow-xs transition active:scale-90"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                          <div className="relative h-12 w-12 overflow-hidden rounded-lg bg-muted">
-                            {it.image ? (
-                              <AppImage src={it.image} alt={it.name} fill className="object-contain p-1" />
-                            ) : (
-                              <ShoppingBag className="m-auto h-4 w-4 text-muted-foreground" />
-                            )}
-                          </div>
-                          <span className="mt-1 w-full truncate text-[10px] font-medium text-foreground">
-                            {it.name}
-                          </span>
-                          <span className="text-[10px] font-bold text-primary">
-                            ×{it.quantity}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </div>
-        ) : null}
 
         {/* Cart Items */}
         <div className="flex-1 overflow-y-auto">

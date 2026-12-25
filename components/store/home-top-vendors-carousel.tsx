@@ -141,7 +141,7 @@ export function HomeTopVendorsCarousel({
   return (
     <section className={cn("py-4 sm:py-8", className)}>
       <div className="container mx-auto px-3 sm:px-4">
-        <div className="overflow-hidden rounded-[28px] border border-border/35 shadow-xl">
+        <div className="overflow-hidden rounded-[28px] bg-transparent">
           <ClosingTiles
             title="Let’s build yours"
             ctaLabel="Get it Now"
@@ -155,7 +155,7 @@ export function HomeTopVendorsCarousel({
             rows={10}
             fov={47}
             fill={0.9}
-            background="#050505"
+            background="transparent"
             height="clamp(560px, 76svh, 760px)"
           />
         </div>

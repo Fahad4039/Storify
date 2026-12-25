@@ -1,40 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "@/components/language/link";
-import { ArrowRight } from "lucide-react";
 import { type Locale } from "@/config/i18n.config";
 import {
   ModernProductCard,
   type ModernProduct,
 } from "@/components/products/modern-product-card";
-import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import {
   readRecentlyViewed,
   subscribeRecentlyViewed,
 } from "@/lib/products/recently-viewed";
-import { CARD_BROWSER_GRID_GAP } from "@/components/store/product-grid-columns";
 import { cn } from "@/lib/utils";
 
 interface RecentlyViewedSectionProps {
   locale: Locale;
   excludeProductId?: string;
-  limit?: number;
   title?: string;
-  showViewAll?: boolean;
+  limit?: number;
   className?: string;
 }
 
-/**
- * Vertical-card grid of recently viewed products (Storify v3.4.0).
- * Mounted right after "You May Also Like" on product pages and reused on `/recently-viewed`.
- */
 export function RecentlyViewedSection({
   locale,
   excludeProductId,
-  limit = 4,
   title = "Recently Viewed",
-  showViewAll = true,
+  limit = 10,
   className,
 }: RecentlyViewedSectionProps) {
   const [items, setItems] = useState<ModernProduct[]>([]);
@@ -42,9 +32,9 @@ export function RecentlyViewedSection({
   useEffect(() => {
     const sync = () => {
       const all = readRecentlyViewed().filter(
-        (p) => !excludeProductId || String(p._id) !== String(excludeProductId),
+        (item) => !excludeProductId || item._id !== excludeProductId,
       );
-      setItems(limit > 0 ? all.slice(0, limit) : all);
+      setItems(all.slice(0, limit));
     };
     sync();
     return subscribeRecentlyViewed(sync);
@@ -53,36 +43,30 @@ export function RecentlyViewedSection({
   if (items.length === 0) return null;
 
   return (
-    <section className={cn("container mx-auto mt-4 px-4 py-2", className)}>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <ElectronicsSectionHeading
-          title={title}
-          as="h2"
-          className="text-left text-[20px] sm:text-[24px]"
-        />
-        {showViewAll ? (
-          <Link
-            href="/recently-viewed"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/55 bg-background/60 px-3.5 py-1.5 text-xs font-semibold text-foreground backdrop-blur-md transition hover:bg-background/90"
-          >
-            <span>View All</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        ) : null}
+    <section className={cn("mt-8", className)}>
+      <div className="mb-3 flex items-center justify-between gap-4">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+          {title}
+        </h2>
       </div>
-
       <div
-        className={cn(
-          "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4",
-          CARD_BROWSER_GRID_GAP,
-        )}
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4"
+        role="list"
+        aria-label={title}
       >
         {items.map((product) => (
-          <ModernProductCard
-            key={String(product._id)}
-            product={product}
-            locale={locale}
-          />
+          <div
+            key={product._id}
+            role="listitem"
+            className="w-[46%] min-w-[160px] shrink-0 snap-start sm:w-[31%] md:w-[24%] lg:w-[22%]"
+          >
+            <ModernProductCard
+              product={product}
+              locale={locale}
+              showQuickView
+              className="h-full min-w-0"
+            />
+          </div>
         ))}
       </div>
     </section>

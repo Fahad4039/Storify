@@ -94,7 +94,7 @@ export function HomeNewArrivalsCarousel({
   return (
     // With no title of its own the shelf drops its top padding: a Heading
     // block above it is then its heading, with nothing between the two.
-    <section className={cn(title || subtitle ? "py-5 lg:py-8" : "pb-5 lg:pb-8", className)}>
+    <section className={cn(title || subtitle ? "py-3 lg:py-5" : "pb-3 lg:pb-5", className)}>
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between gap-6">
           <h2 className="text-[length:var(--sec-title,1.125rem)] font-bold tracking-tight sm:text-[length:var(--sec-title-lg,1.5rem)]">
@@ -156,7 +156,7 @@ export function HomeNewArrivalsCarousel({
         <div
           ref={scrollerRef}
           className={cn(
-            "mt-4 grid snap-x snap-mandatory auto-cols-[42%] grid-flow-col overflow-x-auto pb-2 scroll-smooth sm:mt-8 sm:auto-cols-[48%] md:auto-cols-[32%] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            "mt-3 grid snap-x snap-mandatory auto-cols-[42%] grid-flow-col overflow-x-auto pb-1 scroll-smooth sm:mt-5 sm:auto-cols-[46%] md:auto-cols-[31%] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
             CARD_SHELF_GAP,
             DESKTOP_COLUMN_CLASSES[safeDesktopColumns],
           )}

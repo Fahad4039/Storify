@@ -607,32 +607,8 @@ export async function ProductDetails({
           <ProductIsland island="infoCard" />
         ) : null;
       case "share":
-        // The Figma's two-row arrangement: a "Share" title, then the icons
-        // as gray rounded tiles. Nothing at all — title included — when the
-        // store offers no way to share.
-        return (
-          <div>
-          <ProductShareRow
-            url={shareUrl}
-            productName={product.name}
-            description={product.shortDescription || product.description || ""}
-            image={product.images?.[0]}
-            images={product.images ?? []}
-            settings={shareSettings}
-            networks={sty.shareNetworks}
-            tileStyle={{
-              width: sty.shareSize,
-              height: sty.shareSize,
-              borderRadius: sty.shareRadius,
-              ...(sty.shareBackground
-                ? { backgroundColor: sty.shareBackground }
-                : {}),
-              ...(sty.shareIconColor ? { color: sty.shareIconColor } : {}),
-            }}
-            tf={tf}
-          />
-          </div>
-        );
+        // Bottom share row removed from product page; header third-box share button remains.
+        return null;
       case "chat":
         return renderChatControls();
       // Layout rows: space or a rule, with the settings the Order editor set
@@ -775,14 +751,14 @@ export async function ProductDetails({
                   const groupClassName = cn(
                     desktopOnlyVariants
                       ? "hidden xl:flex flex-col py-(--pdp-group-pad) first:pt-0 last:pb-0"
-                      : "flex flex-col py-0.5 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
+                      : "flex flex-col py-2 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
                     (accordionsOnly ||
                       keys[0] === "variants" ||
                       keys[0] === "quantity-cart") &&
                       "border-0",
                   );
                   const groupStyle = {
-                    rowGap: accordionsOnly ? 0 : Math.min(sty.itemGap, 6),
+                    rowGap: accordionsOnly ? 0 : Math.max(12, Math.min(sty.itemGap, 16)),
                   };
                   if (
                     infoCardForPreorder &&

@@ -295,7 +295,7 @@ export function PurchasePriceRow() {
       : "bg-red-500";
 
   return (
-    <div className="space-y-1 lg:space-y-2.5">
+    <div className="space-y-3 lg:space-y-3">
       <AutoMarqueeLine
         pauseSeconds={5}
         speedPxPerSec={30}
@@ -621,7 +621,7 @@ export function PurchaseCartRow() {
         </p>
       ) : null}
       {preorderPurchase ? (
-        <div className="space-y-3 rounded-md border border-status-on-info/20 bg-status-info px-4 py-3 text-sm text-status-on-info">
+        <div className="space-y-3 rounded-md border border-status-on-info/25 bg-transparent px-4 py-3 text-sm text-status-on-info">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold">
               {preorderDateLabel
@@ -631,12 +631,12 @@ export function PurchaseCartRow() {
                 : tf("product.preorderShipsSoon", "Expected to ship soon")}
             </p>
             {Number.isFinite(preorderRemaining) ? (
-              <span className="rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold text-status-on-info">
+              <span className="rounded-full border border-status-on-info/25 bg-transparent px-2.5 py-1 text-xs font-semibold text-status-on-info">
                 {Math.max(0, preorderRemaining)} spots left
               </span>
             ) : null}
           </div>
-          <div className="grid gap-2 rounded-md bg-background/70 p-3 text-xs text-status-on-info sm:grid-cols-2">
+          <div className="grid gap-2 rounded-md border border-status-on-info/15 bg-transparent p-3 text-xs text-status-on-info sm:grid-cols-2">
             <div>
               <span className="block text-status-on-info/80">
                 Due today

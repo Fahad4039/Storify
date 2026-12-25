@@ -418,7 +418,7 @@ export function ProductFanCarousel({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onPointerDown={pauseOnInteraction}
-      className={cn("relative mx-auto flex w-full max-w-full flex-col items-center px-4 pb-5 select-none focus-visible:outline-none", isDraggingRatingPill ? "z-[9999] overflow-visible" : "overflow-visible")}
+      className={cn("relative mx-auto flex w-full max-w-full flex-col items-center px-3 pb-2.5 select-none focus-visible:outline-none", isDraggingRatingPill ? "z-[9999] overflow-visible" : "overflow-visible")}
     >
       {/* Balanced 3D Fanned Card Stage — subtle adaptive height for wide vs tall products */}
       <div
@@ -427,10 +427,10 @@ export function ProductFanCarousel({
           "relative flex w-full items-start justify-center pt-0.5 transition-[height] duration-300 ease-out",
           isDraggingRatingPill ? "z-[9999] overflow-visible" : "overflow-x-clip",
           frontShape === "landscape"
-            ? "h-[316px] sm:h-[380px] lg:h-[424px]"
+            ? "h-[282px] sm:h-[346px] lg:h-[392px]"
             : frontShape === "portrait"
-              ? "h-[360px] sm:h-[434px] lg:h-[484px]"
-              : "h-[352px] sm:h-[422px] lg:h-[472px]",
+              ? "h-[320px] sm:h-[394px] lg:h-[444px]"
+              : "h-[310px] sm:h-[382px] lg:h-[430px]",
         )}
       >
         {media.map((item, index) => {
@@ -530,10 +530,10 @@ export function ProductFanCarousel({
               className={cn(
                 "absolute overflow-visible rounded-[26px] border-0 bg-card shadow-[0_12px_28px_-6px_rgba(0,0,0,0.16)] dark:shadow-[0_10px_26px_-6px_rgba(0,0,0,0.45)]",
                 (ratiosById[item.id] ?? frontRatio ?? 1) > 1.12
-                  ? "h-[284px] w-[83%] max-w-[332px] sm:h-[346px] sm:max-w-[396px] lg:h-[388px] lg:max-w-[446px]"
+                  ? "h-[256px] w-[86%] max-w-[348px] sm:h-[318px] sm:max-w-[408px] lg:h-[360px] lg:max-w-[456px]"
                   : (ratiosById[item.id] ?? frontRatio ?? 1) < 0.88
-                    ? "h-[330px] w-[67%] max-w-[268px] sm:h-[400px] sm:max-w-[318px] lg:h-[448px] lg:max-w-[356px]"
-                    : "h-[322px] w-[74%] max-w-[296px] sm:h-[388px] sm:max-w-[350px] lg:h-[436px] lg:max-w-[394px]",
+                    ? "h-[294px] w-[71%] max-w-[282px] sm:h-[364px] sm:max-w-[332px] lg:h-[410px] lg:max-w-[370px]"
+                    : "h-[286px] w-[78%] max-w-[312px] sm:h-[354px] sm:max-w-[366px] lg:h-[398px] lg:max-w-[408px]",
                 isFront
                   ? "cursor-grab touch-pan-y active:cursor-grabbing"
                   : "cursor-pointer hover:opacity-95",

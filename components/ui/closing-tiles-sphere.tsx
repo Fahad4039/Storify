@@ -236,10 +236,18 @@ transition:background-color .25s ease,border-color .25s ease,transform .2s ease;
 .ct-btn .ct-av{width:calc(var(--h) - 16px);height:calc(var(--h) - 16px);border:2px solid rgba(255,255,255,0.28);background:rgba(20,20,26,0.78);box-shadow:0 4px 14px rgba(0,0,0,0.45)}
 .ct-btn .ct-lab{font:600 clamp(15px,calc(var(--h) * .23),22px)/1.2 "DM Sans Variable","DM Sans",ui-sans-serif,system-ui,sans-serif;letter-spacing:-.015em;color:#ffffff}
 .ct-btn .ct-sub{font:400 clamp(11px,calc(var(--h) * .15),14px)/1.25 "DM Mono",ui-monospace,monospace;color:rgba(255,255,255,0.78)}
-.ct-tile{position:absolute;overflow:hidden;border-radius:10px;background:#121216;border:1px solid rgba(255,255,255,0.08);backface-visibility:hidden}
-.ct-tile img{display:block;width:100%;height:100%;object-fit:contain;padding:8%;background:#121216;pointer-events:none;user-select:none}
+.ct-tile{position:absolute;overflow:hidden;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,0.08);backface-visibility:hidden}
+.ct-tile img{display:block;width:100%;height:100%;object-fit:contain;padding:8%;background:transparent;pointer-events:none;user-select:none}
 @keyframes ct-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
-`;
+
+@keyframes ct-chev-glide{0%,100%{transform:translateX(0);opacity:.45}50%{transform:translateX(5px);opacity:1}}
+@keyframes ct-swipe-nudge{0%,100%{transform:translate3d(0,0,0)}25%{transform:translate3d(18px,0,0)}55%{transform:translate3d(6px,0,0)}78%{transform:translate3d(14px,0,0)}}
+@keyframes ct-shimmer{0%{transform:translateX(-120%)}100%{transform:translateX(220%)}}
+.ct-chev-1{animation:ct-chev-glide 1.35s ease-in-out infinite}
+.ct-chev-2{animation:ct-chev-glide 1.35s ease-in-out .2s infinite}
+.ct-chev-3{animation:ct-chev-glide 1.35s ease-in-out .4s infinite}
+.ct-nudge{animation:ct-swipe-nudge .65s cubic-bezier(.22,1,.36,1)}
+.ct-shimmer-bar{animation:ct-shimmer 2.8s ease-in-out infinite}`;
 
 export function ClosingTiles({
   title = "Let’s build yours",
@@ -255,7 +263,7 @@ export function ClosingTiles({
   rows = 10,
   fov = 47,
   fill = 0.9,
-  background = "#050505",
+  background = "transparent",
   height = "100svh",
   className = "",
 }: ClosingTilesProps) {
@@ -271,6 +279,7 @@ export function ClosingTiles({
   const [focus, setFocus] = useState(-1);
   const [swipeProgress, setSwipeProgress] = useState(0);
   const [swiping, setSwiping] = useState(false);
+  const [swipeHint, setSwipeHint] = useState(false);
   const swipeStartXRef = useRef(0);
   const swipeMaxRef = useRef(1);
   const swipeDidDragRef = useRef(false);
@@ -520,7 +529,7 @@ export function ClosingTiles({
   return (
     <section
       ref={rootRef}
-      className={`relative flex min-h-[560px] w-full items-center justify-center overflow-hidden px-5 text-white ${className}`}
+      className={`relative flex min-h-[560px] w-full items-center justify-center overflow-hidden bg-transparent px-5 text-foreground ${className}`}
       style={{ height, background, fontFamily: '"DM Sans Variable","DM Sans",ui-sans-serif,system-ui,sans-serif' }}
     >
       <style>{FONTS + CSS}</style>
@@ -607,7 +616,7 @@ export function ClosingTiles({
         className="relative z-[3] flex flex-col items-center gap-6 text-center transition-opacity duration-300"
         style={{ opacity: focused ? 0 : 1, pointerEvents: focused ? "none" : undefined }}
       >
-        <h2 className="m-0 text-[clamp(20px,calc(.6vw+15px),26px)] font-normal leading-[1.38] tracking-[-0.015em] text-white">{title}</h2>
+        <h2 className="m-0 text-[clamp(20px,calc(.6vw+15px),26px)] font-semibold leading-[1.38] tracking-[-0.015em] text-foreground drop-shadow-xs">{title}</h2>
         <a
           ref={btnRef}
           href={href}
@@ -663,18 +672,37 @@ export function ClosingTiles({
           }}
           onClick={(e) => {
             e.preventDefault();
+            // Strictly swipe-only: clicking does NOT trigger navigation; nudge thumb to show swipe gesture.
             if (!swipeDidDragRef.current) {
-              navigateCta();
+              setSwipeHint(true);
+              window.setTimeout(() => setSwipeHint(false), 680);
             }
           }}
           className="ct-btn relative isolate inline-flex cursor-grab items-center overflow-hidden rounded-full no-underline active:cursor-grabbing"
         >
           <canvas ref={fxRef} className="ct-fx" aria-hidden="true" />
+          {/* Animated swipe fill progress trail */}
           <span
-            className="ct-av relative z-20 grid flex-none place-items-center overflow-hidden rounded-full"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 z-10 rounded-full bg-gradient-to-r from-emerald-500/35 via-primary/40 to-emerald-400/50"
             style={{
-              transform: `translate3d(${Math.round(swipeProgress * swipeMaxRef.current)}px, 0, 0)`,
-              transition: swiping ? "none" : "transform 260ms cubic-bezier(0.22,1,0.36,1)",
+              width: `${Math.max(0, Math.min(100, Math.round(swipeProgress * 100)))}%`,
+              opacity: swipeProgress > 0.02 ? 1 : 0,
+              transition: swiping ? "opacity 120ms ease" : "width 280ms cubic-bezier(0.22,1,0.36,1), opacity 220ms ease",
+            }}
+          />
+          {/* Subtle animated shimmer sweep inviting horizontal swipe */}
+          {!swiping && swipeProgress === 0 ? (
+            <span
+              aria-hidden="true"
+              className="ct-shimmer-bar pointer-events-none absolute inset-y-0 left-0 z-10 w-1/3 bg-gradient-to-r from-transparent via-white/18 to-transparent"
+            />
+          ) : null}
+          <span
+            className={`ct-av relative z-20 grid flex-none place-items-center overflow-hidden rounded-full ${swipeHint ? "ct-nudge" : ""}`}
+            style={{
+              transform: `translate3d(${Math.round(swipeProgress * swipeMaxRef.current)}px, 0, 0) scale(${swiping ? 1.06 : 1})`,
+              transition: swiping ? "transform 0ms linear" : "transform 280ms cubic-bezier(0.22,1,0.36,1)",
             }}
             aria-hidden="true"
           >
@@ -696,9 +724,10 @@ export function ClosingTiles({
             </span>
             <span className="ct-sub inline-flex items-center gap-1 whitespace-nowrap">
               <span>{ctaSub}</span>
-              <span className="inline-flex items-center -space-x-1.5 opacity-80">
-                <ChevronRight className="h-3.5 w-3.5" />
-                <ChevronRight className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center -space-x-1.5">
+                <ChevronRight className="ct-chev-1 h-3.5 w-3.5" />
+                <ChevronRight className="ct-chev-2 h-3.5 w-3.5" />
+                <ChevronRight className="ct-chev-3 h-3.5 w-3.5" />
               </span>
             </span>
           </span>

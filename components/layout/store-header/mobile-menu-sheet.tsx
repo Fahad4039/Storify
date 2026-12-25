@@ -45,6 +45,7 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
+  SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
@@ -269,17 +270,10 @@ export function MobileMenuSheet({
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-[min(92vw,380px)] gap-0 overflow-y-auto p-0"
+        className="flex w-[min(92vw,380px)] flex-col gap-0 p-0"
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
-        <div className="flex min-h-full flex-col pb-[env(safe-area-inset-bottom)]">
-          {/* Sticky brand bar. The sheet's default close button floated over
-              whatever content happened to be under it at 70% opacity and
-              scrolled away on a long drawer; this gives it a real 36px target
-              that stays reachable, and puts the theme switch — a preference,
-              not a destination — in the chrome instead of a "Settings" section
-              that collided with the account area's dashboard settings link. */}
-          <div className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <SheetHeader className="shrink-0 flex-row items-center gap-2 border-b px-5 py-4">
             <Link
               href={`/${locale}`}
               onClick={closeMobileMenu}
@@ -339,12 +333,13 @@ export function MobileMenuSheet({
               </div>
             )}
 
-            <SheetClose className="grid h-9 w-9 shrink-0 place-items-center rounded-full border bg-muted/60 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95">
-              <X className="h-[18px] w-[18px]" />
+            <SheetClose className="rounded-full p-1 transition-colors hover:bg-muted -mr-1">
+              <X className="h-5 w-5" />
               <span className="sr-only">{t("common.close")}</span>
             </SheetClose>
-          </div>
+        </SheetHeader>
 
+        <div className="flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
           {/* No account card, search bar or cart/wishlist shortcuts here —
               search lives in the header bar, and cart, wishlist and account all
               have their own bottom-nav tabs, so repeating them in the drawer

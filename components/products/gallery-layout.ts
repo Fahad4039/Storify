@@ -30,7 +30,7 @@
  * skeleton's media box taller than the gallery on short viewports.
  */
 export const MEDIA_FRAME_CLASS =
-  "relative h-[38vh] max-h-[360px] w-full sm:h-[42vh] sm:max-h-[400px] md:h-[44vh] md:max-h-[400px] lg:aspect-square lg:h-auto lg:max-h-[calc(100svh-var(--storefront-header-rest-height,7rem)-14rem)]";
+  "relative h-[34vh] max-h-[320px] w-full sm:h-[38vh] sm:max-h-[360px] md:h-[40vh] md:max-h-[376px] lg:aspect-square lg:h-auto lg:max-h-[calc(100svh-var(--storefront-header-rest-height,7rem)-14rem)]";
 
 /**
  * Thumbnail row, capped below lg where the gallery spans the page. A centered

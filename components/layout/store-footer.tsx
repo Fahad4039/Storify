@@ -2,7 +2,7 @@
 
 import { DEVICES, resolveDimensions, responsivePaddingStyle, viewportStyle } from "@/lib/site-config/responsive-dimensions";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/hooks/use-locale-navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Facebook,
@@ -10,6 +10,7 @@ import {
   Link2,
   Linkedin,
   Mail,
+  ArrowUp,
   MapPin,
   Phone,
   Store,
@@ -49,11 +50,8 @@ import {
 } from "@/lib/site-config/footer-layout";
 import { cn } from "@/lib/utils";
 import { FooterNewsletter } from "@/components/layout/store-footer/footer-newsletter";
-import {
-  FooterBackToTop,
-  FooterCurrencyPill,
-  FooterLanguagePill,
-} from "@/components/layout/store-footer/footer-controls";
+import { FooterPaymentSocialTicker } from "@/components/layout/store-footer/footer-payment-social-ticker";
+import { FooterRegionBar } from "@/components/layout/store-footer/footer-region-bar";
 import { OPEN_COOKIE_SETTINGS_EVENT } from "@/components/consent/cookie-consent-banner";
 
 interface FooterColumn {
@@ -201,8 +199,6 @@ export function StoreFooter({
   const pathname = usePathname();
   const [openAccordionId, setOpenAccordionId] = useState<string | null>(null);
   const [clickedLinkKey, setClickedLinkKey] = useState<string | null>(null);
-  const [bottomTickerMode, setBottomTickerMode] = useState<"payments" | "social">("payments");
-  const tickerSwipeStartY = useRef<number | null>(null);
   const toggleAccordion = (id: string) =>
     setOpenAccordionId((prev) => (prev === id ? null : id));
 
@@ -647,63 +643,9 @@ export function StoreFooter({
           </div>
         );
       }
-      case "payments": {
-        const logos = item.logos.filter((logo) => logo.imageUrl.trim());
-        const strip = item.imageUrl.trim() ? (
-          <AppImage
-            key={item.id}
-            src={item.imageUrl}
-            alt={item.imageAlt || "Payment methods"}
-            width={240}
-            height={40}
-            className="h-8 max-w-[240px] object-contain"
-            style={logos.length === 0 && !item.title ? inset : undefined}
-          />
-        ) : null;
-        // The block as it has always drawn: the strip alone, nothing around it.
-        if (logos.length === 0 && !item.title) return strip;
-        if (!strip && logos.length === 0) return null;
-        // Centred or end-aligned logos need the column's width to move in;
-        // packed at the start they keep to their own, as they always did.
-        const spread = item.logosAlign !== "start";
-        return (
-          <div
-            key={item.id}
-            className={cn(
-              "flex flex-wrap items-center gap-x-8 gap-y-3",
-              spread && "w-full",
-            )}
-            style={inset}
-          >
-            {item.title ? (
-              <p className="text-base font-semibold" style={headingStyle}>
-                {item.title}
-              </p>
-            ) : null}
-            {strip}
-            {logos.length > 0 ? (
-              <div
-                className={cn(
-                  "flex flex-wrap items-center gap-2.5",
-                  spread && "flex-1",
-                )}
-                style={spread ? { justifyContent: FLOW_JUSTIFY[item.logosAlign] } : undefined}
-              >
-                {logos.map((logo) => (
-                  <AppImage
-                    key={logo.id}
-                    src={logo.imageUrl}
-                    alt={logo.imageAlt || "Payment method"}
-                    width={96}
-                    height={40}
-                    className="h-9 w-auto max-w-[96px] object-contain"
-                  />
-                ))}
-              </div>
-            ) : null}
-          </div>
-        );
-      }
+      case "payments":
+        // Replaced globally by @tabler/payments-react horizontal ticker at footer bottom.
+        return null;
       case "image": {
         if (!item.imageUrl.trim()) return null;
         const picture = (
@@ -784,29 +726,11 @@ export function StoreFooter({
         );
       }
       case "language":
-        return <FooterLanguagePill key={item.id} item={item} style={inset} />;
       case "currency":
-        return <FooterCurrencyPill key={item.id} item={item} style={inset} />;
       case "backToTop":
-        return <FooterBackToTop key={item.id} item={item} style={inset} />;
       case "social":
-        return socialItems.length > 0 ? (
-          <div key={item.id} className="flex items-center gap-4" style={inset}>
-            {socialItems.map((social) => (
-              <a
-                key={social.label}
-                href={social.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-muted-foreground transition-colors hover:text-store-link"
-                style={mutedStyle}
-                aria-label={social.label}
-              >
-                <social.icon className="h-5 w-5" />
-              </a>
-            ))}
-          </div>
-        ) : null;
+        // Unified at the footer end: single alternating ticker, single Back to top, and single Country/Language/Currency bar.
+        return null;
     }
     return null;
   };
@@ -934,41 +858,6 @@ export function StoreFooter({
 
         {/* Storify v3.4.1: Full-zoom smooth horizontal Payment & Real Social Media ticker (swipe up/down to switch) */}
         {(() => {
-          const paymentMedia: Array<{ id: string; src: string; alt: string }> = [];
-          for (const row of layout.rows) {
-            for (const col of row.columns) {
-              for (const item of col.items) {
-                if (item.type === "payments") {
-                  if (item.imageUrl.trim()) {
-                    paymentMedia.push({
-                      id: `${item.id}-strip`,
-                      src: item.imageUrl.trim(),
-                      alt: item.imageAlt || "Payment methods",
-                    });
-                  }
-                  for (const logo of item.logos) {
-                    if (logo.imageUrl.trim()) {
-                      paymentMedia.push({
-                        id: logo.id,
-                        src: logo.imageUrl.trim(),
-                        alt: logo.imageAlt || "Payment option",
-                      });
-                    }
-                  }
-                }
-              }
-            }
-          }
-          // Built-in default real colored payment badges when admin hasn't uploaded custom payment images yet
-          const defaultPaymentBadges = [
-            { id: "visa", label: "VISA", bg: "#1A1F71", fg: "#FFFFFF" },
-            { id: "mastercard", label: "Mastercard", bg: "#EB001B", fg: "#FFFFFF" },
-            { id: "applepay", label: "Apple Pay", bg: "#111111", fg: "#FFFFFF" },
-            { id: "googlepay", label: "Google Pay", bg: "#4285F4", fg: "#FFFFFF" },
-            { id: "paypal", label: "PayPal", bg: "#003087", fg: "#FFFFFF" },
-            { id: "cod", label: "Cash on Delivery", bg: "#059669", fg: "#FFFFFF" },
-          ];
-
           const defaultSocialPlatforms = [
             { label: "Facebook", href: footerSocialLinks?.facebookUrl || socialLinks.facebookUrl || "#facebook", icon: Facebook },
             { label: "Instagram", href: footerSocialLinks?.instagramUrl || socialLinks.instagramUrl || "#instagram", icon: Instagram },
@@ -976,110 +865,43 @@ export function StoreFooter({
             { label: "X", href: footerSocialLinks?.twitterUrl || socialLinks.twitterUrl || "#x", icon: Twitter },
             { label: "LinkedIn", href: footerSocialLinks?.linkedinUrl || socialLinks.linkedinUrl || "#linkedin", icon: Linkedin },
           ];
-
           const effectiveSocial = socialItems.length > 0 ? socialItems : defaultSocialPlatforms;
-          const hasCustomPayments = paymentMedia.length > 0;
-
-          const socialBrandColor = (label: string) => {
-            const k = label.toLowerCase();
-            if (k.includes("facebook")) return { bg: "#1877F2", fg: "#FFFFFF" };
-            if (k.includes("instagram")) return { bg: "linear-gradient(135deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)", fg: "#FFFFFF" };
-            if (k.includes("youtube")) return { bg: "#FF0000", fg: "#FFFFFF" };
-            if (k.includes("linkedin")) return { bg: "#0A66C2", fg: "#FFFFFF" };
-            if (k.includes("whatsapp")) return { bg: "#25D366", fg: "#FFFFFF" };
-            if (k.includes("tiktok")) return { bg: "#111111", fg: "#FFFFFF" };
-            if (k.includes("twitter") || k.includes("x")) return { bg: "#0F1419", fg: "#FFFFFF" };
-            return { bg: "var(--primary)", fg: "#FFFFFF" };
-          };
-
-          const handleTickerPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-            tickerSwipeStartY.current = e.clientY;
-          };
-          const handleTickerPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-            if (tickerSwipeStartY.current === null) return;
-            const dy = e.clientY - tickerSwipeStartY.current;
-            tickerSwipeStartY.current = null;
-            if (Math.abs(dy) >= 18) {
-              setBottomTickerMode((prev) => (prev === "payments" ? "social" : "payments"));
-            }
-          };
 
           return (
-            <div className="relative z-10 mt-5 space-y-2.5 border-t border-border/35 pt-4">
-              {/* Real Social Media Platforms (Horizontal Logo + Name scrolling, ON by default) */}
-              <div
-                onPointerDown={handleTickerPointerDown}
-                onPointerUp={handleTickerPointerUp}
-                className="relative overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
-              >
-                <div className="storify-footer-ticker-track flex w-max items-center gap-3">
-                  {[...effectiveSocial, ...effectiveSocial].map((social, idx) => {
-                    const brand = socialBrandColor(social.label);
-                    const isRealHref = social.href.startsWith("http");
-                    return (
-                      <a
-                        key={`${social.label}-${idx}`}
-                        href={social.href}
-                        target={isRealHref ? "_blank" : undefined}
-                        rel={isRealHref ? "noopener noreferrer" : undefined}
-                        onClick={isRealHref ? undefined : (e) => e.preventDefault()}
-                        aria-label={social.label}
-                        className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-xs font-semibold shadow-sm transition-transform active:scale-95 hover:scale-[1.03]"
-                        style={{ background: brand.bg, color: brand.fg }}
-                      >
-                        <social.icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="whitespace-nowrap">{social.label}</span>
-                      </a>
-                    );
-                  })}
-                </div>
-              </div>
+            <div className="relative z-10 mt-5 space-y-3 border-t border-border/35 pt-4">
+              {/* Alternating Social Media <-> All 160+ @tabler/payments-react icons (one at a time, scroll up/down) */}
+              <FooterPaymentSocialTicker socialItems={effectiveSocial} />
 
-              {/* Real Payment Icons (Admin images when configured, crisp real colored badges by default — horizontal scrolling) */}
-              <div className="relative overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-                <div className="storify-footer-ticker-track flex w-max items-center gap-3 [animation-direction:reverse]">
-                  {hasCustomPayments
-                    ? [...paymentMedia, ...paymentMedia].map((pm, idx) => (
-                        <div
-                          key={`${pm.id}-${idx}`}
-                          className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-border/40 bg-background/80 px-3 shadow-xs"
-                        >
-                          <AppImage
-                            src={pm.src}
-                            alt={pm.alt}
-                            width={110}
-                            height={40}
-                            className="h-7 w-auto max-w-[104px] object-contain"
-                          />
-                        </div>
-                      ))
-                    : [...defaultPaymentBadges, ...defaultPaymentBadges].map((pm, idx) => (
-                        <span
-                          key={`${pm.id}-${idx}`}
-                          className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg px-3 text-[11px] font-bold tracking-wide shadow-xs"
-                          style={{ backgroundColor: pm.bg, color: pm.fg }}
-                        >
-                          {pm.label}
-                        </span>
-                      ))}
-                </div>
-              </div>
-
-              {/* Exact Full Tagline with old (6) transparency, compact fixed font size, and gentle scroll if narrow */}
+              {/* Footer-end tagline at ~50% reduced font size */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none select-none overflow-hidden pt-1 text-center text-[11px] font-bold tracking-[0.12em] text-foreground/[0.16] uppercase dark:text-foreground/[0.18] sm:text-xs"
+                className="pointer-events-none select-none overflow-hidden pt-1 text-center text-[6px] font-bold tracking-[0.14em] text-foreground/[0.22] uppercase dark:text-foreground/[0.24] sm:text-[7px]"
                 style={{ WebkitTextSizeAdjust: "100%", textSizeAdjust: "100%" }}
               >
                 <AutoMarqueeLine
                   pauseSeconds={2}
-                  speedPxPerSec={26}
+                  speedPxPerSec={24}
                   centerWhenFits
                   className="w-full"
                 >
                   ALL YOUR E-COMMERCE NEEDS ● ONE PLATFORM
                 </AutoMarqueeLine>
               </div>
+
+              {/* Single Back to top directly after the e-commerce tagline */}
+              <div className="flex items-center justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground active:scale-95"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.has("footer.backToTop") ? t("footer.backToTop") : "Back to top"}</span>
+                </button>
+              </div>
+
+              {/* Single centered Country Flag + Country + Language + Currency selector (opens Admin-backed popup) */}
+              <FooterRegionBar />
             </div>
           );
         })()}

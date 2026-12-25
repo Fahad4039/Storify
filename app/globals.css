@@ -2693,15 +2693,36 @@ body {
 }
 
 .storify-footer-ticker-track {
-  animation: storify-footer-ticker 22s linear infinite;
+  animation: storify-footer-ticker 36s linear infinite;
 }
 
-.storify-footer-ticker-track:hover {
+.storify-footer-ticker-social {
+  animation: storify-footer-ticker 44s linear infinite;
+  will-change: transform;
+}
+
+.storify-footer-ticker-payments {
+  animation: storify-footer-ticker 150s linear infinite;
+  will-change: transform;
+}
+
+.storify-footer-ticker-payments-reverse {
+  animation: storify-footer-ticker 160s linear infinite reverse;
+  will-change: transform;
+}
+
+.storify-footer-ticker-track:hover,
+.storify-footer-ticker-social:hover,
+.storify-footer-ticker-payments:hover,
+.storify-footer-ticker-payments-reverse:hover {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .storify-footer-ticker-track,
+  .storify-footer-ticker-social,
+  .storify-footer-ticker-payments,
+  .storify-footer-ticker-payments-reverse,
   .storify-footer-arrow-replay {
     animation: none;
   }
