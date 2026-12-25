@@ -970,11 +970,11 @@ export function StoreFooter({
           ];
 
           const defaultSocialPlatforms = [
-            { label: "Facebook", href: resolvedSocial.facebookUrl || "#facebook", icon: Facebook },
-            { label: "Instagram", href: resolvedSocial.instagramUrl || "#instagram", icon: Instagram },
-            { label: "YouTube", href: resolvedSocial.youtubeUrl || "#youtube", icon: Youtube },
-            { label: "X", href: resolvedSocial.twitterUrl || "#x", icon: Twitter },
-            { label: "LinkedIn", href: resolvedSocial.linkedinUrl || "#linkedin", icon: Linkedin },
+            { label: "Facebook", href: footerSocialLinks?.facebookUrl || socialLinks.facebookUrl || "#facebook", icon: Facebook },
+            { label: "Instagram", href: footerSocialLinks?.instagramUrl || socialLinks.instagramUrl || "#instagram", icon: Instagram },
+            { label: "YouTube", href: footerSocialLinks?.youtubeUrl || socialLinks.youtubeUrl || "#youtube", icon: Youtube },
+            { label: "X", href: footerSocialLinks?.twitterUrl || socialLinks.twitterUrl || "#x", icon: Twitter },
+            { label: "LinkedIn", href: footerSocialLinks?.linkedinUrl || socialLinks.linkedinUrl || "#linkedin", icon: Linkedin },
           ];
 
           const effectiveSocial = socialItems.length > 0 ? socialItems : defaultSocialPlatforms;
