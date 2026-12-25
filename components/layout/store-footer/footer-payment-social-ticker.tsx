@@ -12,7 +12,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/providers/theme-provider";
 import * as TablerPayments from "@tabler/payments-react";
 import { cn } from "@/lib/utils";
 
