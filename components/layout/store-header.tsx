@@ -3006,7 +3006,11 @@ function StoreHeaderBar({
                               width={140}
                               height={32}
                               className="h-7 w-auto max-w-[132px] object-contain"
-                            />
+
+                        priority
+                        loading="eager"
+                        fetchPriority="high"
+                      />
                           </Link>
                         ) : mobileShowBrandName ? (
                           <Link
@@ -3117,6 +3121,9 @@ function StoreHeaderBar({
                         width={144}
                         height={32}
                         priority
+
+                        loading="eager"
+                        fetchPriority="high"
                       />
                     </span>
                   ) : (

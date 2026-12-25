@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Locale } from "@/config/i18n.config";
 import {
   ModernProductCard,
@@ -10,6 +10,7 @@ import {
   readRecentlyViewed,
   subscribeRecentlyViewed,
 } from "@/lib/products/recently-viewed";
+import { useAutoScrollRail } from "@/hooks/use-auto-scroll-rail";
 import { cn } from "@/lib/utils";
 
 interface RecentlyViewedSectionProps {
@@ -28,6 +29,7 @@ export function RecentlyViewedSection({
   className,
 }: RecentlyViewedSectionProps) {
   const [items, setItems] = useState<ModernProduct[]>([]);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -40,33 +42,31 @@ export function RecentlyViewedSection({
     return subscribeRecentlyViewed(sync);
   }, [excludeProductId, limit]);
 
+  useAutoScrollRail(scrollerRef, { enabled: items.length > 1, intervalMs: 4000 });
+
   if (items.length === 0) return null;
 
   return (
-    <section className={cn("mt-8", className)}>
-      <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+    <section className={cn("container mx-auto mt-6 px-4 pb-2", className)}>
+      <div className="mb-3 flex items-center justify-center sm:mb-5">
+        <h2 className="text-center text-xl font-semibold tracking-tight text-foreground">
           {title}
         </h2>
       </div>
       <div
-        className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4"
+        ref={scrollerRef}
+        className="grid max-w-full auto-cols-[54%] grid-flow-col gap-x-[var(--card-grid-gap-x,0.875rem)] overflow-x-auto overflow-y-hidden pb-1 scroll-smooth snap-x snap-mandatory sm:auto-cols-[calc((100%_-_var(--card-grid-gap-x,1.25rem))_/_2)] sm:gap-x-[var(--card-grid-gap-x,1.25rem)] md:auto-cols-[calc((100%_-_var(--card-grid-gap-x,1.25rem)_*_2)_/_3)] lg:auto-cols-[calc((100%_-_var(--card-grid-gap-x,1.25rem)_*_3)_/_4)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="list"
         aria-label={title}
       >
         {items.map((product) => (
-          <div
+          <ModernProductCard
             key={product._id}
-            role="listitem"
-            className="w-[46%] min-w-[160px] shrink-0 snap-start sm:w-[31%] md:w-[24%] lg:w-[22%]"
-          >
-            <ModernProductCard
-              product={product}
-              locale={locale}
-              showQuickView
-              className="h-full min-w-0"
-            />
-          </div>
+            product={product}
+            locale={locale}
+            showQuickView
+            className="min-w-0 snap-start"
+          />
         ))}
       </div>
     </section>

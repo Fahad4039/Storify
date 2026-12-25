@@ -7,11 +7,10 @@ import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 /**
- * Built-in Silk-inspired Swipeable Spring Sheet Engine (Storify v3.3.12):
- * - Smooth 60fps GPU slide-in/out without JS/CSS transform fights or hanging
- * - Clean swipe-to-dismiss that finishes off-screen before unmounting so mobile
- *   browsers never clip or freeze the lower half of the viewport
- * - Frosted translucent glass surface by default across all sheets & bottom popups
+ * High-Performance Swipeable Sheet Engine (Storify v3.4.3):
+ * - Zero forced layout reflow during touchmove (height cached on touchstart)
+ * - rAF-batched GPU translate3d transforms with no backdrop-blur drag jank
+ * - Never pulls bottom popups upward when scrolling inner content (e.g. CartDrawer)
  */
 
 const SheetCloseContext = React.createContext<(() => void) | null>(null)
@@ -78,9 +77,9 @@ function SheetOverlay({
       data-slot="sheet-overlay"
       style={style}
       className={cn(
-        "fixed inset-0 z-[80] bg-black/38 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        "fixed inset-0 z-[80] bg-black/42 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        "data-[state=open]:duration-250 data-[state=closed]:duration-180",
+        "data-[state=open]:duration-220 data-[state=closed]:duration-160",
         className,
       )}
       {...props}
@@ -88,50 +87,22 @@ function SheetOverlay({
   )
 }
 
-function canScrollInSwipeDirection(
+function findScrollableAncestor(
   target: EventTarget | null,
   root: HTMLElement | null,
-  side: "top" | "right" | "bottom" | "left",
-): boolean {
+): HTMLElement | null {
   let node = target instanceof HTMLElement ? target : null
   while (node && node !== root) {
     const style = window.getComputedStyle(node)
-    if (side === "bottom") {
-      if (
-        (style.overflowY === "auto" || style.overflowY === "scroll") &&
-        node.scrollHeight > node.clientHeight &&
-        node.scrollTop > 2
-      ) {
-        return true
-      }
-    } else if (side === "top") {
-      if (
-        (style.overflowY === "auto" || style.overflowY === "scroll") &&
-        node.scrollHeight > node.clientHeight &&
-        node.scrollTop + node.clientHeight < node.scrollHeight - 2
-      ) {
-        return true
-      }
-    } else if (side === "right") {
-      if (
-        (style.overflowX === "auto" || style.overflowX === "scroll") &&
-        node.scrollWidth > node.clientWidth &&
-        node.scrollLeft > 2
-      ) {
-        return true
-      }
-    } else if (side === "left") {
-      if (
-        (style.overflowX === "auto" || style.overflowX === "scroll") &&
-        node.scrollWidth > node.clientWidth &&
-        node.scrollLeft + node.clientWidth < node.scrollWidth - 2
-      ) {
-        return true
-      }
+    if (
+      (style.overflowY === "auto" || style.overflowY === "scroll") &&
+      node.scrollHeight > node.clientHeight + 1
+    ) {
+      return node
     }
     node = node.parentElement
   }
-  return false
+  return null
 }
 
 function SheetContent({
@@ -147,12 +118,13 @@ function SheetContent({
   showCloseButton?: boolean
   swipeable?: boolean
 }) {
-  // Storify v3.4.1: All side popups (left/right) open smoothly from the bottom across User, Admin, Staff & Seller panels.
+  // All side popups open smoothly from the bottom across User, Admin, Staff & Seller panels.
   const resolvedSide: "top" | "bottom" = side === "top" ? "top" : "bottom"
   const closeSheet = React.useContext(SheetCloseContext)
   const contentRef = React.useRef<HTMLDivElement | null>(null)
   const overlayRef = React.useRef<HTMLDivElement | null>(null)
   const dismissTimerRef = React.useRef<number | null>(null)
+  const rafRef = React.useRef<number | null>(null)
 
   const dragState = React.useRef<{
     active: boolean
@@ -162,6 +134,8 @@ function SheetContent({
     startY: number
     startTime: number
     offset: number
+    cachedSize: number
+    scrollParent: HTMLElement | null
   }>({
     active: false,
     locked: false,
@@ -170,9 +144,9 @@ function SheetContent({
     startY: 0,
     startTime: 0,
     offset: 0,
+    cachedSize: 420,
+    scrollParent: null,
   })
-
-  const isVertical = true
 
   React.useEffect(() => {
     return () => {
@@ -180,35 +154,36 @@ function SheetContent({
         window.clearTimeout(dismissTimerRef.current)
         dismissTimerRef.current = null
       }
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
     }
   }, [])
 
-  const applyDragTransform = React.useCallback(
-    (offset: number, immediate: boolean) => {
-      const el = contentRef.current
-      if (!el) return
-      el.style.transition = immediate
-        ? "none"
-        : "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
-      if (offset === 0) {
-        el.style.transform = ""
-      } else {
-        el.style.transform = isVertical
-          ? `translate3d(0, ${offset}px, 0)`
-          : `translate3d(${offset}px, 0, 0)`
-      }
+  const applyDragTransform = React.useCallback((offset: number, immediate: boolean) => {
+    const el = contentRef.current
+    if (!el) return
 
-      if (overlayRef.current) {
-        const size = isVertical
-          ? el.offsetHeight || window.innerHeight * 0.7
-          : el.offsetWidth || window.innerWidth * 0.8
-        const progress = Math.min(1, Math.max(0, Math.abs(offset) / Math.max(180, size)))
-        overlayRef.current.style.transition = immediate ? "none" : "opacity 220ms ease-out"
-        overlayRef.current.style.opacity = offset === 0 ? "" : String(Math.max(0, 1 - progress))
-      }
-    },
-    [isVertical],
-  )
+    el.style.transition = immediate
+      ? "none"
+      : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)"
+
+    if (offset === 0) {
+      el.style.transform = ""
+      el.style.willChange = ""
+    } else {
+      el.style.willChange = "transform"
+      el.style.transform = `translate3d(0, ${offset}px, 0)`
+    }
+
+    if (overlayRef.current) {
+      const size = Math.max(180, dragState.current.cachedSize)
+      const progress = Math.min(1, Math.max(0, Math.abs(offset) / size))
+      overlayRef.current.style.transition = immediate ? "none" : "opacity 180ms ease-out"
+      overlayRef.current.style.opacity = offset === 0 ? "" : String(Math.max(0, 1 - progress))
+    }
+  }, [])
 
   const dismissSmoothly = React.useCallback(() => {
     const el = contentRef.current
@@ -218,20 +193,24 @@ function SheetContent({
     }
     dragState.current.dismissing = true
 
-    const exitDistance = isVertical
-      ? Math.max(el.offsetHeight + 40, window.innerHeight * 0.6)
-      : Math.max(el.offsetWidth + 40, window.innerWidth * 0.8)
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+
+    const exitDistance = Math.max(
+      dragState.current.cachedSize + 40,
+      window.innerHeight * 0.65,
+    )
     const dismissSign = resolvedSide === "bottom" ? 1 : -1
     const targetOffset = exitDistance * dismissSign
 
-    // Slide straight off-screen from the user's current finger offset (never bounce back to 0)
-    el.style.transition = "transform 200ms cubic-bezier(0.32, 0.72, 0, 1)"
-    el.style.transform = isVertical
-      ? `translate3d(0, ${targetOffset}px, 0)`
-      : `translate3d(${targetOffset}px, 0, 0)`
+    el.style.willChange = "transform"
+    el.style.transition = "transform 185ms cubic-bezier(0.32, 0.72, 0, 1)"
+    el.style.transform = `translate3d(0, ${targetOffset}px, 0)`
 
     if (overlayRef.current) {
-      overlayRef.current.style.transition = "opacity 180ms ease-out"
+      overlayRef.current.style.transition = "opacity 160ms ease-out"
       overlayRef.current.style.opacity = "0"
     }
 
@@ -242,12 +221,25 @@ function SheetContent({
       dismissTimerRef.current = null
       dragState.current.dismissing = false
       closeSheet?.()
-    }, 190)
-  }, [closeSheet, isVertical, side])
+    }, 175)
+  }, [closeSheet, resolvedSide])
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (!swipeable || dragState.current.dismissing || e.touches.length !== 1) return
-    if (canScrollInSwipeDirection(e.target, contentRef.current, resolvedSide)) return
+    const el = contentRef.current
+    const scrollParent = findScrollableAncestor(e.target, el)
+
+    // If inside a scrollable list and not at the edge, let native scroll handle it completely
+    if (scrollParent) {
+      if (resolvedSide === "bottom" && scrollParent.scrollTop > 2) return
+      if (
+        resolvedSide === "top" &&
+        scrollParent.scrollTop + scrollParent.clientHeight < scrollParent.scrollHeight - 2
+      ) {
+        return
+      }
+    }
+
     const touch = e.touches[0]
     dragState.current = {
       active: true,
@@ -257,6 +249,8 @@ function SheetContent({
       startY: touch.clientY,
       startTime: performance.now(),
       offset: 0,
+      cachedSize: el?.offsetHeight || window.innerHeight * 0.65,
+      scrollParent,
     }
   }
 
@@ -266,30 +260,45 @@ function SheetContent({
     const touch = e.touches[0]
     const dx = touch.clientX - st.startX
     const dy = touch.clientY - st.startY
+    const dismissSign = resolvedSide === "bottom" ? 1 : -1
+    const aligned = dy * dismissSign
 
     if (!st.locked) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-      const primary = isVertical ? Math.abs(dy) : Math.abs(dx)
-      const cross = isVertical ? Math.abs(dx) : Math.abs(dy)
-      if (cross > primary * 1.15) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
+      // Horizontal gesture or scrolling OPPOSITE to dismiss direction (e.g., scrolling cart items UP):
+      // immediately yield to native scrolling so the popup NEVER jumps upward!
+      if (Math.abs(dx) > Math.abs(dy) * 1.1 || aligned <= 0) {
+        st.active = false
+        return
+      }
+      // Re-check scrollTop in case inner list scrolled
+      if (st.scrollParent && resolvedSide === "bottom" && st.scrollParent.scrollTop > 2) {
         st.active = false
         return
       }
       st.locked = true
     }
 
-    const rawDelta = isVertical ? dy : dx
-    const dismissSign = resolvedSide === "bottom" ? 1 : -1
-    const aligned = rawDelta * dismissSign
+    // Never allow dragging past 0 in the opposite direction
+    if (aligned <= 0) {
+      if (st.offset !== 0) {
+        st.offset = 0
+        applyDragTransform(0, true)
+      }
+      return
+    }
 
-    // Rubber-band damping when pulling past the resting edge
-    const offset =
-      aligned >= 0
-        ? aligned * dismissSign
-        : -Math.min(24, Math.pow(Math.abs(aligned), 0.65)) * dismissSign
-
+    const offset = aligned * dismissSign
     st.offset = offset
-    applyDragTransform(offset, true)
+
+    if (rafRef.current === null) {
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null
+        if (dragState.current.active && !dragState.current.dismissing) {
+          applyDragTransform(dragState.current.offset, true)
+        }
+      })
+    }
   }
 
   const handleTouchEnd = () => {
@@ -297,14 +306,20 @@ function SheetContent({
     if (!st.active || st.dismissing) return
     st.active = false
 
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+
     const dismissSign = resolvedSide === "bottom" ? 1 : -1
     const dismissDistance = st.offset * dismissSign
     const elapsed = Math.max(16, performance.now() - st.startTime)
     const velocity = (dismissDistance / elapsed) * 1000 // px/s
 
-    if (dismissDistance > 85 || (dismissDistance > 32 && velocity > 440)) {
+    if (dismissDistance > 82 || (dismissDistance > 30 && velocity > 400)) {
       dismissSmoothly()
-    } else {
+    } else if (st.offset !== 0) {
+      st.offset = 0
       applyDragTransform(0, false)
     }
   }
@@ -325,9 +340,9 @@ function SheetContent({
           ...style,
         }}
         className={cn(
-          "fixed z-[90] flex flex-col gap-4 overscroll-contain border-white/25 bg-background/88 shadow-2xl outline-none backdrop-blur-md dark:border-white/12 dark:bg-background/86",
+          "fixed z-[90] flex flex-col gap-4 overscroll-contain border-border/60 bg-background/[0.97] shadow-2xl outline-none dark:border-white/12 dark:bg-background/[0.96]",
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
-          "ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:duration-250 data-[state=closed]:duration-180",
+          "ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:duration-220 data-[state=closed]:duration-160",
           resolvedSide === "top" &&
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 max-h-[88dvh] rounded-b-[26px] border-b",
           resolvedSide === "bottom" &&

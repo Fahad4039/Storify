@@ -1,10 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Shield, X } from "lucide-react";
+import { Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SheetClose, SheetTitle } from "@/components/ui/sheet";
-import { Separator } from "@/components/ui/separator";
+import { SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DemoCredentialsList,
@@ -27,19 +26,14 @@ interface AccountDrawerContentProps {
   locale: Locale;
   close: () => void;
   oauthEnabled: OAuthEnabled;
-  /** Empty unless the deployment runs with DEMO_MODE — see `demoLoginCredentials`. */
   demoCredentials: DemoCredential[];
   emailVerificationRequired: boolean;
 }
 
 /**
- * The body of the guest account drawer: the same sign-in / sign-up hooks the
- * /login and /register pages use, in a sheet.
- *
- * Split from `AccountDrawer` so this module — and with it the auth forms,
- * react-hook-form and zod — is fetched only when a guest opens the drawer.
- * The drawer sits in the storefront header, so before the split every
- * storefront page shipped all of that in its first load.
+ * Guest account drawer body (Storify v3.4.3):
+ * Clean header with no cross X icon and no extra box border below the handle,
+ * sharing the unified 4-option progressive auth flow.
  */
 export function AccountDrawerContent({
   locale,
@@ -61,25 +55,16 @@ export function AccountDrawerContent({
 
   return (
     <div className="flex min-h-full flex-col pb-[env(safe-area-inset-bottom)]">
-      {/* Same sticky bar as the menu drawer: the sheet's default close
-          button floats over the content at 70% opacity, this one is a real
-          36px target that stays put while a long form scrolls. */}
-      <div className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <SheetTitle className="min-w-0 flex-1 truncate text-base font-bold">
+      <div className="px-5 pt-2 pb-1 text-center">
+        <SheetTitle className="truncate text-base font-bold">
           {loginState.requires2FA
             ? t("auth.twoFactorTitle")
             : t("common.account")}
         </SheetTitle>
-        <SheetClose className="grid h-9 w-9 shrink-0 place-items-center rounded-full border bg-muted/60 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95">
-          <X className="h-[18px] w-[18px]" />
-          <span className="sr-only">{t("common.close")}</span>
-        </SheetClose>
       </div>
 
       {loginState.requires2FA ? (
-        /* Takes over the whole drawer — swapping tabs mid-challenge would
-           lose the pending sign-in. */
-        <div className="px-5 py-5">
+        <div className="px-5 py-4">
           <div className="mb-4 flex flex-col items-center gap-2 text-center">
             <Shield className="h-10 w-10 text-store-link" />
             <p className="text-sm text-muted-foreground">
@@ -96,27 +81,30 @@ export function AccountDrawerContent({
           </Button>
         </div>
       ) : (
-        <Tabs defaultValue="signin" className="gap-0">
-          <div className="px-5 pt-4">
+        <Tabs
+          defaultValue="signin"
+          onValueChange={() => {
+            loginState.setStep("options");
+            registerState.setStep("options");
+          }}
+          className="gap-0"
+        >
+          <div className="px-5 pt-2">
             <TabsList className="w-full">
               <TabsTrigger value="signin">{t("auth.signIn")}</TabsTrigger>
-              <TabsTrigger value="register">
-                {t("auth.signUp")}
-              </TabsTrigger>
+              <TabsTrigger value="register">{t("auth.signUp")}</TabsTrigger>
             </TabsList>
           </div>
 
-          <TabsContent value="signin" className="px-5 py-5">
+          <TabsContent value="signin" className="px-5 py-4">
             <LoginOAuthButtons
               state={loginState}
               oauthEnabled={oauthEnabled}
-              dividerClassName="bg-background"
             />
             <LoginFields state={loginState} error={loginState.error} />
 
             {showDemoCredentials && (
-              <>
-                <Separator className="my-5" />
+              <div className="mt-5">
                 <div className="mb-2">
                   <p className="text-sm font-semibold">
                     Demo account login credentials
@@ -129,17 +117,14 @@ export function AccountDrawerContent({
                   state={loginState}
                   credentials={demoCredentials}
                 />
-              </>
+              </div>
             )}
           </TabsContent>
 
-          {/* No "become a vendor" pitch here — that lives on the full
-              /register page, where there is room for it. */}
-          <TabsContent value="register" className="px-5 py-5">
+          <TabsContent value="register" className="px-5 py-4">
             <RegisterOAuthButtons
               state={registerState}
               oauthEnabled={oauthEnabled}
-              dividerClassName="bg-background"
             />
             <RegisterFields state={registerState} />
             <div className="pt-4">

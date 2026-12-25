@@ -252,12 +252,21 @@ export function ProductFanCarousel({
     return () => window.clearInterval(id);
   }, [hasLivePreview, isDraggingRatingPill]);
 
-  const resolvedRibbonBadges =
+  const baseRibbonBadges =
     ribbonBadges && ribbonBadges.length > 0
       ? ribbonBadges
       : discountPercentage > 0
         ? [{ label: `-${discountPercentage}% OFF` }]
         : [];
+  const resolvedRibbonBadges =
+    inStock === false
+      ? [
+          { label: "Out of Stock", color: "#111111", textColor: "#FFFFFF" },
+          ...baseRibbonBadges.filter(
+            (b) => b.label.trim().toLowerCase() !== "out of stock",
+          ),
+        ]
+      : baseRibbonBadges;
   const [ratiosById, setRatiosById] = useState<Record<string, number>>({});
 
   const count = media.length;
@@ -367,9 +376,9 @@ export function ProductFanCarousel({
     if (count <= 1) return;
     const offset = info.offset.x;
     const velocity = info.velocity.x;
-    if (offset < -26 || velocity < -180) {
+    if (offset < -22 || velocity < -140) {
       goTo(safeIndex + 1);
-    } else if (offset > 26 || velocity > 180) {
+    } else if (offset > 22 || velocity > 140) {
       goTo(safeIndex - 1);
     }
   };
@@ -484,14 +493,16 @@ export function ProductFanCarousel({
                   ? { duration: 0.18 }
                   : {
                       type: "spring",
-                      stiffness: 210,
-                      damping: 24,
-                      mass: 0.72,
+                      stiffness: 320,
+                      damping: 30,
+                      mass: 0.6,
                     }
               }
               drag={isFront && count > 1 ? "x" : false}
+              dragDirectionLock
+              dragMomentum={false}
               dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.85}
+              dragElastic={0.42}
               onDragStart={() => {
                 pauseOnInteraction();
                 setIsDragging(true);
@@ -588,16 +599,7 @@ export function ProductFanCarousel({
                 />
               ) : null}
 
-              {/* TOP-RIGHT: Crisp Out of Stock badge on carousel gallery when unavailable */}
-              {isFront && inStock === false ? (
-                <div
-                  aria-label="Out of Stock"
-                  className="pointer-events-none absolute right-3 top-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-600/95 px-2.5 py-1 text-[11px] font-bold tracking-tight text-white shadow-[0_6px_16px_rgba(220,38,38,0.35)] backdrop-blur-sm"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                  <span>Out of Stock</span>
-                </div>
-              ) : null}
+
 
               {/* BOTTOM-RIGHT: Floating Rounded Rating Pill strictly constrained inside front card bounds (no auto-jump; tap opens reviews reliably) */}
               {isFront ? (

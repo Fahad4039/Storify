@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, Globe, Search, X } from "lucide-react";
+import { Check, ChevronDown, Globe, Search } from "lucide-react";
 import { FlagIcon } from "@/components/ui/flag-icon";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -25,12 +24,13 @@ const STORAGE_KEY = "storify_footer_country_code";
 export function FooterRegionBar() {
   const { countryAvailability } = useAppSettings();
   const { language, languages } = useLanguage();
-  const { currency } = useCurrency();
+  const { currency, currencies, setCurrency } = useCurrency();
   const pathname = usePathname();
   const router = useRouter();
 
   const [open, setOpen] = useState(false);
   const [countryQuery, setCountryQuery] = useState("");
+  const [currencyQuery, setCurrencyQuery] = useState("");
   const [selectedCountryCode, setSelectedCountryCode] = useState<string>("US");
 
   const allowedCountries = useMemo(
@@ -72,6 +72,17 @@ export function FooterRegionBar() {
     );
   }, [allowedCountries, countryQuery]);
 
+  const filteredCurrencies = useMemo(() => {
+    const q = currencyQuery.trim().toLowerCase();
+    if (!q) return currencies;
+    return currencies.filter(
+      (c) =>
+        c.code.toLowerCase().includes(q) ||
+        c.name.toLowerCase().includes(q) ||
+        c.symbol.toLowerCase().includes(q),
+    );
+  }, [currencies, currencyQuery]);
+
   const handleSelectCountry = (code: string) => {
     setSelectedCountryCode(code);
     try {
@@ -90,6 +101,10 @@ export function FooterRegionBar() {
     router.push(swapLocaleInPathname(pathname, language.code, code));
   };
 
+  const handleSelectCurrency = (code: string) => {
+    setCurrency(code, { persist: true });
+  };
+
   return (
     <>
       <div className="flex items-center justify-center">
@@ -97,6 +112,7 @@ export function FooterRegionBar() {
           type="button"
           onClick={() => {
             setCountryQuery("");
+            setCurrencyQuery("");
             setOpen(true);
           }}
           className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground active:scale-[0.98]"
@@ -124,20 +140,16 @@ export function FooterRegionBar() {
           showCloseButton={false}
           className="flex max-h-[82dvh] flex-col gap-0 p-0 sm:max-w-lg"
         >
-          <SheetHeader className="shrink-0 flex-row items-center justify-between border-b px-5 py-4">
+          <SheetHeader className="shrink-0 flex-row items-center justify-center border-b border-border/40 px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Globe className="h-4 w-4 text-muted-foreground" />
               <SheetTitle className="text-base font-semibold">
                 Country, Language &amp; Currency
               </SheetTitle>
             </div>
-            <SheetClose className="rounded-full p-1 transition-colors hover:bg-muted -mr-1">
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close</span>
-            </SheetClose>
           </SheetHeader>
 
-          <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             {/* Admin-configured Country Selection */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -163,7 +175,7 @@ export function FooterRegionBar() {
                 </div>
               ) : null}
 
-              <div className="grid max-h-52 grid-cols-1 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
+              <div className="grid max-h-48 grid-cols-1 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
                 {filteredCountries.map((country) => {
                   const isSelected = country.value === activeCountry.value;
                   return (
@@ -196,9 +208,9 @@ export function FooterRegionBar() {
               </div>
             </section>
 
-            {/* Language Selection */}
+            {/* Admin-enabled Language Selection */}
             {languages.length > 0 ? (
-              <section className="space-y-2.5 border-t border-border/50 pt-4">
+              <section className="space-y-2.5 border-t border-border/40 pt-4">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Language
                 </h3>
@@ -229,18 +241,64 @@ export function FooterRegionBar() {
               </section>
             ) : null}
 
-            {/* Store Currency */}
-            <section className="space-y-2 border-t border-border/50 pt-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Currency
-              </h3>
-              <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5 text-sm">
-                <span className="font-medium text-foreground">
-                  {currency.name}
-                </span>
-                <span className="font-semibold text-foreground">
+            {/* Interactive Site-wide Currency Selection */}
+            <section className="space-y-2.5 border-t border-border/40 pt-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Currency
+                </h3>
+                <span className="text-[11px] font-medium text-foreground/80">
                   {currency.code} {currency.symbol}
                 </span>
+              </div>
+
+              {currencies.length > 8 ? (
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={currencyQuery}
+                    onChange={(e) => setCurrencyQuery(e.target.value)}
+                    placeholder="Search currency..."
+                    className="h-9 w-full rounded-xl border border-border/70 bg-background pl-8 pr-3 text-sm outline-none focus:border-primary"
+                  />
+                </div>
+              ) : null}
+
+              <div className="grid max-h-48 grid-cols-1 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
+                {filteredCurrencies.map((curr) => {
+                  const isSelected = curr.code === currency.code;
+                  return (
+                    <button
+                      key={curr.code}
+                      type="button"
+                      onClick={() => handleSelectCurrency(curr.code)}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-colors",
+                        isSelected
+                          ? "border-primary bg-primary/8 font-semibold text-foreground"
+                          : "border-transparent hover:bg-muted/60 text-foreground/85",
+                      )}
+                    >
+                      <span className="min-w-0 truncate">
+                        {curr.name}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold">
+                        <span>
+                          {curr.code} {curr.symbol}
+                        </span>
+                        {isSelected ? (
+                          <Check className="h-3.5 w-3.5 text-primary" />
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+                {filteredCurrencies.length === 0 ? (
+                  <p className="col-span-full py-3 text-center text-xs text-muted-foreground">
+                    No matching currencies found.
+                  </p>
+                ) : null}
               </div>
             </section>
           </div>

@@ -61,7 +61,7 @@ function renderWith(
         <RecentlyViewedSection
           locale={ctx.locale}
           excludeProductId={String(product._id)}
-          limit={4}
+          limit={10}
         />
       </>
     );

@@ -177,7 +177,9 @@ export function MobileHeaderLogoOrb({
               )}
               width={32}
               height={32}
-              priority={!current.isVendor}
+              priority
+              loading="eager"
+              fetchPriority="high"
             />
           ) : (
             <Store className="h-5 w-5 text-primary" aria-hidden="true" />

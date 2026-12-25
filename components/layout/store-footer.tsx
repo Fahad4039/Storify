@@ -868,11 +868,8 @@ export function StoreFooter({
           const effectiveSocial = socialItems.length > 0 ? socialItems : defaultSocialPlatforms;
 
           return (
-            <div className="relative z-10 mt-5 space-y-3 border-t border-border/35 pt-4">
-              {/* Alternating Social Media <-> All 160+ @tabler/payments-react icons (one at a time, scroll up/down) */}
-              <FooterPaymentSocialTicker socialItems={effectiveSocial} />
-
-              {/* Footer-end tagline at ~50% reduced font size */}
+            <div className="relative z-10 mt-4 space-y-2.5 pt-1">
+              {/* Footer-end tagline */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none select-none overflow-hidden pt-1 text-center text-[6px] font-bold tracking-[0.14em] text-foreground/[0.22] uppercase dark:text-foreground/[0.24] sm:text-[7px]"
@@ -888,8 +885,11 @@ export function StoreFooter({
                 </AutoMarqueeLine>
               </div>
 
-              {/* Single Back to top directly after the e-commerce tagline */}
-              <div className="flex items-center justify-center pt-1">
+              {/* Single-line transparent 25 Payment Icons <-> Social Media (local swipe up/down on row) */}
+              <FooterPaymentSocialTicker socialItems={effectiveSocial} />
+
+              {/* Clean Back to top button */}
+              <div className="flex items-center justify-center pt-0.5">
                 <button
                   type="button"
                   onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}

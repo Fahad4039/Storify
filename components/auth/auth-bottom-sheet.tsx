@@ -34,11 +34,9 @@ export interface OpenAuthSheetDetail {
 }
 
 /**
- * Global VIP Auth Bottom Sheet (Storify v3.4.1):
- * Triggered anywhere in the storefront via:
- *   window.dispatchEvent(new CustomEvent("storify:open-auth-sheet", { detail: { ... } }))
- * First asks the guest whether they want to Sign In or Create Account,
- * then shows the selected form right inside the smooth bottom popup.
+ * Global Auth Bottom Sheet (Storify v3.4.3):
+ * Clean border-free bottom sheet without close X icon, sharing the unified
+ * 4-option progressive auth flow (Google, Facebook, Apple, Continue with Email).
  */
 export function AuthBottomSheet({
   locale,
@@ -97,17 +95,22 @@ export function AuthBottomSheet({
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) {
-          window.setTimeout(() => setView("choose"), 180);
+          window.setTimeout(() => {
+            setView("choose");
+            loginState.setStep("options");
+            registerState.setStep("options");
+          }, 180);
         }
       }}
     >
       <SheetContent
         side="bottom"
-        className="max-h-[90dvh] overflow-y-auto rounded-t-3xl border-t border-border/50 bg-background/95 px-5 pb-7 pt-2 backdrop-blur-md"
+        showCloseButton={false}
+        className="max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-0 px-5 pb-7 pt-2"
       >
         {view === "choose" ? (
           <div className="mx-auto max-w-md space-y-5 py-2">
-            <SheetHeader className="space-y-1.5 text-center">
+            <SheetHeader className="space-y-1.5 p-0 text-center">
               <SheetTitle className="text-xl font-bold tracking-tight">
                 {t("auth.welcomeBack")}
               </SheetTitle>
@@ -121,7 +124,10 @@ export function AuthBottomSheet({
                 type="button"
                 size="lg"
                 className="h-12 w-full gap-2 rounded-xl text-sm font-bold"
-                onClick={() => setView("login")}
+                onClick={() => {
+                  loginState.setStep("options");
+                  setView("login");
+                }}
               >
                 <LogIn className="h-4 w-4" />
                 {t("auth.signIn")}
@@ -131,7 +137,10 @@ export function AuthBottomSheet({
                 size="lg"
                 variant="outline"
                 className="h-12 w-full gap-2 rounded-xl bg-transparent text-sm font-bold"
-                onClick={() => setView("register")}
+                onClick={() => {
+                  registerState.setStep("options");
+                  setView("register");
+                }}
               >
                 <UserPlus className="h-4 w-4" />
                 {t("auth.createAccount")}
@@ -143,13 +152,16 @@ export function AuthBottomSheet({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setView("choose")}
+                onClick={() => {
+                  loginState.setStep("options");
+                  setView("choose");
+                }}
                 aria-label="Back"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06] text-foreground transition active:scale-95"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
-              <SheetHeader className="flex-1 text-left">
+              <SheetHeader className="flex-1 p-0 text-left">
                 <SheetTitle className="text-lg font-bold">
                   {loginState.requires2FA
                     ? t("auth.twoFactorTitle")
@@ -165,14 +177,16 @@ export function AuthBottomSheet({
                 <LoginOAuthButtons
                   state={loginState}
                   oauthEnabled={oauthEnabled}
-                  dividerClassName="bg-background"
                 />
                 <LoginFields state={loginState} error={loginState.error} />
                 <div className="pt-1 text-center text-xs text-muted-foreground">
                   {t("auth.noAccount")}{" "}
                   <button
                     type="button"
-                    onClick={() => setView("register")}
+                    onClick={() => {
+                      registerState.setStep("options");
+                      setView("register");
+                    }}
                     className="font-semibold text-foreground underline underline-offset-4"
                   >
                     {t("auth.createAccount")}
@@ -186,13 +200,16 @@ export function AuthBottomSheet({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setView("choose")}
+                onClick={() => {
+                  registerState.setStep("options");
+                  setView("choose");
+                }}
                 aria-label="Back"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06] text-foreground transition active:scale-95"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
-              <SheetHeader className="flex-1 text-left">
+              <SheetHeader className="flex-1 p-0 text-left">
                 <SheetTitle className="text-lg font-bold">
                   {t("auth.createAccount")}
                 </SheetTitle>
@@ -202,7 +219,6 @@ export function AuthBottomSheet({
             <RegisterOAuthButtons
               state={registerState}
               oauthEnabled={oauthEnabled}
-              dividerClassName="bg-background"
             />
             <RegisterFields state={registerState} />
             <RegisterTermsNotice />
@@ -210,7 +226,10 @@ export function AuthBottomSheet({
               {t("auth.hasAccount")}{" "}
               <button
                 type="button"
-                onClick={() => setView("login")}
+                onClick={() => {
+                  loginState.setStep("options");
+                  setView("login");
+                }}
                 className="font-semibold text-foreground underline underline-offset-4"
               >
                 {t("auth.signIn")}

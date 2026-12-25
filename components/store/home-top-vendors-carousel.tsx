@@ -17,8 +17,6 @@ import {
   Star,
   Store,
 } from "lucide-react";
-import { ClosingTiles, CLOSING_TILES, type ClosingTile } from "@/components/ui/closing-tiles-sphere";
-import { useAppSettings } from "@/providers/app-settings-provider";
 import { cn } from "@/lib/utils";
 import { useAutoScrollRail } from "@/hooks/use-auto-scroll-rail";
 import { Button } from "@/components/ui/button";
@@ -80,88 +78,8 @@ function columnVars(columns: number): CSSProperties {
   } as CSSProperties;
 }
 
-export function HomeTopVendorsCarousel({
-  locale,
-  title,
-  subtitle,
-  viewAll,
-  vendors,
-  labels,
-  display,
-  className,
-}: HomeTopVendorsCarouselProps) {
-  const { faviconUrl, logoUrl } = useAppSettings();
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-  const isCarousel = display.layout === "carousel";
-  useAutoScrollRail(scrollerRef, { enabled: false, intervalMs: 4100 });
-
-  // Build 3D sphere tiles using real Top Shop Logos (with a crisp SVG monogram fallback when a shop has no logo yet)
-  const sphereTiles: ClosingTile[] = useMemo(() => {
-    const makeFallbackLogo = (name: string, idx: number) => {
-      const initial = (name.trim().slice(0, 2) || "ST").toUpperCase();
-      const hues = [220, 265, 335, 165, 28, 195];
-      const h = hues[idx % hues.length];
-      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120'><rect width='160' height='120' rx='16' fill='hsl(${h} 38% 16%)'/><circle cx='80' cy='60' r='34' fill='hsl(${h} 70% 52% / 0.22)' stroke='hsl(${h} 80% 65% / 0.55)' stroke-width='2'/><text x='80' y='69' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='700' font-size='28' fill='#ffffff'>${initial}</text></svg>`;
-      return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-    };
-
-    const vendorTiles: ClosingTile[] = vendors.map((v, idx) => {
-      const logoSrc = v.logo?.trim() || v.banner?.trim() || makeFallbackLogo(v.storeName, idx);
-      return {
-        src: logoSrc,
-        title: v.storeName,
-        tag: v.tagline || `${formatCount(v.followerCount ?? 0)} followers`,
-        href: `/${locale}/vendors/${v.slug}`,
-        actionLabel: "View full profile",
-      };
-    });
-
-    if (vendorTiles.length === 0) return CLOSING_TILES;
-    const filled: ClosingTile[] = [];
-    while (filled.length < Math.max(24, vendorTiles.length)) {
-      filled.push(...vendorTiles);
-    }
-    return filled.slice(0, 48);
-  }, [vendors, locale]);
-
-  void title;
-  void subtitle;
-  void viewAll;
-  void labels;
-  void display;
-  void scrollerRef;
-  void canScrollLeft;
-  void setCanScrollLeft;
-  void canScrollRight;
-  void setCanScrollRight;
-  void isCarousel;
-
-  return (
-    <section className={cn("py-4 sm:py-8", className)}>
-      <div className="container mx-auto px-3 sm:px-4">
-        <div className="overflow-hidden rounded-[28px] bg-transparent">
-          <ClosingTiles
-            title="Let’s build yours"
-            ctaLabel="Get it Now"
-            ctaSub="Swipe to Build your Shop Now"
-            href={`/${locale}/become-vendor`}
-            avatar={faviconUrl || logoUrl || undefined}
-            ctaIcon={<ArrowUpRight className="size-[0.95em] shrink-0" />}
-            tiles={sphereTiles}
-            speed={1.3}
-            boost={2.5}
-            rows={10}
-            fov={47}
-            fill={0.9}
-            background="transparent"
-            height="clamp(560px, 76svh, 760px)"
-          />
-        </div>
-      </div>
-    </section>
-  );
+export function HomeTopVendorsCarousel(props: HomeTopVendorsCarouselProps) {
+  return <LegacyTopVendorsGrid {...props} />;
 }
 
 // Preserved & upgraded VendorCard (rounded, glassy, Followers instead of Price)

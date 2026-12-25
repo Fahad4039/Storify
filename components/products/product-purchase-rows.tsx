@@ -43,6 +43,7 @@ import { ProductImageGallery } from "./product-image-gallery";
 import { ProductMobileBottomBar } from "./product-mobile-bottom-bar";
 import { OptionValueSelector } from "./option-value-selector";
 import { AutoMarqueeLine } from "./auto-marquee-line";
+import { AnimatedPrice, AnimatedStrikethroughPrice } from "@/components/ui/animated-price";
 import {
   isSizeOptionName,
   normalizeOptionLabel,
@@ -295,12 +296,12 @@ export function PurchasePriceRow() {
       : "bg-red-500";
 
   return (
-    <div className="space-y-3 lg:space-y-3">
+    <div className="space-y-2 lg:space-y-2.5">
       <AutoMarqueeLine
         pauseSeconds={5}
         speedPxPerSec={30}
         centerWhenFits
-        innerClassName="gap-1.5 sm:gap-2.5"
+        innerClassName="gap-2 sm:gap-2.5"
       >
         {quoteOnly ? (
           <QuotePrice
@@ -309,26 +310,24 @@ export function PurchasePriceRow() {
           />
         ) : (
           <>
-            <span
+            <AnimatedPrice
+              amount={displayedPrice}
+              format={formatDisplayPrice}
               className={cn(
                 "shrink-0 whitespace-nowrap text-xl font-bold tracking-tight sm:text-2xl",
-                // A real markdown reads in Sale text, as on the card and in
-                // quick view; a full price stays the text colour.
                 displayedComparePrice && displayedComparePrice > displayedPrice
                   ? "text-store-sale-text"
                   : "text-foreground",
               )}
               style={typographyCss(typo.price)}
-            >
-              {formatDisplayPrice(displayedPrice)}
-            </span>
+            />
             {displayedComparePrice && displayedComparePrice > displayedPrice ? (
-              <span
-                className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground line-through sm:text-base"
+              <AnimatedStrikethroughPrice
+                amount={displayedComparePrice}
+                format={formatDisplayPrice}
+                className="shrink-0 whitespace-nowrap text-xl font-bold tracking-tight text-muted-foreground/80 sm:text-2xl"
                 style={typographyCss(typo.discounted)}
-              >
-                {formatDisplayPrice(displayedComparePrice)}
-              </span>
+              />
             ) : null}
           </>
         )}
@@ -621,7 +620,7 @@ export function PurchaseCartRow() {
         </p>
       ) : null}
       {preorderPurchase ? (
-        <div className="space-y-3 rounded-md border border-status-on-info/25 bg-transparent px-4 py-3 text-sm text-status-on-info">
+        <div className="space-y-2 border-0 bg-transparent px-0 py-1.5 text-sm text-status-on-info">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold">
               {preorderDateLabel
@@ -631,27 +630,29 @@ export function PurchaseCartRow() {
                 : tf("product.preorderShipsSoon", "Expected to ship soon")}
             </p>
             {Number.isFinite(preorderRemaining) ? (
-              <span className="rounded-full border border-status-on-info/25 bg-transparent px-2.5 py-1 text-xs font-semibold text-status-on-info">
+              <span className="rounded-full bg-status-info/15 px-2.5 py-0.5 text-xs font-semibold text-status-on-info">
                 {Math.max(0, preorderRemaining)} spots left
               </span>
             ) : null}
           </div>
-          <div className="grid gap-2 rounded-md border border-status-on-info/15 bg-transparent p-3 text-xs text-status-on-info sm:grid-cols-2">
+          <div className="grid gap-2 border-0 bg-transparent py-1 text-xs text-status-on-info sm:grid-cols-2">
             <div>
               <span className="block text-status-on-info/80">
                 Due today
               </span>
-              <span className="font-semibold">
-                {formatPrice(preorderTerms.dueNow)}
-              </span>
+              <AnimatedPrice
+                amount={preorderTerms.dueNow}
+                className="font-semibold"
+              />
             </div>
             <div>
               <span className="block text-status-on-info/80">
                 Due before shipping
               </span>
-              <span className="font-semibold">
-                {formatPrice(preorderTerms.dueLater)}
-              </span>
+              <AnimatedPrice
+                amount={preorderTerms.dueLater}
+                className="font-semibold"
+              />
             </div>
             {/* "Due today" is the ITEM's share and nothing else, so
                 a pay-later pre-order reads as costing nothing today —

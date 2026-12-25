@@ -1,22 +1,23 @@
 "use client";
 
 import {
-  useEffect,
   useMemo,
   useRef,
   useState,
   type ComponentType,
   type PointerEvent as ReactPointerEvent,
+  type TouchEvent as ReactTouchEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import * as TablerPayments from "@tabler/payments-react";
 import { useTheme } from "@/providers/theme-provider";
+import { cn } from "@/lib/utils";
 
 export interface FooterSocialTickerItem {
   label: string;
   href: string;
-  icon: ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string; style?: React.CSSProperties }>;
 }
 
 type TablerPaymentIconProps = {
@@ -29,9 +30,84 @@ type TablerPaymentIconProps = {
 
 type TablerPaymentEntry = {
   key: string;
+  slug: string;
   title: string;
   Component: ComponentType<TablerPaymentIconProps>;
 };
+
+// User's exact 23 requested payment icons + 2 popular extras = 25 total
+const PRIORITY_PAYMENT_SLUGS: string[] = [
+  "amazonpay",
+  "applepay",
+  "bkash",
+  "discover",
+  "easypaisa",
+  "ebay",
+  "googlepay",
+  "mastercard",
+  "payoneer",
+  "paypal",
+  "samsungpay",
+  "shoppay",
+  "shopify",
+  "stripe",
+  "tether",
+  "unionpay",
+  "visa",
+  "upi",
+  "paytm",
+  "phonepe",
+  "jazzcash",
+  "razorpay",
+  "paystack",
+  // +2 to make 25
+  "americanexpress",
+  "amex",
+  "klarna",
+];
+
+// Fallback popular icons from @tabler/payments-react if any regional slug is absent from the installed package
+const FALLBACK_PAYMENT_SLUGS: string[] = [
+  "jcb",
+  "dinersclub",
+  "diners",
+  "alipay",
+  "wechatpay",
+  "wechat",
+  "bitcoin",
+  "ethereum",
+  "maestro",
+  "revolut",
+  "wise",
+  "venmo",
+  "cashapp",
+  "afterpay",
+  "affirm",
+  "ideal",
+  "bancontact",
+  "sofort",
+  "sepa",
+  "giropay",
+  "skrill",
+  "neteller",
+  "bitpay",
+  "coinbase",
+  "grabpay",
+  "blik",
+  "interac",
+  "elo",
+  "hipercard",
+  "verve",
+];
+
+const TARGET_PAYMENT_COUNT = 25;
+
+function normalizeSlug(value: string): string {
+  return value
+    .replace(/^Payment/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
 
 function formatProviderTitle(exportName: string): string {
   return exportName
@@ -40,38 +116,133 @@ function formatProviderTitle(exportName: string): string {
     .trim();
 }
 
-function getAllTablerPaymentIcons(): TablerPaymentEntry[] {
-  const entries: TablerPaymentEntry[] = [];
+let cachedSelectedPaymentIcons: TablerPaymentEntry[] | null = null;
+
+export function getSelectedTablerPaymentIcons(): TablerPaymentEntry[] {
+  if (cachedSelectedPaymentIcons) return cachedSelectedPaymentIcons;
+
+  const allEntries: TablerPaymentEntry[] = [];
+  const bySlug = new Map<string, TablerPaymentEntry>();
+
   for (const [key, value] of Object.entries(TablerPayments)) {
     if (!key.startsWith("Payment") || key === "Payment") continue;
     const isComponent =
       typeof value === "function" ||
       (typeof value === "object" && value !== null && "$$typeof" in value);
     if (!isComponent) continue;
-    entries.push({
+    const slug = normalizeSlug(key);
+    const entry: TablerPaymentEntry = {
       key,
+      slug,
       title: formatProviderTitle(key) || key,
       Component: value as ComponentType<TablerPaymentIconProps>,
-    });
+    };
+    allEntries.push(entry);
+    if (!bySlug.has(slug)) {
+      bySlug.set(slug, entry);
+    }
   }
-  return entries;
+
+  const picked: TablerPaymentEntry[] = [];
+  const seenKeys = new Set<string>();
+
+  const tryPickBySlug = (targetSlug: string) => {
+    if (picked.length >= TARGET_PAYMENT_COUNT) return;
+    const exact = bySlug.get(targetSlug);
+    if (exact && !seenKeys.has(exact.key)) {
+      seenKeys.add(exact.key);
+      picked.push(exact);
+      return;
+    }
+    const partial = allEntries.find(
+      (e) =>
+        !seenKeys.has(e.key) &&
+        (e.slug === targetSlug ||
+          e.slug.startsWith(targetSlug) ||
+          targetSlug.startsWith(e.slug)),
+    );
+    if (partial) {
+      seenKeys.add(partial.key);
+      picked.push(partial);
+    }
+  };
+
+  for (const slug of PRIORITY_PAYMENT_SLUGS) {
+    tryPickBySlug(slug);
+  }
+  for (const slug of FALLBACK_PAYMENT_SLUGS) {
+    if (picked.length >= TARGET_PAYMENT_COUNT) break;
+    tryPickBySlug(slug);
+  }
+  for (const entry of allEntries) {
+    if (picked.length >= TARGET_PAYMENT_COUNT) break;
+    if (!seenKeys.has(entry.key)) {
+      seenKeys.add(entry.key);
+      picked.push(entry);
+    }
+  }
+
+  cachedSelectedPaymentIcons = picked;
+  return picked;
 }
 
-function socialBrandColor(label: string) {
+function socialAccentColor(label: string): string {
   const k = label.toLowerCase();
-  if (k.includes("facebook")) return { bg: "#1877F2", fg: "#FFFFFF" };
-  if (k.includes("instagram")) {
-    return {
-      bg: "linear-gradient(135deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)",
-      fg: "#FFFFFF",
-    };
-  }
-  if (k.includes("youtube")) return { bg: "#FF0000", fg: "#FFFFFF" };
-  if (k.includes("linkedin")) return { bg: "#0A66C2", fg: "#FFFFFF" };
-  if (k.includes("whatsapp")) return { bg: "#25D366", fg: "#FFFFFF" };
-  if (k.includes("tiktok")) return { bg: "#111111", fg: "#FFFFFF" };
-  if (k.includes("twitter") || k.includes("x")) return { bg: "#0F1419", fg: "#FFFFFF" };
-  return { bg: "var(--primary)", fg: "#FFFFFF" };
+  if (k.includes("facebook")) return "#1877F2";
+  if (k.includes("instagram")) return "#E1306C";
+  if (k.includes("youtube")) return "#FF0000";
+  if (k.includes("linkedin")) return "#0A66C2";
+  if (k.includes("whatsapp")) return "#25D366";
+  if (k.includes("tiktok")) return "currentColor";
+  if (k.includes("twitter") || k.includes("x")) return "currentColor";
+  return "currentColor";
+}
+
+/**
+ * Reusable single-line transparent 25-icon payment strip using @tabler/payments-react.
+ * Shared by Footer, Cart Drawer popup, and Buyer Protection popup.
+ */
+export function PaymentIconsRow({
+  size = 26,
+  className,
+}: {
+  size?: number;
+  className?: string;
+}) {
+  const { theme } = useTheme();
+  const paymentIcons = useMemo(() => getSelectedTablerPaymentIcons(), []);
+  const iconVariant: "light" | "dark" = theme === "dark" ? "dark" : "light";
+
+  if (paymentIcons.length === 0) return null;
+
+  return (
+    <div
+      className={cn(
+        "relative overflow-hidden bg-transparent [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]",
+        className,
+      )}
+    >
+      <div className="storify-footer-ticker-payments flex w-max items-center gap-3 py-0.5">
+        {[...paymentIcons, ...paymentIcons].map((entry, idx) => {
+          const Icon = entry.Component;
+          return (
+            <span
+              key={`${entry.key}-${idx}`}
+              title={entry.title}
+              className="storify-payment-transparent inline-flex shrink-0 items-center justify-center bg-transparent transition-transform hover:scale-105"
+            >
+              <Icon
+                variant={iconVariant}
+                size={size}
+                title={entry.title}
+                className="block shrink-0"
+              />
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function FooterPaymentSocialTicker({
@@ -79,19 +250,10 @@ export function FooterPaymentSocialTicker({
 }: {
   socialItems: FooterSocialTickerItem[];
 }) {
-  const { theme } = useTheme();
-  const [mode, setMode] = useState<"social" | "payments">("social");
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const inViewRef = useRef(false);
-  const lastScrollYRef = useRef(0);
-  const pointerStartYRef = useRef<number | null>(null);
+  const [mode, setMode] = useState<"payments" | "social">("payments");
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const lastToggleAtRef = useRef(0);
-
-  const allPaymentIcons = useMemo(() => getAllTablerPaymentIcons(), []);
-  const [paymentRowA, paymentRowB] = useMemo(() => {
-    const mid = Math.ceil(allPaymentIcons.length / 2);
-    return [allPaymentIcons.slice(0, mid), allPaymentIcons.slice(mid)];
-  }, [allPaymentIcons]);
 
   // Repeat social list so the continuous horizontal loop has no visual gaps
   const repeatedSocial = useMemo(() => {
@@ -104,109 +266,90 @@ export function FooterPaymentSocialTicker({
     return list;
   }, [socialItems]);
 
-  // Observe whether the footer ticker is visible in the viewport
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        inViewRef.current = Boolean(entries[0]?.isIntersecting);
-      },
-      { threshold: 0.05 },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  // Alternate smoothly between Social Media and Payments when scrolling up & down
-  useEffect(() => {
-    lastScrollYRef.current = window.scrollY;
-    const onScroll = () => {
-      const currentY = window.scrollY;
-      const delta = currentY - lastScrollYRef.current;
-      if (Math.abs(delta) < 36) return;
-      lastScrollYRef.current = currentY;
-      if (!inViewRef.current) return;
-      const now = Date.now();
-      if (now - lastToggleAtRef.current < 320) return;
-      lastToggleAtRef.current = now;
-      if (delta > 0) {
-        // Scrolling down -> show Payments
-        setMode("payments");
-      } else {
-        // Scrolling up -> show Social Media
-        setMode("social");
-      }
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const toggleMode = () => {
+    const now = Date.now();
+    if (now - lastToggleAtRef.current < 260) return;
+    lastToggleAtRef.current = now;
+    setMode((prev) => (prev === "payments" ? "social" : "payments"));
+  };
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    pointerStartYRef.current = e.clientY;
+    if (e.pointerType === "touch") return;
+    pointerStartRef.current = { x: e.clientX, y: e.clientY };
   };
 
   const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (pointerStartYRef.current === null) return;
-    const dy = e.clientY - pointerStartYRef.current;
-    pointerStartYRef.current = null;
-    if (Math.abs(dy) >= 18) {
-      setMode((prev) => (prev === "payments" ? "social" : "payments"));
+    if (e.pointerType === "touch" || !pointerStartRef.current) return;
+    const dx = e.clientX - pointerStartRef.current.x;
+    const dy = e.clientY - pointerStartRef.current.y;
+    pointerStartRef.current = null;
+    if (Math.abs(dy) >= 16 && Math.abs(dy) > Math.abs(dx)) {
+      toggleMode();
+    }
+  };
+
+  const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    const touch = e.changedTouches[0];
+    if (!touch || !touchStartRef.current) return;
+    const dx = touch.clientX - touchStartRef.current.x;
+    const dy = touch.clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(dy) >= 18 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+      toggleMode();
     }
   };
 
   const handleWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
-    if (Math.abs(e.deltaY) < 16) return;
+    if (Math.abs(e.deltaY) < 18 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) {
+      return;
+    }
     const now = Date.now();
-    if (now - lastToggleAtRef.current < 360) return;
+    if (now - lastToggleAtRef.current < 320) return;
     lastToggleAtRef.current = now;
-    setMode(e.deltaY > 0 ? "payments" : "social");
+    setMode(e.deltaY > 0 ? "social" : "payments");
   };
-
-  const iconVariant: "light" | "dark" = theme === "dark" ? "dark" : "light";
 
   return (
     <div
-      ref={containerRef}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
       onWheel={handleWheel}
-      className="relative select-none"
+      className="relative select-none bg-transparent"
+      aria-label="Payment methods and social links"
     >
-      <div className="mb-1.5 flex items-center justify-center">
-        <button
-          type="button"
-          onClick={() => setMode((prev) => (prev === "social" ? "payments" : "social"))}
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-muted-foreground/80 transition-colors hover:text-foreground"
-          aria-label={
-            mode === "social"
-              ? "Switch to payment methods"
-              : "Switch to social media"
-          }
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-primary/70" />
-          <span>
-            {mode === "social"
-              ? "Follow Us"
-              : `Payment Methods (${allPaymentIcons.length}+)`}
-          </span>
-        </button>
-      </div>
-
-      <div className="relative min-h-[46px] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_7%,black_93%,transparent)]">
+      <div className="relative min-h-[36px] overflow-hidden bg-transparent">
         <AnimatePresence mode="wait" initial={false}>
-          {mode === "social" ? (
+          {mode === "payments" ? (
+            <motion.div
+              key="footer-payments-ticker"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="py-0.5"
+            >
+              <PaymentIconsRow size={26} />
+            </motion.div>
+          ) : (
             <motion.div
               key="footer-social-ticker"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.28, ease: "easeOut" }}
-              className="py-1"
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="overflow-hidden py-0.5 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
             >
-              <div className="storify-footer-ticker-social flex w-max items-center gap-3.5">
+              <div className="storify-footer-ticker-social flex w-max items-center gap-4">
                 {[...repeatedSocial, ...repeatedSocial].map((social, idx) => {
-                  const brand = socialBrandColor(social.label);
+                  const accent = socialAccentColor(social.label);
                   const isRealHref = social.href.startsWith("http");
                   return (
                     <a
@@ -216,68 +359,17 @@ export function FooterPaymentSocialTicker({
                       rel={isRealHref ? "noopener noreferrer" : undefined}
                       onClick={isRealHref ? undefined : (e) => e.preventDefault()}
                       aria-label={social.label}
-                      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold shadow-xs transition-transform active:scale-95 hover:scale-[1.03]"
-                      style={{ background: brand.bg, color: brand.fg }}
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 bg-transparent px-1.5 text-xs font-semibold text-foreground/85 transition-transform active:scale-95 hover:scale-[1.03] hover:text-foreground"
                     >
-                      <social.icon className="h-3.5 w-3.5 shrink-0" />
+                      <social.icon
+                        className="h-4 w-4 shrink-0"
+                        style={{ color: accent }}
+                      />
                       <span className="whitespace-nowrap">{social.label}</span>
                     </a>
                   );
                 })}
               </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="footer-payments-ticker"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              transition={{ duration: 0.28, ease: "easeOut" }}
-              className="space-y-2 py-1"
-            >
-              {/* Row 1 of all 160+ Tabler Payments icons */}
-              <div className="storify-footer-ticker-payments flex w-max items-center gap-2.5">
-                {[...paymentRowA, ...paymentRowA].map((entry, idx) => {
-                  const Icon = entry.Component;
-                  return (
-                    <span
-                      key={`${entry.key}-a-${idx}`}
-                      title={entry.title}
-                      className="inline-flex shrink-0 items-center justify-center rounded-md transition-transform hover:scale-105"
-                    >
-                      <Icon
-                        variant={iconVariant}
-                        size={26}
-                        title={entry.title}
-                        className="block shrink-0"
-                      />
-                    </span>
-                  );
-                })}
-              </div>
-
-              {/* Row 2 of all 160+ Tabler Payments icons (gentle reverse glide) */}
-              {paymentRowB.length > 0 ? (
-                <div className="storify-footer-ticker-payments-reverse flex w-max items-center gap-2.5">
-                  {[...paymentRowB, ...paymentRowB].map((entry, idx) => {
-                    const Icon = entry.Component;
-                    return (
-                      <span
-                        key={`${entry.key}-b-${idx}`}
-                        title={entry.title}
-                        className="inline-flex shrink-0 items-center justify-center rounded-md transition-transform hover:scale-105"
-                      >
-                        <Icon
-                          variant={iconVariant}
-                          size={26}
-                          title={entry.title}
-                          className="block shrink-0"
-                        />
-                      </span>
-                    );
-                  })}
-                </div>
-              ) : null}
             </motion.div>
           )}
         </AnimatePresence>

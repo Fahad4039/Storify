@@ -138,16 +138,9 @@ function LoginContent({ oauthEnabled, demoCredentials }: LoginPageProps) {
           <LoginFields state={state} error={visibleError} />
         </CardContent>
         <CardFooter className="flex flex-col gap-4">
-          <div className="relative w-full">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="rounded-full bg-transparent px-3 py-0.5 text-muted-foreground backdrop-blur-sm">
-                {t("auth.noAccount")}
-              </span>
-            </div>
-          </div>
+          <p className="text-center text-xs uppercase text-muted-foreground">
+            {t("auth.noAccount")}
+          </p>
           <Button variant="outline" className="w-full" asChild>
             {/* Keep the return-to target across the switch to sign-up, so a
                 guest who registers instead still lands where they meant to. */}
@@ -164,7 +157,7 @@ function LoginContent({ oauthEnabled, demoCredentials }: LoginPageProps) {
         </CardFooter>
       </Card>
       {showDemoCredentials && (
-        <Card className="h-fit gap-3 px-2 py-4 rounded-3xl border border-primary/20 bg-transparent shadow-[0_14px_44px_-14px_color-mix(in_srgb,var(--primary)_22%,rgba(0,0,0,0.12))] backdrop-blur-xl dark:border-white/15 dark:bg-transparent">
+        <Card className="h-fit gap-3 px-2 py-4 rounded-3xl border-0 bg-transparent shadow-none">
           <CardHeader className="px-2 gap-1 text-center lg:text-left">
             <CardTitle className="text-base font-semibold">
               Demo account login credentials
@@ -184,7 +177,7 @@ function LoginContent({ oauthEnabled, demoCredentials }: LoginPageProps) {
 
 function LoginFallback() {
   return (
-    <Card className="rounded-3xl border border-primary/20 bg-background/72 shadow-[0_14px_44px_-14px_color-mix(in_srgb,var(--primary)_28%,rgba(0,0,0,0.16))] backdrop-blur-xl dark:border-white/15 dark:bg-zinc-950/72">
+    <Card className="rounded-3xl border-0 bg-transparent shadow-none">
       <CardContent className="flex flex-col items-center justify-center py-12">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mb-4" />
         <p className="text-muted-foreground">Loading...</p>

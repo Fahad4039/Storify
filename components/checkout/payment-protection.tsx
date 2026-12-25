@@ -20,32 +20,27 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { PaymentIconsRow } from "@/components/layout/store-footer/footer-payment-social-ticker";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useFallbackTranslator } from "@/hooks/use-fallback-translator";
 import { useAppSettings } from "@/providers/app-settings-provider";
 import {
-  PAYMENT_MARK_LABELS,
-  paymentMarksOf,
   protectionHeadline,
   protectionPoints,
   protectionSummary,
-  type PaymentMarkId,
   type PaymentProtectionFacts,
   type ProtectionPointKind,
   type ProtectionSay,
   type ProtectionScope,
 } from "@/lib/checkout/payment-protection";
-import type { CheckoutGatewayId } from "@/lib/payments/checkout-gateway-ids";
 import { cn } from "@/lib/utils";
 
 /**
  * Payment protection on the storefront: the product page's row, the cart's
  * line and the one under the pay button, each opening the same details — a
- * popover on a desktop, a bottom sheet on a phone. What it says comes from
- * lib/checkout/payment-protection.ts; nothing here words a promise itself.
+ * popover on a desktop, a bottom sheet on a phone.
  */
 
-/** The store's facts and a translator for them. */
 export function usePaymentProtection() {
   const { paymentProtection } = useAppSettings();
   const t = useTranslations();
@@ -96,64 +91,9 @@ const POINT_ICONS: Record<
 };
 
 /**
- * Each gateway as a small lettered chip in its own colour, like the checkout's
- * method list draws them. Card networks for Stripe, which takes cards.
+ * Shared single-line transparent 25-icon payment strip (same as Footer).
+ * Replaces legacy COD pill and boxed gateway chips in Cart and Buyer Protection popups.
  */
-const GATEWAY_MARKS: Record<
-  Exclude<CheckoutGatewayId, "stripe">,
-  { label: string; className: string }
-> = {
-  paypal: { label: "PayPal", className: "italic text-[#003087]" },
-  razorpay: { label: "Razorpay", className: "text-[#0b5fff]" },
-  paystack: { label: "Paystack", className: "text-[#09a5db]" },
-  pesapal: { label: "Pesapal", className: "text-[#0B8F55]" },
-  iotec: { label: "ioTec", className: "text-[#0F766E]" },
-  orange_money: { label: "Orange Money", className: "text-[#FF7900]" },
-  mtn_momo: { label: "MoMo", className: "text-[#8a6d00]" },
-  sslcommerz: { label: "SSLCommerz", className: "text-[#295CAB]" },
-  bkash: { label: "bKash", className: "text-[#E2136E]" },
-  paymate: { label: "PayMate", className: "text-[#38B048]" },
-};
-
-// White in both themes: payment logos are printed on white cards.
-const chip =
-  "inline-flex h-6 shrink-0 items-center justify-center rounded-[4px] border border-black/10 bg-white px-1.5 text-[11px] font-extrabold leading-none";
-
-function PaymentMark({ id, codLabel }: { id: PaymentMarkId; codLabel: string }) {
-  if (id === "cod") {
-    return (
-      <span
-        className="inline-flex h-6 shrink-0 items-center justify-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2 text-[11px] font-bold leading-none text-emerald-700 dark:text-emerald-300"
-        title={codLabel}
-      >
-        <Banknote className="h-3.5 w-3.5" aria-hidden />
-        <span>COD</span>
-      </span>
-    );
-  }
-  if (id === "stripe") {
-    return (
-      <>
-        <span className={cn(chip, "italic tracking-wide text-[#1A1F71]")} title="Visa">
-          VISA
-        </span>
-        <span className={cn(chip, "w-9")} title="Mastercard">
-          <span className="h-3 w-3 rounded-full bg-[#EB001B]" aria-hidden />
-          <span className="-ml-1.5 h-3 w-3 rounded-full bg-[#F79E1B] opacity-90" aria-hidden />
-          <span className="sr-only">Mastercard</span>
-        </span>
-      </>
-    );
-  }
-  const mark = GATEWAY_MARKS[id];
-  return (
-    <span className={cn(chip, mark.className)} title={PAYMENT_MARK_LABELS[id]}>
-      {mark.label}
-    </span>
-  );
-}
-
-/** The logos of the methods that can take a payment now. Nothing when off. */
 export function PaymentMarks({
   facts,
   className,
@@ -162,20 +102,15 @@ export function PaymentMarks({
   className?: string;
 }) {
   const { say } = usePaymentProtection();
-  const marks = paymentMarksOf(facts);
-  if (marks.length === 0) return null;
+  void facts;
   const label = say("protection.marksLabel", "Accepted payment methods");
   return (
     <div
-      role="list"
+      role="region"
       aria-label={label}
-      className={cn("flex flex-wrap items-center gap-1.5", className)}
+      className={cn("w-full min-w-0", className)}
     >
-      {marks.map((id) => (
-        <span role="listitem" key={id} className="contents">
-          <PaymentMark id={id} codLabel={say("protection.cod.title", "Cash on delivery")} />
-        </span>
-      ))}
+      <PaymentIconsRow size={22} />
     </div>
   );
 }
@@ -224,19 +159,19 @@ function ProtectionBody({
           );
         })}
       </ul>
-      {paymentMarksOf(facts).length > 0 || facts.policyPage ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          <PaymentMarks facts={facts} />
-          {facts.policyPage ? (
+      <div className="space-y-2.5 border-t border-border/50 pt-3">
+        <PaymentMarks facts={facts} />
+        {facts.policyPage ? (
+          <div className="flex justify-end">
             <Link
               href="/returns"
               className="text-[13px] font-medium text-store-link underline-offset-4 hover:underline"
             >
               {say("protection.policy", "Refund policy")}
             </Link>
-          ) : null}
-        </div>
-      ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -248,10 +183,6 @@ const SheetHeading = ({ className, children }: { className?: string; children: s
   <SheetTitle className={className}>{children}</SheetTitle>
 );
 
-/**
- * The details behind a trigger: a popover beside it on a wide screen, a
- * sheet from the bottom on a phone, with the same points in both.
- */
 export function ProtectionDetails({
   facts,
   scope,
@@ -261,7 +192,6 @@ export function ProtectionDetails({
 }: {
   facts: PaymentProtectionFacts;
   scope: ProtectionScope;
-  /** One focusable element: the button that opens it. */
   children: ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -279,7 +209,7 @@ export function ProtectionDetails({
         <SheetTrigger asChild>{children}</SheetTrigger>
         <SheetContent
           side="bottom"
-          className="max-h-[85dvh] overflow-y-auto rounded-t-2xl px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6"
+          className="max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5"
         >
           <ProtectionBody facts={facts} scope={scope} Title={SheetHeading} />
         </SheetContent>
@@ -296,10 +226,6 @@ export function ProtectionDetails({
   );
 }
 
-/**
- * Under the cart's checkout button: one line that opens the details, and the
- * logos. `compact` (the side cart) keeps the logos alone.
- */
 export function CartProtection({
   allFinalSale,
   compact = false,
@@ -312,10 +238,10 @@ export function CartProtection({
   const { facts, say } = usePaymentProtection();
   if (!facts?.places.cart) return null;
   if (compact) {
-    return <PaymentMarks facts={facts} className={cn("justify-center", className)} />;
+    return <PaymentMarks facts={facts} className={className} />;
   }
   return (
-    <div className={cn("grid justify-items-center gap-2 text-center", className)}>
+    <div className={cn("grid w-full justify-items-center gap-2 text-center", className)}>
       <p className="flex flex-wrap items-center justify-center gap-1.5 text-[13px] text-muted-foreground">
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
         {say("protection.cart.secure", "Secure checkout")}
@@ -329,15 +255,11 @@ export function CartProtection({
           </button>
         </ProtectionDetails>
       </p>
-      <PaymentMarks facts={facts} className="justify-center" />
+      <PaymentMarks facts={facts} />
     </div>
   );
 }
 
-/**
- * Under the pay button: the refund rule in one line, the rest behind
- * "Details". No logos — every payment method above already wears its own.
- */
 export function CheckoutProtectionLine({ allFinalSale }: { allFinalSale: boolean }) {
   const { facts, say, locale } = usePaymentProtection();
   if (!facts?.places.checkout) return null;

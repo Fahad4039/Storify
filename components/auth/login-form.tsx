@@ -8,12 +8,11 @@ import { useRouter } from "@/hooks/use-locale-navigation";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import {
   Form,
   FormControl,
@@ -35,26 +34,18 @@ import {
   type AuthErrorPayload,
   type Translate,
 } from "@/lib/auth/auth-error-message";
-import { AppleIcon, FacebookIcon, GoogleIcon, OAuthComingSoonPopup, ShopComIcon } from "@/components/auth/oauth-icons";
-
-/**
- * Sign-in, minus any chrome. The /login page wraps these in its card layout and
- * the storefront's account drawer wraps them in a sheet, so the flow — email,
- * OAuth, 2FA, demo quick-login, and the role-aware landing afterwards — is
- * written once here rather than twice.
- */
+import {
+  AppleIcon,
+  FacebookIcon,
+  GoogleIcon,
+  OAuthComingSoonPopup,
+} from "@/components/auth/oauth-icons";
 
 export interface OAuthEnabled {
   google: boolean;
   facebook: boolean;
 }
 
-/**
- * One row of the demo quick-login card. The list itself comes from the server
- * (`demoLoginCredentials`), and only on a DEMO_MODE deployment: imported here,
- * it sat in every visitor's JavaScript — a working admin login on any store
- * seeded with the demo accounts, demo mode or not.
- */
 export interface DemoCredential {
   role: string;
   label: string;
@@ -62,18 +53,12 @@ export interface DemoCredential {
   password: string;
 }
 
+export type AuthFlowStep = "options" | "email" | "password";
+
 interface UseLoginFormOptions {
   locale: string;
-  /**
-   * Sanitized same-origin path to return to once signed in. Null — the default
-   * — hands the user to their own role's landing page instead, which is what
-   * the account drawer wants: the shopper asked for "my account", not for a
-   * particular page.
-   */
   redirectTo?: string | null;
-  /** Runs before each attempt, so a host can clear banners it owns. */
   onAttempt?: () => void;
-  /** Runs once auth succeeds, just before the route change. */
   onSuccess?: () => void;
 }
 
@@ -86,6 +71,7 @@ export function useLoginForm({
   const t = useTranslations();
   const router = useRouter();
 
+  const [step, setStep] = useState<AuthFlowStep>("options");
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -97,8 +83,6 @@ export function useLoginForm({
   const [requires2FA, setRequires2FA] = useState(false);
   const [is2FALoading, setIs2FALoading] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState("");
-  // Trusting the device skips the second factor here for 30 days, so it is the
-  // user's call — on a shared or public machine it must stay off.
   const [trustDevice, setTrustDevice] = useState(false);
 
   const resolveRoleAfterLogin = async (userRole?: string) => {
@@ -119,10 +103,6 @@ export function useLoginForm({
   };
 
   const redirectAfterLogin = async (userRole?: string) => {
-    // A deep return target (checkout, wishlist, inbox) wins over the role
-    // dashboards. Home callbacks never reach here — sanitizeReturnPath drops
-    // them so every role lands on its dashboard when there's nothing to
-    // return to.
     if (redirectTo) {
       onSuccess?.();
       router.push(redirectTo);
@@ -132,7 +112,6 @@ export function useLoginForm({
 
     const resolvedRole = await resolveRoleAfterLogin(userRole);
 
-    // Default role-based redirects
     let redirectPath = `/${locale}/account`;
     if (resolvedRole === "admin") {
       redirectPath = `/${locale}/admin/dashboard`;
@@ -173,8 +152,6 @@ export function useLoginForm({
           );
           return;
         }
-        // The server sends the facts; the sentence is built here so it lands in
-        // the visitor's own language.
         setError(
           describeAuthError(
             result.error as unknown as AuthErrorPayload,
@@ -243,7 +220,6 @@ export function useLoginForm({
         newUserCallbackURL: callbackURL,
         errorCallbackURL: localeHref(`/${locale}/login`),
       });
-      // OAuth redirects automatically
     } catch {
       setError("Failed to sign in with Google");
       setIsGoogleLoading(false);
@@ -261,7 +237,6 @@ export function useLoginForm({
         newUserCallbackURL: callbackURL,
         errorCallbackURL: localeHref(`/${locale}/login`),
       });
-      // OAuth redirects automatically
     } catch {
       setError("Failed to sign in with Facebook");
       setIsFacebookLoading(false);
@@ -312,13 +287,14 @@ export function useLoginForm({
   return {
     locale,
     redirectTo,
+    step,
+    setStep,
     form,
     error,
     setError,
     isLoading,
     isGoogleLoading,
     isFacebookLoading,
-    /** Any auth request in flight — every trigger disables on this. */
     busy: isLoading || isGoogleLoading || isFacebookLoading,
     showPassword,
     setShowPassword,
@@ -341,21 +317,20 @@ export function useLoginForm({
 type LoginFormState = ReturnType<typeof useLoginForm>;
 
 /**
- * OAuth row plus its "or continue with" rule. Renders nothing when the admin
- * has no provider enabled, so hosts can drop it in unconditionally.
+ * Unified 4-option auth launcher: Google, Facebook, Apple, Continue with Email.
+ * Hidden automatically once the user enters the Email / Password steps.
  */
 export function LoginOAuthButtons({
   state,
   oauthEnabled,
-  dividerClassName,
 }: {
   state: LoginFormState;
   oauthEnabled: OAuthEnabled;
-  /** Background of the surface the divider label sits on. */
   dividerClassName?: string;
 }) {
-  const t = useTranslations();
   const [comingSoonProvider, setComingSoonProvider] = useState<string | null>(null);
+
+  if (state.step !== "options") return null;
 
   return (
     <>
@@ -363,7 +338,7 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
           onClick={() => {
             if (oauthEnabled.google) {
               void state.handleGoogleSignIn();
@@ -384,18 +359,7 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
-          onClick={() => setComingSoonProvider("Apple")}
-          disabled={state.busy}
-        >
-          <AppleIcon className="h-4 w-4 shrink-0" />
-          <span>Continue with Apple</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
           onClick={() => {
             if (oauthEnabled.facebook) {
               void state.handleFacebookSignIn();
@@ -416,26 +380,29 @@ export function LoginOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
-          onClick={() => setComingSoonProvider("Shop.com")}
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
+          onClick={() => setComingSoonProvider("Apple")}
           disabled={state.busy}
         >
-          <ShopComIcon className="h-4 w-4 shrink-0" />
-          <span>Continue with Shop.com</span>
+          <AppleIcon className="h-4 w-4 shrink-0" />
+          <span>Continue with Apple</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="default"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl"
+          onClick={() => {
+            state.setError(null);
+            state.setStep("email");
+          }}
+          disabled={state.busy}
+        >
+          <Mail className="h-4 w-4 shrink-0" />
+          <span>Continue with Email</span>
         </Button>
       </div>
-      <div className="relative my-4">
-        <div className="absolute inset-0 flex items-center">
-          <Separator />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span
-            className={cn("px-2 text-muted-foreground", dividerClassName ?? "bg-background")}
-          >
-            {t("auth.orContinueWith")}
-          </span>
-        </div>
-      </div>
+
       <OAuthComingSoonPopup
         provider={comingSoonProvider}
         onClose={() => setComingSoonProvider(null)}
@@ -445,9 +412,7 @@ export function LoginOAuthButtons({
 }
 
 /**
- * Email + password + submit. `error` is passed in rather than read off the
- * state because /login also surfaces OAuth failures handed back in the query
- * string, and both belong in the same banner.
+ * Progressive Email -> Password login flow.
  */
 export function LoginFields({
   state,
@@ -457,115 +422,188 @@ export function LoginFields({
   error?: string | null;
 }) {
   const t = useTranslations();
-  const { form, isLoading } = state;
+  const { form, isLoading, step, setStep } = state;
+
+  if (step === "options") {
+    return error ? (
+      <div className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+        {error}
+      </div>
+    ) : null;
+  }
+
+  const handleContinueEmail = async () => {
+    state.setError(null);
+    const valid = await form.trigger("email");
+    if (valid) {
+      setStep("password");
+    }
+  };
+
+  const currentEmail = form.watch("email");
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(state.onSubmit)} className="space-y-4">
+      <form
+        onSubmit={form.handleSubmit(state.onSubmit)}
+        className="space-y-4"
+      >
         {error && (
-          <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
+          <div className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </div>
         )}
 
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("auth.email")}</FormLabel>
-              <FormControl>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  {/* `type="text"`, not `type="email"`: browsers refuse the
-                      selection API on email inputs (selectionStart is null,
-                      setSelectionRange throws), so React cannot restore the
-                      caret after a re-render and any edit in the middle of the
-                      address snaps back to the end. inputMode keeps the email
-                      keyboard on mobile and LoginSchema still validates the
-                      address. */}
-                  <Input
-                    {...field}
-                    type="text"
-                    inputMode="email"
-                    autoComplete="email"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    placeholder="name@example.com"
-                    className="pl-10"
-                    disabled={isLoading}
-                  />
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <AnimatePresence mode="wait" initial={false}>
+          {step === "email" ? (
+            <motion.div
+              key="login-step-email"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="space-y-4"
+            >
+              <button
+                type="button"
+                onClick={() => setStep("options")}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>All sign-in options</span>
+              </button>
 
-        <FormField
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("auth.password")}</FormLabel>
-              <FormControl>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    {...field}
-                    type={state.showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    className="pl-10 pr-10"
-                    disabled={isLoading}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-0 top-0 h-full hover:bg-transparent"
-                    aria-label={
-                      state.showPassword
-                        ? t("auth.hidePassword")
-                        : t("auth.showPassword")
-                    }
-                    aria-pressed={state.showPassword}
-                    disabled={isLoading}
-                    onClick={() => state.setShowPassword(!state.showPassword)}
-                  >
-                    {state.showPassword ? (
-                      <EyeOff className="h-4 w-4 text-muted-foreground" />
-                    ) : (
-                      <Eye className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </Button>
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("auth.email")}</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          {...field}
+                          type="text"
+                          inputMode="email"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          autoFocus
+                          placeholder="name@example.com"
+                          className="h-11 rounded-xl pl-10"
+                          disabled={isLoading}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleContinueEmail();
+                            }
+                          }}
+                        />
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-        <div className="flex items-center justify-end">
-          <Link
-            href={`/${state.locale}/forgot-password`}
-            className="text-sm text-store-link underline underline-offset-4"
-          >
-            {t("auth.forgotPassword")}
-          </Link>
-        </div>
-
-        <Button type="submit" className="w-full" disabled={isLoading}>
-          {isLoading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {t("common.loading")}
-            </>
+              <Button
+                type="button"
+                className="h-11 w-full rounded-xl"
+                onClick={() => void handleContinueEmail()}
+                disabled={isLoading}
+              >
+                Continue
+              </Button>
+            </motion.div>
           ) : (
-            t("auth.signIn")
+            <motion.div
+              key="login-step-password"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep("email")}
+                  className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{currentEmail || "Change email"}</span>
+                </button>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("auth.password")}</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          {...field}
+                          type={state.showPassword ? "text" : "password"}
+                          autoComplete="current-password"
+                          autoFocus
+                          placeholder="••••••••"
+                          className="h-11 rounded-xl pl-10 pr-10"
+                          disabled={isLoading}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-0 top-0 h-full hover:bg-transparent"
+                          aria-label={
+                            state.showPassword
+                              ? t("auth.hidePassword")
+                              : t("auth.showPassword")
+                          }
+                          aria-pressed={state.showPassword}
+                          disabled={isLoading}
+                          onClick={() => state.setShowPassword(!state.showPassword)}
+                        >
+                          {state.showPassword ? (
+                            <EyeOff className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <Eye className="h-4 w-4 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="flex items-center justify-end">
+                <Link
+                  href={`/${state.locale}/forgot-password`}
+                  className="text-sm text-store-link underline underline-offset-4"
+                >
+                  {t("auth.forgotPassword")}
+                </Link>
+              </div>
+
+              <Button type="submit" className="h-11 w-full rounded-xl" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {t("common.loading")}
+                  </>
+                ) : (
+                  t("auth.signIn")
+                )}
+              </Button>
+            </motion.div>
           )}
-        </Button>
+        </AnimatePresence>
       </form>
     </Form>
   );
@@ -584,7 +622,7 @@ export function TwoFactorFields({
   return (
     <div className="space-y-4">
       {error && (
-        <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
+        <div className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
           {error}
         </div>
       )}
@@ -610,7 +648,7 @@ export function TwoFactorFields({
         {t("auth.trustThisDevice")}
       </label>
       <Button
-        className="w-full"
+        className="h-11 w-full rounded-xl"
         onClick={state.handle2FAVerify}
         disabled={state.is2FALoading || state.twoFactorCode.length !== 6}
       >
@@ -627,10 +665,7 @@ export function TwoFactorFields({
   );
 }
 
-/**
- * The demo account rows. Chrome-free — /login frames them in a card beside the
- * form, the account drawer stacks them under it.
- */
+/** Demo account rows. */
 export function DemoCredentialsList({
   state,
   credentials,
@@ -645,7 +680,7 @@ export function DemoCredentialsList({
         return (
           <div
             key={`${item.role}-${item.email}`}
-            className="rounded-md border border-border/70 bg-card/60 p-2"
+            className="rounded-xl bg-muted/40 p-2.5"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold">{item.label}</span>
@@ -667,16 +702,16 @@ export function DemoCredentialsList({
                 )}
               </Button>
             </div>
-            <div className="grid text-xs">
+            <div className="mt-1 grid text-xs">
               <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-start gap-2">
                 <span className="pt-1 text-muted-foreground">Email</span>
-                <span className="min-w-0 break-all rounded-md border border-border/60 bg-muted/50 px-2 py-1 font-mono leading-relaxed text-foreground">
+                <span className="min-w-0 break-all rounded-md bg-background/60 px-2 py-1 font-mono leading-relaxed text-foreground">
                   {item.email}
                 </span>
               </div>
               <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-start gap-2">
                 <span className="pt-1 text-muted-foreground">Password</span>
-                <span className="min-w-0 break-all rounded-md border border-border/60 bg-muted/50 px-2 py-1 font-mono leading-relaxed text-foreground">
+                <span className="min-w-0 break-all rounded-md bg-background/60 px-2 py-1 font-mono leading-relaxed text-foreground">
                   {item.password}
                 </span>
               </div>

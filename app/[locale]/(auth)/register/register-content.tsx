@@ -69,7 +69,7 @@ function RegisterContent({
 
         {/* Want to sell? Link - now uses dynamic setting */}
         {isMultiVendor && (
-          <div className="flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-primary/5 border border-primary/10">
+          <div className="flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-primary/5 border-0">
             <Store className="h-4 w-4 text-store-link" />
             <span className="text-sm text-muted-foreground">
               {t("auth.wantToSell")}{" "}
@@ -83,16 +83,9 @@ function RegisterContent({
           </div>
         )}
 
-        <div className="relative w-full">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="rounded-full bg-background/85 px-3 py-0.5 text-muted-foreground backdrop-blur-sm">
-              {t("auth.hasAccount")}
-            </span>
-          </div>
-        </div>
+        <p className="text-center text-xs uppercase text-muted-foreground">
+          {t("auth.hasAccount")}
+        </p>
         <Button variant="outline" className="w-full" asChild>
           <Link
             href={`/${locale}/login${

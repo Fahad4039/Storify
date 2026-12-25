@@ -2702,8 +2702,17 @@ body {
 }
 
 .storify-footer-ticker-payments {
-  animation: storify-footer-ticker 150s linear infinite;
+  animation: storify-footer-ticker 38s linear infinite;
   will-change: transform;
+}
+
+.storify-payment-transparent svg {
+  background: transparent !important;
+}
+
+.storify-payment-transparent svg > rect:first-of-type {
+  fill: transparent !important;
+  stroke: transparent !important;
 }
 
 .storify-footer-ticker-payments-reverse {

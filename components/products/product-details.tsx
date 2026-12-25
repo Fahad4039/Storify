@@ -675,7 +675,7 @@ export async function ProductDetails({
         >
           <div
             className={cn(
-              "grid grid-cols-1 gap-3",
+              "grid grid-cols-1 gap-2",
               // The split used to wait for xl (1280): a 13" laptop at default
               // zoom never reached it, so 1024 rendered the phone layout — a
               // 992px-wide gallery with the price a full screen below it.
@@ -751,7 +751,7 @@ export async function ProductDetails({
                   const groupClassName = cn(
                     desktopOnlyVariants
                       ? "hidden xl:flex flex-col py-(--pdp-group-pad) first:pt-0 last:pb-0"
-                      : "flex flex-col py-2 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
+                      : "flex flex-col py-1.5 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
                     (accordionsOnly ||
                       keys[0] === "variants" ||
                       keys[0] === "quantity-cart") &&

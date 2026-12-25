@@ -192,33 +192,46 @@ export function CartProvider({
 
   const addItem = useCallback(
     async (item: Omit<CartItem, "_id">) => {
+      const previousItems = committedItems.current;
+      const targetPid = item.productId.toString();
+      const targetVid = item.variantId?.toString();
+
+      // Instant optimistic update so UI responds with 0ms latency
+      setItems((currentItems) => {
+        const existingIdx = currentItems.findIndex(
+          (entry) =>
+            entry.productId.toString() === targetPid &&
+            (targetVid ? entry.variantId?.toString() === targetVid : !entry.variantId),
+        );
+        if (existingIdx >= 0) {
+          return currentItems.map((entry, i) =>
+            i === existingIdx
+              ? { ...entry, quantity: entry.quantity + item.quantity }
+              : entry,
+          );
+        }
+        return [...currentItems, { ...item } as CartItem];
+      });
+
       try {
         const data = await apiClient.post<{ items?: CartItem[] }>(
           "/api/cart/items",
           {
-            productId: item.productId.toString(),
-            variantId: item.variantId?.toString(),
+            productId: targetPid,
+            variantId: targetVid,
             quantity: item.quantity,
           },
         );
         const nextItems = data?.items;
         if (Array.isArray(nextItems)) {
-          // Taken verbatim: `/api/cart/items` resolves seller identity for
-          // every line, so the optimistic render already has the headers it
-          // needs. Reconstructing them client-side from the lines already on
-          // screen could not work — the product just added is by definition
-          // not among them, so it arrived vendorless and flipped the cart into
-          // grouped mode under a bogus "unknown seller".
           setItems(nextItems);
-          // The items endpoint doesn't report shippability or the seller
-          // count — refresh quietly so a digital item, or a line from a new
-          // seller, is reflected.
           void refreshCart(true);
         } else {
-          await refreshCart();
+          void refreshCart(true);
         }
         return;
       } catch (error) {
+        setItems(previousItems);
         console.error("Failed to add item:", error);
         throw error;
       }
@@ -274,15 +287,25 @@ export function CartProvider({
       variantId?: string,
       options?: { silent?: boolean }
     ) => {
+      const previousItems = committedItems.current;
+      // Instant optimistic removal
+      setItems((currentItems) =>
+        currentItems.filter((entry) => {
+          const isTarget =
+            entry.productId.toString() === productId &&
+            (variantId
+              ? entry.variantId?.toString() === variantId
+              : !entry.variantId);
+          return !isTarget;
+        }),
+      );
       try {
         const itemId = variantId ? `${productId}-${variantId}` : productId;
         await apiClient.delete(`/api/cart/items/${itemId}`);
-        await refreshCart(options?.silent === true);
+        void refreshCart(options?.silent !== false);
       } catch (error) {
+        setItems(previousItems);
         console.error("Failed to remove item:", error);
-        // HTTP failures were previously ignored here; keep that contract —
-        // except a refusal (429): the line is still in the cart, and the
-        // caller used to announce "Item removed" over it.
         if (!(error instanceof ApiClientError) || refusalMessage(error)) {
           throw error;
         }
@@ -292,16 +315,15 @@ export function CartProvider({
   );
 
   const clearCart = useCallback(async () => {
+    const previousItems = committedItems.current;
+    setItems([]);
+    setSellerCount(0);
+    setAnySellerOffersPickup(false);
     try {
       await apiClient.delete("/api/cart");
-      setItems([]);
-      // Cleared alongside the lines it was counted from, so an emptied cart
-      // cannot keep showing a mixed-cart warning.
-      setSellerCount(0);
-      setAnySellerOffersPickup(false);
     } catch (error) {
+      setItems(previousItems);
       console.error("Failed to clear cart:", error);
-      // HTTP failures were previously ignored here; keep that contract.
       if (!(error instanceof ApiClientError)) throw error;
     }
   }, []);

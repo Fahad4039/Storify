@@ -8,12 +8,11 @@ import { useRouter } from "@/hooks/use-locale-navigation";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Lock, Mail, User } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
 
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import {
   Form,
   FormControl,
@@ -29,26 +28,20 @@ import {
   type Translate,
 } from "@/lib/auth/auth-error-message";
 import { RegisterSchema, type RegisterInput } from "@/lib/validations/auth";
-import { AppleIcon, FacebookIcon, GoogleIcon, OAuthComingSoonPopup, ShopComIcon } from "@/components/auth/oauth-icons";
-import type { OAuthEnabled } from "@/components/auth/login-form";
-
-/**
- * Sign-up, minus any chrome — the counterpart to `login-form.tsx`. Shared by
- * the /register page and the storefront's account drawer.
- */
+import {
+  AppleIcon,
+  FacebookIcon,
+  GoogleIcon,
+  OAuthComingSoonPopup,
+} from "@/components/auth/oauth-icons";
+import { PasswordStrengthMeter } from "@/components/auth/password-strength-meter";
+import type { AuthFlowStep, OAuthEnabled } from "@/components/auth/login-form";
 
 interface UseRegisterFormOptions {
   locale: string;
-  /**
-   * Server-rendered: when the store requires email verification, a new account
-   * has no session yet and must be sent to /verify-email instead.
-   */
   emailVerificationRequired: boolean;
-  /** Sanitized same-origin path to land on once the account is usable. */
   redirectTo?: string | null;
-  /** Runs before each attempt, so a host can clear banners it owns. */
   onAttempt?: () => void;
-  /** Runs once sign-up succeeds, just before the route change. */
   onSuccess?: () => void;
 }
 
@@ -62,6 +55,11 @@ export function useRegisterForm({
   const t = useTranslations();
   const router = useRouter();
 
+  const [step, setStep] = useState<AuthFlowStep>("options");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isFacebookLoading, setIsFacebookLoading] = useState(false);
@@ -77,6 +75,11 @@ export function useRegisterForm({
   });
 
   const onSubmit = async (data: RegisterInput) => {
+    if (confirmPassword !== data.password) {
+      setConfirmError("Passwords do not match");
+      return;
+    }
+    setConfirmError(null);
     setIsLoading(true);
     setError(null);
     onAttempt?.();
@@ -90,8 +93,6 @@ export function useRegisterForm({
       });
 
       if (result.error) {
-        // Better Auth's own request limit answers a bare, English 429; the
-        // sign-in form already words it in the visitor's language.
         setError(
           result.error.status === 429
             ? describeAuthError(
@@ -107,9 +108,6 @@ export function useRegisterForm({
         token?: string | null;
         user?: { id?: string };
       };
-      // Server-rendered flag, with the sign-up response as a cross-check —
-      // better-auth returns a null token when it deferred the session until
-      // the email is verified.
       const verificationRequired =
         emailVerificationRequired || signUpData?.token === null;
 
@@ -129,9 +127,6 @@ export function useRegisterForm({
           ? `/${locale}/verify-email?email=${encodeURIComponent(data.email)}`
           : (redirectTo ?? `/${locale}/role-redirect`),
       );
-      // Signed in now: drop the router's cached pages, as sign-in does. Back
-      // would otherwise restore this form from the cache without asking the
-      // server, which sends a signed-in visitor on.
       if (!verificationRequired) router.refresh();
     } catch {
       setError(t("common.error"));
@@ -159,7 +154,6 @@ export function useRegisterForm({
         newUserCallbackURL: callbackURL,
         errorCallbackURL: localeHref(`/${locale}/login`),
       });
-      // OAuth redirects automatically
     } catch {
       setError("Failed to sign in with Google");
       setIsGoogleLoading(false);
@@ -177,7 +171,6 @@ export function useRegisterForm({
         newUserCallbackURL: callbackURL,
         errorCallbackURL: localeHref(`/${locale}/login`),
       });
-      // OAuth redirects automatically
     } catch {
       setError("Failed to sign in with Facebook");
       setIsFacebookLoading(false);
@@ -187,13 +180,22 @@ export function useRegisterForm({
   return {
     locale,
     redirectTo,
+    step,
+    setStep,
+    confirmPassword,
+    setConfirmPassword,
+    confirmError,
+    setConfirmError,
+    showPassword,
+    setShowPassword,
+    showConfirmPassword,
+    setShowConfirmPassword,
     form,
     error,
     setError,
     isLoading,
     isGoogleLoading,
     isFacebookLoading,
-    /** Any auth request in flight — every trigger disables on this. */
     busy: isLoading || isGoogleLoading || isFacebookLoading,
     onSubmit,
     handleGoogleSignIn,
@@ -203,19 +205,20 @@ export function useRegisterForm({
 
 type RegisterFormState = ReturnType<typeof useRegisterForm>;
 
-/** Renders nothing when the admin has no provider enabled. */
+/**
+ * Unified 4-option auth launcher: Google, Facebook, Apple, Continue with Email.
+ */
 export function RegisterOAuthButtons({
   state,
   oauthEnabled,
-  dividerClassName,
 }: {
   state: RegisterFormState;
   oauthEnabled: OAuthEnabled;
-  /** Background of the surface the divider label sits on. */
   dividerClassName?: string;
 }) {
-  const t = useTranslations();
   const [comingSoonProvider, setComingSoonProvider] = useState<string | null>(null);
+
+  if (state.step !== "options") return null;
 
   return (
     <>
@@ -223,7 +226,7 @@ export function RegisterOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
           onClick={() => {
             if (oauthEnabled.google) {
               void state.handleGoogleSignIn();
@@ -244,18 +247,7 @@ export function RegisterOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
-          onClick={() => setComingSoonProvider("Apple")}
-          disabled={state.busy}
-        >
-          <AppleIcon className="h-4 w-4 shrink-0" />
-          <span>Continue with Apple</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
           onClick={() => {
             if (oauthEnabled.facebook) {
               void state.handleFacebookSignIn();
@@ -276,26 +268,29 @@ export function RegisterOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/55 bg-transparent hover:bg-foreground/[0.05]"
-          onClick={() => setComingSoonProvider("Shop.com")}
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
+          onClick={() => setComingSoonProvider("Apple")}
           disabled={state.busy}
         >
-          <ShopComIcon className="h-4 w-4 shrink-0" />
-          <span>Continue with Shop.com</span>
+          <AppleIcon className="h-4 w-4 shrink-0" />
+          <span>Continue with Apple</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="default"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl"
+          onClick={() => {
+            state.setError(null);
+            state.setStep("email");
+          }}
+          disabled={state.busy}
+        >
+          <Mail className="h-4 w-4 shrink-0" />
+          <span>Continue with Email</span>
         </Button>
       </div>
-      <div className="relative my-4">
-        <div className="absolute inset-0 flex items-center">
-          <Separator />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span
-            className={cn("px-2 text-muted-foreground", dividerClassName ?? "bg-background")}
-          >
-            {t("auth.orContinueWith")}
-          </span>
-        </div>
-      </div>
+
       <OAuthComingSoonPopup
         provider={comingSoonProvider}
         onClose={() => setComingSoonProvider(null)}
@@ -304,97 +299,245 @@ export function RegisterOAuthButtons({
   );
 }
 
+/**
+ * Progressive Email -> Name + Password + Confirm Password + Animated Strength Meter.
+ */
 export function RegisterFields({ state }: { state: RegisterFormState }) {
   const t = useTranslations();
-  const { form, isLoading } = state;
+  const { form, isLoading, step, setStep } = state;
+
+  if (step === "options") {
+    return state.error ? (
+      <div className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+        {state.error}
+      </div>
+    ) : null;
+  }
+
+  const handleContinueEmail = async () => {
+    state.setError(null);
+    const valid = await form.trigger("email");
+    if (valid) {
+      setStep("password");
+    }
+  };
+
+  const currentEmail = form.watch("email");
+  const currentPassword = form.watch("password") || "";
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(state.onSubmit)} className="space-y-4">
         {state.error && (
-          <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
+          <div className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
             {state.error}
           </div>
         )}
 
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("auth.fullName")}</FormLabel>
-              <FormControl>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    {...field}
-                    placeholder="John Doe"
-                    className="pl-10"
-                    disabled={isLoading}
-                  />
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <AnimatePresence mode="wait" initial={false}>
+          {step === "email" ? (
+            <motion.div
+              key="register-step-email"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="space-y-4"
+            >
+              <button
+                type="button"
+                onClick={() => setStep("options")}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>All sign-up options</span>
+              </button>
 
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("auth.email")}</FormLabel>
-              <FormControl>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    {...field}
-                    type="email"
-                    placeholder="name@example.com"
-                    className="pl-10"
-                    disabled={isLoading}
-                  />
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("auth.email")}</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          {...field}
+                          type="text"
+                          inputMode="email"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          autoFocus
+                          placeholder="name@example.com"
+                          className="h-11 rounded-xl pl-10"
+                          disabled={isLoading}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleContinueEmail();
+                            }
+                          }}
+                        />
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-        <FormField
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("auth.password")}</FormLabel>
-              <FormControl>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    {...field}
-                    type="password"
-                    placeholder="••••••••"
-                    className="pl-10"
-                    disabled={isLoading}
-                  />
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <Button type="submit" className="w-full" disabled={isLoading}>
-          {isLoading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {t("common.loading")}
-            </>
+              <Button
+                type="button"
+                className="h-11 w-full rounded-xl"
+                onClick={() => void handleContinueEmail()}
+                disabled={isLoading}
+              >
+                Continue
+              </Button>
+            </motion.div>
           ) : (
-            t("auth.signUp")
+            <motion.div
+              key="register-step-password"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="space-y-3.5"
+            >
+              <button
+                type="button"
+                onClick={() => setStep("email")}
+                className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{currentEmail || "Change email"}</span>
+              </button>
+
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("auth.fullName")}</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          {...field}
+                          autoFocus
+                          placeholder="John Doe"
+                          className="h-11 rounded-xl pl-10"
+                          disabled={isLoading}
+                        />
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("auth.password")}</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          {...field}
+                          type={state.showPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder="••••••••"
+                          className="h-11 rounded-xl pl-10 pr-10"
+                          disabled={isLoading}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-0 top-0 h-full hover:bg-transparent"
+                          aria-label={
+                            state.showPassword ? "Hide password" : "Show password"
+                          }
+                          disabled={isLoading}
+                          onClick={() => state.setShowPassword(!state.showPassword)}
+                        >
+                          {state.showPassword ? (
+                            <EyeOff className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <Eye className="h-4 w-4 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </div>
+                    </FormControl>
+                    <PasswordStrengthMeter password={currentPassword} />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium leading-none">
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type={state.showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={state.confirmPassword}
+                    onChange={(e) => {
+                      state.setConfirmPassword(e.target.value);
+                      if (state.confirmError) state.setConfirmError(null);
+                    }}
+                    placeholder="Re-enter password"
+                    className="h-11 rounded-xl pl-10 pr-10"
+                    disabled={isLoading}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-0 top-0 h-full hover:bg-transparent"
+                    aria-label={
+                      state.showConfirmPassword ? "Hide password" : "Show password"
+                    }
+                    disabled={isLoading}
+                    onClick={() =>
+                      state.setShowConfirmPassword(!state.showConfirmPassword)
+                    }
+                  >
+                    {state.showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </Button>
+                </div>
+                {state.confirmError ? (
+                  <p className="text-xs font-medium text-destructive">
+                    {state.confirmError}
+                  </p>
+                ) : null}
+              </div>
+
+              <Button type="submit" className="h-11 w-full rounded-xl" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {t("common.loading")}
+                  </>
+                ) : (
+                  t("auth.signUp")
+                )}
+              </Button>
+            </motion.div>
           )}
-        </Button>
+        </AnimatePresence>
       </form>
     </Form>
   );

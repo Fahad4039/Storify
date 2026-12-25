@@ -194,18 +194,10 @@ function SwipeToBuyControl({
           "relative flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-[13.5px] font-bold tracking-tight transition-all",
           status === "done"
             ? "border border-emerald-400/50 bg-emerald-500 text-white shadow-[0_6px_22px_rgba(16,185,129,0.35)]"
-            : cn(HEADER_GLASS_CLASS, "ring-1 ring-primary/45 text-foreground"),
+            : cn(HEADER_GLASS_CLASS, "border border-border/50 text-foreground"),
         )}
       >
-        {status === "loading" && !reducedMotion ? (
-          <motion.span
-            aria-hidden="true"
-            initial={{ x: "-100%", opacity: 0.5 }}
-            animate={{ x: "200%", opacity: [0.2, 0.55, 0.2] }}
-            transition={{ duration: 1.15, repeat: Infinity, ease: "easeInOut" }}
-            className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-primary/25 to-transparent"
-          />
-        ) : null}
+
 
         <AnimatePresence mode="wait" initial={false}>
           {status === "loading" ? (
@@ -294,21 +286,11 @@ function SwipeToBuyControl({
           void onConfirm();
         }
       }}
-      style={{
-        ...HEADER_GLASS_STYLE,
-        ...(accentColor && !isPreorder
-          ? {
-              borderColor: `color-mix(in srgb, ${accentColor} ${pressed ? 72 : 54}%, transparent)`,
-              boxShadow: pressed
-                ? `0 0 22px -2px color-mix(in srgb, ${accentColor} 60%, transparent), 0 0 0 1.5px color-mix(in srgb, ${accentColor} 50%, transparent), 0 4px 14px rgba(0,0,0,0.14)`
-                : `0 0 18px -4px color-mix(in srgb, ${accentColor} 44%, transparent), 0 4px 14px rgba(0,0,0,0.12)`,
-            }
-          : {}),
-      }}
+      style={HEADER_GLASS_STYLE}
       className={cn(
         "relative flex h-[52px] min-w-0 flex-1 select-none items-center overflow-hidden rounded-full px-1.5 touch-none",
         HEADER_GLASS_CLASS,
-        pressed && (!accentColor || isPreorder) && (isPreorder ? "ring-1 ring-blue-500/45" : "ring-1 ring-primary/45"),
+        pressed && "ring-1 ring-foreground/15",
         disabled ? "opacity-50" : "cursor-grab active:cursor-grabbing",
       )}
     >
@@ -1046,8 +1028,59 @@ export function ProductMobileBottomBar() {
       }
     : HEADER_GLASS_STYLE;
 
-  const specSwipeStartY = useRef<number | null>(null);
+  const specRowRef = useRef<HTMLDivElement | null>(null);
+  const specSwipeStart = useRef<{ x: number; y: number } | null>(null);
   const specDidSwipe = useRef(false);
+  const stepsLenRef = useRef(steps.length);
+  stepsLenRef.current = steps.length;
+  const goStepRef = useRef(goStep);
+  goStepRef.current = goStep;
+  const pauseStepRef = useRef(pauseStepAutoCycle);
+  pauseStepRef.current = pauseStepAutoCycle;
+
+  useEffect(() => {
+    const el = specRowRef.current;
+    if (!el) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      pauseStepRef.current();
+      const t = e.touches[0];
+      if (stepsLenRef.current > 1 && t) {
+        specSwipeStart.current = { x: t.clientX, y: t.clientY };
+        specDidSwipe.current = false;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!specSwipeStart.current || stepsLenRef.current <= 1) return;
+      const t = e.touches[0];
+      if (!t) return;
+      const dx = t.clientX - specSwipeStart.current.x;
+      const dy = t.clientY - specSwipeStart.current.y;
+      if (Math.abs(dy) >= 16 && Math.abs(dy) > Math.abs(dx) * 1.1) {
+        if (e.cancelable) e.preventDefault();
+        specDidSwipe.current = true;
+        // Swipe Up (dy < 0) -> previous/old (-1); Swipe Down (dy > 0) -> next/new (+1)
+        goStepRef.current(dy < 0 ? -1 : 1);
+        specSwipeStart.current = { x: t.clientX, y: t.clientY };
+      }
+    };
+
+    const onTouchEnd = () => {
+      specSwipeStart.current = null;
+    };
+
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    el.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [activeStep?.id]);
 
   const swipeLabel = preorderPurchase ? "Swipe to Pre-Order" : "Swipe to Buy Now";
 
@@ -1435,59 +1468,32 @@ export function ProductMobileBottomBar() {
         {/* Boxless Border-Free Color / Size / Attributes / Editable Quantity Selector (continuous vertical swipe: Up = previous/old, Down = next/new) */}
         {activeStep ? (
           <div
-            onTouchStart={(e) => {
-              pauseStepAutoCycle();
-              const t = e.touches[0];
-              if (steps.length > 1 && t) {
-                specSwipeStartY.current = t.clientY;
-                specDidSwipe.current = false;
-              }
-            }}
-            onTouchMove={(e) => {
-              if (specSwipeStartY.current === null || steps.length <= 1) return;
-              const t = e.touches[0];
-              if (!t) return;
-              const dy = t.clientY - specSwipeStartY.current;
-              if (Math.abs(dy) >= 22) {
-                e.preventDefault();
-                specDidSwipe.current = true;
-                // Swipe Up (dy < 0) -> old/previous (-1); Swipe Down (dy > 0) -> new/next (+1)
-                goStep(dy < 0 ? -1 : 1);
-                // Re-anchor so user can keep swiping continuously up or down in one gesture
-                specSwipeStartY.current = t.clientY;
-              }
-            }}
-            onTouchEnd={() => {
-              specSwipeStartY.current = null;
-            }}
-            onTouchCancel={() => {
-              specSwipeStartY.current = null;
-            }}
+            ref={specRowRef}
             onPointerDown={(e) => {
               if (e.pointerType === "touch") return;
               pauseStepAutoCycle();
               if (steps.length > 1) {
-                specSwipeStartY.current = e.clientY;
+                specSwipeStart.current = { x: e.clientX, y: e.clientY };
                 specDidSwipe.current = false;
               }
             }}
             onPointerMove={(e) => {
               if (e.pointerType === "touch") return;
-              if (specSwipeStartY.current === null || steps.length <= 1) return;
-              const dy = e.clientY - specSwipeStartY.current;
-              if (Math.abs(dy) >= 22) {
+              if (!specSwipeStart.current || steps.length <= 1) return;
+              const dy = e.clientY - specSwipeStart.current.y;
+              if (Math.abs(dy) >= 18) {
                 specDidSwipe.current = true;
                 goStep(dy < 0 ? -1 : 1);
-                specSwipeStartY.current = e.clientY;
+                specSwipeStart.current = { x: e.clientX, y: e.clientY };
               }
             }}
             onPointerUp={() => {
-              specSwipeStartY.current = null;
+              specSwipeStart.current = null;
             }}
             onPointerCancel={() => {
-              specSwipeStartY.current = null;
+              specSwipeStart.current = null;
             }}
-            className="flex min-h-[34px] w-full select-none items-center gap-1 border-0 px-1 py-0"
+            className="flex min-h-[34px] w-full touch-pan-x select-none items-center gap-1 border-0 px-1 py-0"
           >
 
             <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">

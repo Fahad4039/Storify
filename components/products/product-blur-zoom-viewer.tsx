@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { AutoMarqueeLine } from "./auto-marquee-line";
 import { cn } from "@/lib/utils";
-import { AutoMarqueeLine } from "@/components/products/auto-marquee-line";
 import {
   GalleryMediaFrame,
   getMediaKind,
@@ -14,44 +15,44 @@ interface ProductBlurZoomViewerProps {
   open: boolean;
   onClose: () => void;
   media: GalleryMedia[];
-  productName: string;
   selectedIndex: number;
   onSelect: (index: number) => void;
-  /** Admin-controllable: enables Auto Tour mode. Default: true. */
+  productName: string;
+  /** Admin-controllable Auto Tour toggle (default true). */
   autoZoomEnabled?: boolean;
 }
 
+const HOLD_TO_AUTO_MS = 2200;
+
 /**
- * WhatsApp-Style Fullscreen Product Image Viewer (Storify v3.3.11):
- * - Transparent controls (no primary color), clear "Close" text button.
- * - Auto-scrolling top title marquee so long titles never clip.
- * - Clean mid-right `>` (and mid-left `<`) arrows on the sides; zero cluttered bottom +/- buttons.
- * - Auto-hides all UI overlays after 5 seconds (or while hand-zooming); tap anywhere to show/hide UI.
- * - Full 2-finger pinch-to-zoom, 1-finger pan, and double-tap zoom across the entire image.
- * - Enhanced "Auto" mode: zooms deeper and pans smoothly across the full image, advancing image by image.
- * - Bulletproof Back/Close cleanup: handles Android hardware Back (`popstate`) and ALWAYS restores
- *   body scroll & touch interaction so the product page never freezes.
+ * Fullscreen WhatsApp-style Interactive Image Viewer (Storify v3.4.3):
+ * - Single tap on empty backdrop space closes the viewer immediately
+ * - Smooth directional slide/fade animation on swipe or prev/next
+ * - Hold "Hold to Auto" for ~2.2 seconds to start smooth single-image auto-zoom
+ *   (no reaction on quick tap; stays on current image without auto-advancing)
+ * - Pinch-to-zoom, pan, double-tap 2.4x zoom, and auto-hiding controls preserved
  */
 export function ProductBlurZoomViewer({
   open,
   onClose,
   media,
-  productName,
   selectedIndex,
   onSelect,
+  productName,
   autoZoomEnabled = true,
 }: ProductBlurZoomViewerProps) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [controlsVisible, setControlsVisible] = useState(true);
   const [autoMode, setAutoMode] = useState(false);
+  const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [holdProgress, setHoldProgress] = useState(0);
 
-  const hideUiTimerRef = useRef<number | null>(null);
+  const mediaBoxRef = useRef<HTMLDivElement | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
   const autoRafRef = useRef<number | null>(null);
-  const pushedHistoryRef = useRef(false);
-  const closingViaPopRef = useRef(false);
-
-  // Touch gesture refs
+  const holdRafRef = useRef<number | null>(null);
+  const holdStartRef = useRef<number | null>(null);
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartScaleRef = useRef(1);
   const dragStartRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
@@ -64,15 +65,15 @@ export function ProductBlurZoomViewer({
   const activeItem = media[safeIndex];
 
   const clearHideTimer = useCallback(() => {
-    if (hideUiTimerRef.current !== null) {
-      window.clearTimeout(hideUiTimerRef.current);
-      hideUiTimerRef.current = null;
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
     }
   }, []);
 
   const scheduleHideUi = useCallback(() => {
     clearHideTimer();
-    hideUiTimerRef.current = window.setTimeout(() => {
+    hideTimerRef.current = window.setTimeout(() => {
       setControlsVisible(false);
     }, 5000);
   }, [clearHideTimer]);
@@ -84,92 +85,75 @@ export function ProductBlurZoomViewer({
     }
   }, []);
 
+  const cancelHoldAuto = useCallback(() => {
+    if (holdRafRef.current !== null) {
+      window.cancelAnimationFrame(holdRafRef.current);
+      holdRafRef.current = null;
+    }
+    holdStartRef.current = null;
+    setHoldProgress(0);
+  }, []);
+
   const handleClose = useCallback(() => {
     stopAutoRaf();
+    cancelHoldAuto();
     clearHideTimer();
     setAutoMode(false);
     setScale(1);
     setOffset({ x: 0, y: 0 });
-    document.body.style.overflow = "";
-    document.body.style.touchAction = "";
-
-    if (pushedHistoryRef.current && !closingViaPopRef.current) {
-      pushedHistoryRef.current = false;
-      window.history.back();
-    }
     onClose();
-  }, [clearHideTimer, onClose, stopAutoRaf]);
+  }, [onClose, stopAutoRaf, cancelHoldAuto, clearHideTimer]);
 
-  // Lock body scroll & wire Android hardware Back cleanly — ALWAYS restore on close/unmount
-  useEffect(() => {
-    if (!open) {
-      stopAutoRaf();
-      clearHideTimer();
+  const navigateBy = useCallback(
+    (dir: 1 | -1) => {
+      if (count <= 1) return;
+      setSlideDir(dir);
       setAutoMode(false);
       setScale(1);
       setOffset({ x: 0, y: 0 });
-      document.body.style.overflow = "";
-      document.body.style.touchAction = "";
-      return;
-    }
+      onSelect((safeIndex + dir + count) % count);
+      scheduleHideUi();
+    },
+    [count, onSelect, safeIndex, scheduleHideUi],
+  );
 
+  // Reset state & start 5s auto-hide timer when viewer opens
+  useEffect(() => {
+    if (!open) return;
     setScale(1);
     setOffset({ x: 0, y: 0 });
     setAutoMode(false);
+    setHoldProgress(0);
     setControlsVisible(true);
     scheduleHideUi();
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
-    // Push a lightweight history entry so hardware Back closes the viewer cleanly
-    try {
-      window.history.pushState({ storifyZoomOpen: true }, "");
-      pushedHistoryRef.current = true;
-    } catch {
-      pushedHistoryRef.current = false;
-    }
-
-    const onPopState = () => {
-      if (pushedHistoryRef.current) {
-        pushedHistoryRef.current = false;
-        closingViaPopRef.current = true;
-        handleClose();
-        closingViaPopRef.current = false;
-      }
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
-      if (e.key === "ArrowRight" && count > 1) {
-        setAutoMode(false);
-        setScale(1);
-        setOffset({ x: 0, y: 0 });
-        onSelect((safeIndex + 1) % count);
-      }
-      if (e.key === "ArrowLeft" && count > 1) {
-        setAutoMode(false);
-        setScale(1);
-        setOffset({ x: 0, y: 0 });
-        onSelect((safeIndex - 1 + count) % count);
-      }
-    };
-
-    window.addEventListener("popstate", onPopState);
-    window.addEventListener("keydown", onKeyDown);
-
     return () => {
-      stopAutoRaf();
+      document.body.style.overflow = prevOverflow;
       clearHideTimer();
-      document.body.style.overflow = prevOverflow || "";
-      document.body.style.touchAction = "";
-      window.removeEventListener("popstate", onPopState);
-      window.removeEventListener("keydown", onKeyDown);
+      stopAutoRaf();
+      cancelHoldAuto();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, scheduleHideUi, clearHideTimer, stopAutoRaf, cancelHoldAuto]);
 
-  // Reset zoom/pan when image index changes manually
+  // Keyboard navigation
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handleClose();
+      } else if (e.key === "ArrowRight" && count > 1) {
+        navigateBy(1);
+      } else if (e.key === "ArrowLeft" && count > 1) {
+        navigateBy(-1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, count, handleClose, navigateBy]);
+
+  // Reset manual zoom when image changes
   useEffect(() => {
     if (!autoMode) {
       setScale(1);
@@ -177,68 +161,60 @@ export function ProductBlurZoomViewer({
     }
   }, [safeIndex, autoMode]);
 
-  // Enhanced Auto Tour: deeply zooms & sweeps full image, then moves to next image one by one
+  // Smooth Single-Image Auto Zoom loop (never auto-advances to other images)
   useEffect(() => {
     stopAutoRaf();
     if (!open || !autoMode || !activeItem) return;
 
-    const CYCLE_MS = 7200;
+    const CYCLE_MS = 9000;
     const startTs = performance.now();
 
     const step = (now: number) => {
-      const elapsed = now - startTs;
-      const t = Math.min(1, elapsed / CYCLE_MS);
+      const elapsed = (now - startTs) % CYCLE_MS;
+      const t = elapsed / CYCLE_MS;
 
-      // Smooth full-coverage Ken Burns path:
-      // 0..0.22 zoom in to 2.15x, 0.22..0.78 sweep across corners covering whole image, 0.78..1.0 ease back to 1.0x
-      let nextScale = 1;
-      let nextX = 0;
-      let nextY = 0;
-
-      if (t < 0.2) {
-        const p = t / 0.2;
-        const ease = 1 - Math.pow(1 - p, 3);
-        nextScale = 1 + ease * 1.15;
-        nextX = -ease * 70;
-        nextY = -ease * 48;
-      } else if (t < 0.5) {
-        const p = (t - 0.2) / 0.3;
-        const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
-        nextScale = 2.15 + Math.sin(p * Math.PI) * 0.15;
-        nextX = -70 + ease * 140;
-        nextY = -48 + ease * 34;
-      } else if (t < 0.8) {
-        const p = (t - 0.5) / 0.3;
-        const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
-        nextScale = 2.15;
-        nextX = 70 - ease * 115;
-        nextY = -14 + ease * 70;
-      } else {
-        const p = (t - 0.8) / 0.2;
-        const ease = 1 - Math.pow(1 - p, 3);
-        nextScale = 2.15 - ease * 1.15;
-        nextX = -45 * (1 - ease);
-        nextY = 56 * (1 - ease);
-      }
+      // Continuous, seamless Ken Burns glide on this single image
+      const zoomWave = 0.5 - 0.5 * Math.cos(t * Math.PI * 2); // 0 -> 1 -> 0
+      const nextScale = 1 + zoomWave * 1.15;
+      const panAngle = t * Math.PI * 2;
+      const panAmpX = 56 * zoomWave;
+      const panAmpY = 38 * zoomWave;
+      const nextX = Math.sin(panAngle) * panAmpX;
+      const nextY = Math.sin(panAngle * 2) * panAmpY * 0.65;
 
       setScale(nextScale);
       setOffset({ x: nextX, y: nextY });
 
-      if (elapsed >= CYCLE_MS) {
-        if (count > 1) {
-          onSelect((safeIndex + 1) % count);
-        } else {
-          // Restart tour on single image
-          autoRafRef.current = window.requestAnimationFrame(step);
-        }
-        return;
-      }
       autoRafRef.current = window.requestAnimationFrame(step);
     };
 
     autoRafRef.current = window.requestAnimationFrame(step);
     return () => stopAutoRaf();
-  }, [open, autoMode, safeIndex, count, activeItem, onSelect, stopAutoRaf]);
+  }, [open, autoMode, activeItem, stopAutoRaf]);
+
+  const startHoldAuto = useCallback(() => {
+    if (autoMode) return;
+    cancelHoldAuto();
+    holdStartRef.current = performance.now();
+
+    const tick = (now: number) => {
+      if (holdStartRef.current === null) return;
+      const elapsed = now - holdStartRef.current;
+      const progress = Math.min(1, elapsed / HOLD_TO_AUTO_MS);
+      setHoldProgress(progress);
+
+      if (progress >= 1) {
+        cancelHoldAuto();
+        setAutoMode(true);
+        setControlsVisible(false);
+        clearHideTimer();
+        return;
+      }
+      holdRafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    holdRafRef.current = window.requestAnimationFrame(tick);
+  }, [autoMode, cancelHoldAuto, clearHideTimer]);
 
   if (!open || !activeItem) return null;
 
@@ -326,24 +302,37 @@ export function ProductBlurZoomViewer({
       e.changedTouches.length > 0
     ) {
       const dx = e.changedTouches[0].clientX - swipeStartXRef.current;
-      if (dx < -45) {
-        onSelect((safeIndex + 1) % count);
-      } else if (dx > 45) {
-        onSelect((safeIndex - 1 + count) % count);
+      if (dx < -40) {
+        navigateBy(1);
+      } else if (dx > 40) {
+        navigateBy(-1);
       }
     }
     swipeStartXRef.current = null;
     dragStartRef.current = null;
   };
 
-  const handleStageClick = () => {
+  const handleStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (movedRef.current) {
       movedRef.current = false;
       return;
     }
+
+    // Single tap on empty space outside the image closes the viewer immediately
+    const clickedInsideImage =
+      mediaBoxRef.current !== null &&
+      e.target instanceof Node &&
+      mediaBoxRef.current.contains(e.target) &&
+      e.target !== mediaBoxRef.current;
+
+    if (!clickedInsideImage) {
+      handleClose();
+      return;
+    }
+
     const now = Date.now();
     if (now - lastTapRef.current < 280) {
-      // Double tap -> toggle 2.4x zoom (WhatsApp style)
+      // Double tap -> toggle 2.4x zoom
       lastTapRef.current = 0;
       setAutoMode(false);
       if (scale > 1.1) {
@@ -361,7 +350,7 @@ export function ProductBlurZoomViewer({
     }
     lastTapRef.current = now;
 
-    // Single tap -> toggle overlay controls (WhatsApp style)
+    // Single tap on image -> toggle overlay controls
     setControlsVisible((prev) => {
       const next = !prev;
       if (next) {
@@ -413,7 +402,7 @@ export function ProductBlurZoomViewer({
         </button>
       </div>
 
-      {/* FULLSCREEN IMAGE STAGE (Pinch-to-zoom, pan, double-tap, swipe) */}
+      {/* FULLSCREEN IMAGE STAGE (Pinch-to-zoom, pan, double-tap, smooth animated swipe, tap empty space to close) */}
       <div
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -421,26 +410,39 @@ export function ProductBlurZoomViewer({
         onClick={handleStageClick}
         className="relative flex h-full w-full items-center justify-center overflow-hidden"
       >
-        <div
-          className="relative flex h-[78vh] w-[96vw] max-w-4xl items-center justify-center will-change-transform"
-          style={{
-            transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
-            transition:
-              autoMode || pinchStartDistRef.current !== null || dragStartRef.current !== null
-                ? "none"
-                : "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
-          }}
-        >
-          <GalleryMediaFrame
-            item={activeItem}
-            kind={getMediaKind(activeItem)}
-            productName={productName}
-            priority
-            fit="contain"
-            padding={4}
-            hoverZoom={false}
-          />
-        </div>
+        <AnimatePresence mode="popLayout" custom={slideDir} initial={false}>
+          <motion.div
+            key={activeItem.id}
+            custom={slideDir}
+            initial={{ opacity: 0, x: slideDir * 68, scale: 0.96 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -slideDir * 68, scale: 0.96 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="flex h-full w-full items-center justify-center"
+          >
+            <div
+              ref={mediaBoxRef}
+              className="relative flex h-[68vh] w-[92vw] max-w-4xl items-center justify-center will-change-transform"
+              style={{
+                transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
+                transition:
+                  autoMode || pinchStartDistRef.current !== null || dragStartRef.current !== null
+                    ? "none"
+                    : "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+            >
+              <GalleryMediaFrame
+                item={activeItem}
+                kind={getMediaKind(activeItem)}
+                productName={productName}
+                priority
+                fit="contain"
+                padding={4}
+                hoverZoom={false}
+              />
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* MID-LEFT & MID-RIGHT TRANSPARENT ARROWS (Auto-hide after 5s) */}
@@ -450,11 +452,7 @@ export function ProductBlurZoomViewer({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setAutoMode(false);
-              setScale(1);
-              setOffset({ x: 0, y: 0 });
-              onSelect((safeIndex - 1 + count) % count);
-              scheduleHideUi();
+              navigateBy(-1);
             }}
             aria-label="Previous image"
             className={cn(
@@ -469,11 +467,7 @@ export function ProductBlurZoomViewer({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setAutoMode(false);
-              setScale(1);
-              setOffset({ x: 0, y: 0 });
-              onSelect((safeIndex + 1) % count);
-              scheduleHideUi();
+              navigateBy(1);
             }}
             aria-label="Next image"
             className={cn(
@@ -486,7 +480,7 @@ export function ProductBlurZoomViewer({
         </>
       ) : null}
 
-      {/* BOTTOM: Minimal Transparent Auto Tour Control + Subtle Dots (Auto-hide after 5s) */}
+      {/* BOTTOM: Hold-to-Auto Control (requires 2.2s hold; no reaction on quick click) + Dots */}
       <div
         onClick={(e) => e.stopPropagation()}
         className={cn(
@@ -501,6 +495,7 @@ export function ProductBlurZoomViewer({
                 key={m.id}
                 type="button"
                 onClick={() => {
+                  setSlideDir(idx >= safeIndex ? 1 : -1);
                   setAutoMode(false);
                   setScale(1);
                   setOffset({ x: 0, y: 0 });
@@ -520,34 +515,51 @@ export function ProductBlurZoomViewer({
         {autoZoomEnabled ? (
           <button
             type="button"
-            onClick={() => {
-              setAutoMode((prev) => {
-                const next = !prev;
-                if (!next) {
-                  setScale(1);
-                  setOffset({ x: 0, y: 0 });
-                  setControlsVisible(true);
-                  scheduleHideUi();
-                } else {
-                  setControlsVisible(false);
-                  clearHideTimer();
-                }
-                return next;
-              });
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              if (!autoMode) {
+                startHoldAuto();
+              }
             }}
-            className="inline-flex items-center gap-2 rounded-full bg-white/12 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95"
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              cancelHoldAuto();
+            }}
+            onPointerLeave={cancelHoldAuto}
+            onPointerCancel={cancelHoldAuto}
+            onClick={(e) => {
+              e.stopPropagation();
+              // Quick tap ONLY stops active autoMode; never starts it on click
+              if (autoMode) {
+                setAutoMode(false);
+                setScale(1);
+                setOffset({ x: 0, y: 0 });
+                setControlsVisible(true);
+                scheduleHideUi();
+              }
+            }}
+            className="relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-white/12 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95"
           >
-            {autoMode ? (
-              <>
-                <Pause className="h-3.5 w-3.5" />
-                <span>Stop Auto</span>
-              </>
-            ) : (
-              <>
-                <Play className="h-3.5 w-3.5" />
-                <span>Hold to Auto</span>
-              </>
-            )}
+            {holdProgress > 0 && !autoMode ? (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 bg-white/25"
+                style={{ width: `${Math.round(holdProgress * 100)}%` }}
+              />
+            ) : null}
+            <span className="relative z-10 inline-flex items-center gap-2">
+              {autoMode ? (
+                <>
+                  <Pause className="h-3.5 w-3.5" />
+                  <span>Stop Auto</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5" />
+                  <span>Hold to Auto</span>
+                </>
+              )}
+            </span>
           </button>
         ) : null}
       </div>

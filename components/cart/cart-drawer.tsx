@@ -28,6 +28,7 @@ import { refusalMessage } from "@/lib/api/client";
 import { analyticsItemsFromCart, trackCartView } from "@/lib/analytics/events";
 import { formatPreorderReleaseDate } from "@/lib/products/preorder-date";
 import { CartProtection } from "@/components/checkout/payment-protection";
+import { AnimatedPrice } from "@/components/ui/animated-price";
 import {
   cartChangeErrorText,
   cartLineFixText,
@@ -375,7 +376,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
               {/* Line Total */}
               <div className="flex flex-col items-end justify-between shrink-0">
                 <span className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-sm font-semibold tabular-nums text-foreground">
-                  {formatPrice(item.price * item.quantity)}
+                  <AnimatedPrice amount={item.price * item.quantity} />
                 </span>
                 {isRemoving ? (
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -409,7 +410,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
 
 
         {/* Cart Items */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto overscroll-contain">
           {isLoading ? (
             <div className="flex items-center justify-center h-48">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -468,7 +469,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                 {t("cart.subtotal")}
               </span>
               <span className="text-lg font-semibold">
-                {formatPrice(subtotal)}
+                <AnimatedPrice amount={subtotal} />
               </span>
             </div>
 

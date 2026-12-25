@@ -476,7 +476,7 @@ function RotatingCardMeta({
   style?: CSSProperties;
 }) {
   const [index, setIndex] = useState(0);
-  const swipeStartY = useRef<number | null>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const didSwipe = useRef(false);
 
   useEffect(() => {
@@ -503,25 +503,28 @@ function RotatingCardMeta({
     <div
       onPointerDown={(e) => {
         if (items.length <= 1) return;
-        swipeStartY.current = e.clientY;
+        swipeStart.current = { x: e.clientX, y: e.clientY };
         didSwipe.current = false;
       }}
       onPointerMove={(e) => {
-        if (swipeStartY.current === null || didSwipe.current) return;
-        const dy = e.clientY - swipeStartY.current;
-        if (Math.abs(dy) >= 12) {
+        if (!swipeStart.current || didSwipe.current) return;
+        const dx = e.clientX - swipeStart.current.x;
+        const dy = e.clientY - swipeStart.current.y;
+        // Never intercept vertical page scrolling; only horizontal flick cycles meta text
+        if (Math.abs(dy) > Math.abs(dx)) {
+          swipeStart.current = null;
+          return;
+        }
+        if (Math.abs(dx) >= 18) {
           didSwipe.current = true;
-          e.preventDefault();
-          e.stopPropagation();
-          advance(dy < 0 ? 1 : -1);
+          advance(dx < 0 ? 1 : -1);
         }
       }}
-      onPointerUp={(e) => {
-        if (didSwipe.current) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-        swipeStartY.current = null;
+      onPointerUp={() => {
+        swipeStart.current = null;
+      }}
+      onPointerCancel={() => {
+        swipeStart.current = null;
       }}
       onClick={(e) => {
         if (didSwipe.current) {
@@ -530,7 +533,7 @@ function RotatingCardMeta({
           didSwipe.current = false;
         }
       }}
-      className="touch-pan-x select-none py-0.5"
+      className="touch-pan-y select-none py-0.5"
     >
       <p
         key={`${index}-${current}`}
