@@ -1042,6 +1042,7 @@ export function PurchaseInfoCard({
   const {
     detail,
     fulfillment,
+    product,
     finalSale,
     selectedVariant,
     tf,
@@ -1321,7 +1322,7 @@ export function PurchaseGallery({
 }: {
   layout: "bottom" | "left" | "grid" | "carousel" | "vertical";
 }) {
-  const { product, detail, selectedImage, setSelectedImage, discountPercentage, preorderPurchase } =
+  const { product, detail, selectedImage, setSelectedImage, discountPercentage, preorderPurchase, inStock } =
     useProductPurchase();
   const { visibility: vis, style: sty } = detail;
   const ribbonBadges: Array<{ label: string; color?: string; textColor?: string }> = [];

@@ -342,7 +342,30 @@ export function StoreBottomNav({
 
   // Show Bottom Navigation ONLY on pages that belong to the Bottom Navigation tabs
   // (hide on product details, privacy policy, terms, checkout, legal/info pages, etc.)
-  if (!config.enabled || tabItems.length === 0 || isProductPage || !matchedTabId) {
+  const isBottomNavVisible = Boolean(
+    config.enabled && tabItems.length > 0 && !isProductPage && matchedTabId,
+  );
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    const applyOffset = () => {
+      const isDesktop = window.innerWidth >= 1280;
+      const offset =
+        !isDesktop && isBottomNavVisible
+          ? "calc(4.75rem + env(safe-area-inset-bottom, 0px))"
+          : "0px";
+      root.style.setProperty("--storify-bottom-nav-offset", offset);
+    };
+    applyOffset();
+    window.addEventListener("resize", applyOffset, { passive: true });
+    return () => {
+      window.removeEventListener("resize", applyOffset);
+      root.style.setProperty("--storify-bottom-nav-offset", "0px");
+    };
+  }, [isBottomNavVisible]);
+
+  if (!isBottomNavVisible) {
     return null;
   }
 
@@ -382,24 +405,7 @@ export function StoreBottomNav({
 
   // Expose bottom nav height as a CSS var so footer & page bottoms lift cleanly
   // above the bar on mobile when present, and stay flush when hidden/desktop.
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    const applyOffset = () => {
-      const isDesktop = window.innerWidth >= 1280;
-      const offset =
-        !isDesktop && config.enabled !== false && tabItems.length > 0
-          ? "calc(4.75rem + env(safe-area-inset-bottom, 0px))"
-          : "0px";
-      root.style.setProperty("--storify-bottom-nav-offset", offset);
-    };
-    applyOffset();
-    window.addEventListener("resize", applyOffset, { passive: true });
-    return () => {
-      window.removeEventListener("resize", applyOffset);
-      root.style.setProperty("--storify-bottom-nav-offset", "0px");
-    };
-  }, [config.enabled, tabItems.length]);
+
 
   const navLabel = t.has("common.navigation")
     ? t("common.navigation")
