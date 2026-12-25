@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { X } from "lucide-react";
+import { usePathname, useRouter } from "@/hooks/use-locale-navigation";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -27,14 +29,10 @@ function countActiveFilters({
   currentPickupNearby,
 }: ProductFiltersProps): number {
   let count = 0;
-  if (currentCategory) count += currentCategory.split(",").length;
-  if (currentCollection) count += currentCollection.split(",").length;
-  // Counted here or the facet is invisible on mobile: the sheet is closed, so
-  // the badge is the only thing telling a shopper why the grid is narrow.
+  if (currentCategory) count += currentCategory.split(",").filter(Boolean).length;
+  if (currentCollection) count += currentCollection.split(",").filter(Boolean).length;
   if (currentPickupNearby) count += 1;
 
-  // Compare against the same bounds the slider uses — against a hardcoded
-  // $0–1000 a $2,400 store showed "1 filter active" with nothing filtered.
   const bounds = resolvePriceBounds(priceRange);
   const min = currentMinPrice ? parseInt(currentMinPrice) : bounds.min;
   const max = currentMaxPrice ? parseInt(currentMaxPrice) : bounds.max;
@@ -43,16 +41,6 @@ function countActiveFilters({
   return count;
 }
 
-/**
- * Mobile-only filter entry point. Opens a slide-in Sheet wrapping the shared
- * <ProductFilters> panel, so products stay at the top of the page on small
- * screens. Hidden on lg+ where the desktop sidebar is shown instead.
- *
- * The trigger is one half of <ProductsMobileToolbar>; a page that hands over
- * its `sort` gets both controls on that one row instead of two stacked ones.
- * The sheet root needs no trigger of its own — it is controlled, so the
- * toolbar's button drives it from outside.
- */
 export function ProductFiltersMobile({
   sort,
   ...props
@@ -61,8 +49,52 @@ export function ProductFiltersMobile({
   sort?: ReactNode;
 }) {
   const t = useTranslations();
+  const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const activeCount = countActiveFilters(props);
+
+  const bounds = resolvePriceBounds(props.priceRange);
+  const min = props.currentMinPrice ? parseInt(props.currentMinPrice) : bounds.min;
+  const max = props.currentMaxPrice ? parseInt(props.currentMaxPrice) : bounds.max;
+  const hasPriceFilter = min > bounds.min || max < bounds.max;
+
+  const activeChips: Array<{ key: string; label: string }> = [];
+  if (props.currentCategory) {
+    for (const slug of props.currentCategory.split(",").filter(Boolean)) {
+      const matched = props.categories?.find((c) => c.slug === slug);
+      activeChips.push({
+        key: `cat-${slug}`,
+        label: matched?.name || slug,
+      });
+    }
+  }
+  if (props.currentCollection) {
+    for (const slug of props.currentCollection.split(",").filter(Boolean)) {
+      const matched = props.collections?.find((c) => c.slug === slug);
+      activeChips.push({
+        key: `col-${slug}`,
+        label: matched?.name || slug,
+      });
+    }
+  }
+  if (hasPriceFilter) {
+    activeChips.push({
+      key: "price",
+      label: `Price: ${min} – ${max}`,
+    });
+  }
+  if (props.currentPickupNearby) {
+    activeChips.push({
+      key: "pickup",
+      label: "Pickup nearby",
+    });
+  }
+
+  const clearAllFilters = () => {
+    router.push(pathname);
+    setOpen(false);
+  };
 
   return (
     <>
@@ -73,25 +105,76 @@ export function ProductFiltersMobile({
         sort={sort}
       />
 
+      {/* Active filter hints right below toolbar so shoppers always see what is applied */}
+      {activeChips.length > 0 ? (
+        <div className="mb-4 -mt-2 flex flex-wrap items-center gap-1.5 lg:hidden">
+          {activeChips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => setOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary"
+            >
+              <span>{chip.label}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={clearAllFilters}
+            className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/60 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition hover:text-foreground"
+          >
+            <X className="h-3 w-3" />
+            <span>{t.has("common.clearAll") ? t("common.clearAll") : "Clear all"}</span>
+          </button>
+        </div>
+      ) : null}
+
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="bottom"
-          className="mx-auto flex max-h-[84dvh] w-full max-w-lg flex-col gap-0 rounded-t-3xl border-t border-border/60 bg-background/92 p-0 backdrop-blur-2xl dark:border-white/15 dark:bg-zinc-950/92"
+          className="mx-auto flex max-h-[84dvh] w-full max-w-lg flex-col gap-0 rounded-t-3xl border-t border-border/60 bg-background/95 p-0 backdrop-blur-2xl dark:border-white/15 dark:bg-zinc-950/95"
         >
+          <div className="flex justify-center pt-2.5">
+            <span className="h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
+          </div>
 
-          <SheetHeader className="border-b border-border/50 px-5 py-3.5">
-            <SheetTitle>
-              {t("common.filters")}
+          <SheetHeader className="flex flex-row items-center justify-between border-b border-border/50 px-5 py-3">
+            <SheetTitle className="flex items-center gap-2 text-base font-bold">
+              <span>{t("common.filters")}</span>
+              {activeCount > 0 ? (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">
+                  {activeCount}
+                </span>
+              ) : null}
             </SheetTitle>
+            {activeCount > 0 ? (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                {t.has("common.clearAll") ? t("common.clearAll") : "Clear all"}
+              </button>
+            ) : null}
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto p-4">
+          <div className="flex-1 overflow-y-auto px-5 py-4">
             <ProductFilters {...props} />
           </div>
 
-          <SheetFooter className="border-t border-border/50 p-4">
+          <SheetFooter className="flex flex-row items-center gap-2.5 border-t border-border/50 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            {activeCount > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={clearAllFilters}
+                className="rounded-full px-4"
+              >
+                {t.has("common.clearAll") ? t("common.clearAll") : "Clear"}
+              </Button>
+            ) : null}
             <SheetClose asChild>
-              <Button className="w-full rounded-full">
+              <Button className="flex-1 rounded-full">
                 {t("productsPage.filters.showResults")}
               </Button>
             </SheetClose>

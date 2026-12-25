@@ -251,7 +251,7 @@ export default async function StoreLayout({ children, params }: LayoutProps) {
             to render its previews. This layout is. */}
         {scrollbarCss ? <style>{scrollbarCss}</style> : null}
         <div
-          className="store-surface relative isolate min-h-screen flex flex-col bg-transparent"
+          className="store-surface relative isolate min-h-[100dvh] flex flex-col bg-transparent"
           data-store-theme={theme.id}
           {...themeSurface.attributes}
           style={

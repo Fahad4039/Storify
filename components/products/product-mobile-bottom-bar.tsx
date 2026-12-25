@@ -298,15 +298,17 @@ function SwipeToBuyControl({
         ...HEADER_GLASS_STYLE,
         ...(accentColor && !isPreorder
           ? {
-              borderColor: `color-mix(in srgb, ${accentColor} 52%, transparent)`,
-              boxShadow: `0 0 18px -4px color-mix(in srgb, ${accentColor} 42%, transparent), 0 4px 14px rgba(0,0,0,0.12)`,
+              borderColor: `color-mix(in srgb, ${accentColor} ${pressed ? 72 : 54}%, transparent)`,
+              boxShadow: pressed
+                ? `0 0 22px -2px color-mix(in srgb, ${accentColor} 60%, transparent), 0 0 0 1.5px color-mix(in srgb, ${accentColor} 50%, transparent), 0 4px 14px rgba(0,0,0,0.14)`
+                : `0 0 18px -4px color-mix(in srgb, ${accentColor} 44%, transparent), 0 4px 14px rgba(0,0,0,0.12)`,
             }
           : {}),
       }}
       className={cn(
         "relative flex h-[52px] min-w-0 flex-1 select-none items-center overflow-hidden rounded-full px-1.5 touch-none",
         HEADER_GLASS_CLASS,
-        pressed && "ring-1 ring-primary/45",
+        pressed && (!accentColor || isPreorder) && (isPreorder ? "ring-1 ring-blue-500/45" : "ring-1 ring-primary/45"),
         disabled ? "opacity-50" : "cursor-grab active:cursor-grabbing",
       )}
     >
@@ -362,21 +364,26 @@ function SwipeToBuyControl({
         </span>
       </div>
 
-      {/* Physical swipe thumb circle with Screen-Accent Lightning (Zap) or Bell icon */}
+      {/* Physical swipe thumb circle with Screen-Accent Lightning (Zap) or Bell icon + live moving glow */}
       <div
         className={cn(
           "pointer-events-none relative z-20 flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border bg-background/95 shadow-[0_3px_12px_rgba(0,0,0,0.18)] backdrop-blur-md dark:bg-zinc-900/95",
           isPreorder
-            ? "border-blue-500/45 text-blue-600 dark:text-blue-400"
-            : "border-primary/45 text-primary",
-          pressed && "shadow-[0_0_16px_color-mix(in_srgb,var(--primary)_45%,transparent)]",
+            ? "border-blue-500/50 text-blue-600 shadow-[0_0_16px_rgba(59,130,246,0.45),0_3px_12px_rgba(0,0,0,0.18)] dark:text-blue-400"
+            : !accentColor
+              ? "border-primary/45 text-primary"
+              : "",
+          pressed && (!accentColor && !isPreorder) && "shadow-[0_0_18px_color-mix(in_srgb,var(--primary)_50%,transparent)]",
         )}
         style={{
           ...thumbStyle,
           ...(accentColor && !isPreorder
             ? {
-                borderColor: `color-mix(in srgb, ${accentColor} 55%, transparent)`,
+                borderColor: `color-mix(in srgb, ${accentColor} ${pressed ? 80 : 60}%, transparent)`,
                 color: accentColor,
+                boxShadow: pressed
+                  ? `0 0 22px color-mix(in srgb, ${accentColor} 72%, transparent), 0 0 8px color-mix(in srgb, ${accentColor} 50%, transparent), 0 3px 12px rgba(0,0,0,0.18)`
+                  : `0 0 14px color-mix(in srgb, ${accentColor} 48%, transparent), 0 3px 10px rgba(0,0,0,0.16)`,
               }
             : {}),
         }}
@@ -620,6 +627,7 @@ function RotatingInfoLine({
             returns: returns ? { windowDays: returns.windowDays } : null,
             finalSale: isFinalSaleChoice,
             preorder: preorderPurchase,
+            digital: product.productFormat === "digital",
           }}
           open={protectionSheetOpen}
           onOpenChange={setProtectionSheetOpen}
@@ -1401,7 +1409,7 @@ export function ProductMobileBottomBar() {
                   ) : buyStatus === "done" ? (
                     <Check className="h-5 w-5 text-white" strokeWidth={3} />
                   ) : (
-                    <span style={liveAccentColor ? { borderColor: `color-mix(in srgb, ${liveAccentColor} 50%, transparent)`, color: liveAccentColor } : undefined} className="flex h-[42px] w-[42px] items-center justify-center rounded-full border border-primary/40 bg-background/95 text-primary shadow-[0_3px_10px_rgba(0,0,0,0.16)] dark:bg-zinc-900/95">
+                    <span style={liveAccentColor ? { borderColor: `color-mix(in srgb, ${liveAccentColor} 60%, transparent)`, color: liveAccentColor, boxShadow: `0 0 14px color-mix(in srgb, ${liveAccentColor} 45%, transparent), 0 3px 10px rgba(0,0,0,0.16)` } : undefined} className="flex h-[42px] w-[42px] items-center justify-center rounded-full border border-primary/40 bg-background/95 text-primary shadow-[0_3px_10px_rgba(0,0,0,0.16)] dark:bg-zinc-900/95">
                       <Zap
                         className="h-[19px] w-[19px] fill-current"
                         strokeWidth={2.2}
@@ -1422,12 +1430,41 @@ export function ProductMobileBottomBar() {
       {/* INLINE (Unpinned) Mobile Purchase Block */}
       <div
         ref={inlineAnchorRef}
-        className="flex w-full flex-col gap-1.5 xl:hidden"
+        className="flex w-full flex-col gap-1 xl:hidden"
       >
-        {/* Boxless Border-Free Color / Size / Attributes / Editable Quantity Selector (vertical swipe up/down supported) */}
+        {/* Boxless Border-Free Color / Size / Attributes / Editable Quantity Selector (continuous vertical swipe: Up = previous/old, Down = next/new) */}
         {activeStep ? (
           <div
+            onTouchStart={(e) => {
+              pauseStepAutoCycle();
+              const t = e.touches[0];
+              if (steps.length > 1 && t) {
+                specSwipeStartY.current = t.clientY;
+                specDidSwipe.current = false;
+              }
+            }}
+            onTouchMove={(e) => {
+              if (specSwipeStartY.current === null || steps.length <= 1) return;
+              const t = e.touches[0];
+              if (!t) return;
+              const dy = t.clientY - specSwipeStartY.current;
+              if (Math.abs(dy) >= 22) {
+                e.preventDefault();
+                specDidSwipe.current = true;
+                // Swipe Up (dy < 0) -> old/previous (-1); Swipe Down (dy > 0) -> new/next (+1)
+                goStep(dy < 0 ? -1 : 1);
+                // Re-anchor so user can keep swiping continuously up or down in one gesture
+                specSwipeStartY.current = t.clientY;
+              }
+            }}
+            onTouchEnd={() => {
+              specSwipeStartY.current = null;
+            }}
+            onTouchCancel={() => {
+              specSwipeStartY.current = null;
+            }}
             onPointerDown={(e) => {
+              if (e.pointerType === "touch") return;
               pauseStepAutoCycle();
               if (steps.length > 1) {
                 specSwipeStartY.current = e.clientY;
@@ -1435,11 +1472,13 @@ export function ProductMobileBottomBar() {
               }
             }}
             onPointerMove={(e) => {
-              if (specSwipeStartY.current === null || specDidSwipe.current) return;
+              if (e.pointerType === "touch") return;
+              if (specSwipeStartY.current === null || steps.length <= 1) return;
               const dy = e.clientY - specSwipeStartY.current;
-              if (Math.abs(dy) >= 16) {
+              if (Math.abs(dy) >= 22) {
                 specDidSwipe.current = true;
-                goStep(dy < 0 ? 1 : -1);
+                goStep(dy < 0 ? -1 : 1);
+                specSwipeStartY.current = e.clientY;
               }
             }}
             onPointerUp={() => {
@@ -1448,7 +1487,7 @@ export function ProductMobileBottomBar() {
             onPointerCancel={() => {
               specSwipeStartY.current = null;
             }}
-            className="flex min-h-[40px] w-full touch-pan-x items-center gap-1 border-0 px-1 py-0.5"
+            className="flex min-h-[34px] w-full select-none items-center gap-1 border-0 px-1 py-0"
           >
 
             <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">

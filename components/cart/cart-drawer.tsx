@@ -4,7 +4,8 @@ import { priceServiceFee, serviceFeeWaiverGap } from "@/lib/checkout/service-fee
 import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/language/link";
 import { useTranslations } from "next-intl";
-import { X, ShoppingBag, Loader2, ArrowRight, Minus, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { X, ShoppingBag, ShoppingCart, Trash2, ChevronDown, Loader2, ArrowRight, Minus, Plus } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -77,6 +78,8 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
     [items, t],
   );
   const [removingItems, setRemovingItems] = useState<Set<string>>(new Set());
+  const [tossingItems, setTossingItems] = useState<Record<string, 1 | -1>>({});
+  const [trolleyExpanded, setTrolleyExpanded] = useState(false);
   const cartViewSignature = useMemo(
     () =>
       items
@@ -172,8 +175,70 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
         const issueText = cartLineIssueText(t, item);
         const suggested = item.quantityIssue?.suggestedQuantity ?? null;
 
+        const tossDir = tossingItems[key];
+        const triggerTossRemove = (dir: 1 | -1 = -1) => {
+          if (isRemoving || tossDir) return;
+          setTossingItems((prev) => ({ ...prev, [key]: dir }));
+          window.setTimeout(() => {
+            void handleRemoveItem(
+              item.productId.toString(),
+              item.variantId?.toString(),
+            ).finally(() => {
+              setTossingItems((prev) => {
+                const next = { ...prev };
+                delete next[key];
+                return next;
+              });
+            });
+          }, 260);
+        };
+
         return (
-          <div key={key} className="px-6 py-5">
+          <div
+            key={key}
+            data-cart-item-key={key}
+            className="relative overflow-hidden bg-background"
+          >
+            {/* Revealed Toss-Out backdrop when swiping sideways */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-between bg-destructive/10 px-6 text-xs font-bold text-destructive"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Trash2 className="h-4 w-4" />
+                <span>Toss out</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span>Toss out</span>
+                <Trash2 className="h-4 w-4" />
+              </span>
+            </div>
+
+            <motion.div
+              layout
+              drag={isRemoving || Boolean(tossDir) ? false : "x"}
+              dragConstraints={{ left: -140, right: 140 }}
+              dragElastic={0.22}
+              dragSnapToOrigin={!tossDir}
+              onDragEnd={(_, info) => {
+                if (Math.abs(info.offset.x) >= 90 || Math.abs(info.velocity.x) >= 480) {
+                  triggerTossRemove(info.offset.x >= 0 ? 1 : -1);
+                }
+              }}
+              animate={
+                tossDir
+                  ? {
+                      x: tossDir * 240,
+                      y: 72,
+                      rotate: tossDir * 16,
+                      opacity: 0,
+                      scale: 0.88,
+                    }
+                  : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
+              }
+              transition={{ type: "spring", stiffness: 360, damping: 28 }}
+              className="relative z-10 bg-background px-6 py-5"
+            >
             <div className="flex gap-4">
               {/* Product Image */}
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
@@ -309,13 +374,8 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                   {formatPrice(item.price * item.quantity)}
                 </span>
                 <button
-                  onClick={() =>
-                    handleRemoveItem(
-                      item.productId.toString(),
-                      item.variantId?.toString()
-                    )
-                  }
-                  disabled={isRemoving}
+                  onClick={() => triggerTossRemove(-1)}
+                  disabled={isRemoving || Boolean(tossDir)}
                   className="text-sm font-medium text-store-link hover:underline disabled:opacity-50"
                 >
                   {isRemoving ? (
@@ -326,6 +386,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                 </button>
               </div>
             </div>
+            </motion.div>
           </div>
         );
   };
@@ -349,6 +410,115 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
             </SheetClose>
           </div>
         </SheetHeader>
+
+        {/* Interactive Trolley / Bucket Peek Bar */}
+        {!isLoading && items.length > 0 ? (
+          <div className="border-b border-border/60 bg-muted/30 px-5 py-3">
+            <button
+              type="button"
+              onClick={() => setTrolleyExpanded((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/85 px-3.5 py-2.5 text-left shadow-xs transition hover:bg-background active:scale-[0.99]"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <motion.div
+                  key={items.length}
+                  initial={{ scale: 0.88, rotate: -6 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 20 }}
+                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary"
+                >
+                  <ShoppingCart className="h-5 w-5" />
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                    {items.reduce((sum, it) => sum + it.quantity, 0)}
+                  </span>
+                </motion.div>
+                <div className="min-w-0">
+                  <div className="flex items-center -space-x-2">
+                    {items.slice(0, 4).map((it, idx) => (
+                      <div
+                        key={`peek-${it.productId}-${it.variantId ?? idx}`}
+                        className="relative h-7 w-7 overflow-hidden rounded-full border-2 border-background bg-muted shadow-xs"
+                      >
+                        {it.image ? (
+                          <AppImage
+                            src={it.image}
+                            alt={it.name}
+                            fill
+                            className="object-cover"
+                          />
+                        ) : (
+                          <ShoppingBag className="m-auto h-3.5 w-3.5 text-muted-foreground" />
+                        )}
+                      </div>
+                    ))}
+                    {items.length > 4 ? (
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-muted text-[10px] font-bold text-foreground">
+                        +{items.length - 4}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 truncate text-[11px] font-medium text-muted-foreground">
+                    Swipe any item sideways to toss out · Tap to peek
+                  </p>
+                </div>
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${
+                  trolleyExpanded ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            <AnimatePresence initial={false}>
+              {trolleyExpanded ? (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.22 }}
+                  className="overflow-hidden"
+                >
+                  <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {items.map((it) => {
+                      const k = getItemKey(it.productId.toString(), it.variantId?.toString());
+                      return (
+                        <div
+                          key={`tray-${k}`}
+                          className="group relative flex w-20 shrink-0 flex-col items-center rounded-xl border border-border/60 bg-background p-1.5 text-center shadow-xs"
+                        >
+                          <button
+                            type="button"
+                            aria-label={`Remove ${it.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleRemoveItem(it.productId.toString(), it.variantId?.toString());
+                            }}
+                            className="absolute -right-1 -top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white shadow-xs transition active:scale-90"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                          <div className="relative h-12 w-12 overflow-hidden rounded-lg bg-muted">
+                            {it.image ? (
+                              <AppImage src={it.image} alt={it.name} fill className="object-contain p-1" />
+                            ) : (
+                              <ShoppingBag className="m-auto h-4 w-4 text-muted-foreground" />
+                            )}
+                          </div>
+                          <span className="mt-1 w-full truncate text-[10px] font-medium text-foreground">
+                            {it.name}
+                          </span>
+                          <span className="text-[10px] font-bold text-primary">
+                            ×{it.quantity}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
+        ) : null}
 
         {/* Cart Items */}
         <div className="flex-1 overflow-y-auto">

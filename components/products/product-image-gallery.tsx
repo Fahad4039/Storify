@@ -114,6 +114,7 @@ interface ProductGalleryAppearance {
   ratingColor?: string;
   ribbonBadges?: Array<{ label: string; color?: string; textColor?: string }>;
   livePreviewUrl?: string;
+  inStock?: boolean;
   productId?: string;
 }
 
@@ -345,6 +346,7 @@ export function ProductImageGallery({
           ratingColor={look?.ratingColor}
           ribbonBadges={look?.ribbonBadges}
           livePreviewUrl={look?.livePreviewUrl}
+          inStock={look?.inStock}
           productId={look?.productId}
         />
         <ProductBlurZoomViewer

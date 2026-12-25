@@ -21,6 +21,7 @@ import {
   normalizeDistanceSortForLocation,
 } from "@/lib/locations/shopper-location";
 import { defaultListingSort } from "@/lib/products/listing-sort";
+import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
 
 interface ProductsSortLabels {
@@ -217,6 +218,7 @@ export function ProductsSort({
                 type="button"
                 onClick={() => {
                   handleChange(opt.value);
+                  toast.success(`Sorted by: ${opt.label}`);
                   setMobileOpen(false);
                 }}
                 className={cn(
@@ -269,6 +271,9 @@ export function ProductsSort({
         )}
       >
         <span className="truncate">{triggerLabel}</span>
+        {value !== defaultListingSort(canSortByRelevance) ? (
+          <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+        ) : null}
         <SortMark className="size-4 shrink-0 opacity-75" />
       </button>
       {mobileSheet}

@@ -172,6 +172,7 @@ export type ProtectionScope =
       returns: { windowDays: number | null } | null;
       finalSale: boolean;
       preorder: boolean;
+      digital?: boolean;
     }
   | { kind: "store"; allFinalSale?: boolean };
 
@@ -181,6 +182,7 @@ export type ProtectionPointKind =
   | "refund"
   | "preorder_cancel"
   | "seller_hold"
+  | "instant_access"
   | "custom";
 
 export interface ProtectionPoint {
@@ -255,12 +257,23 @@ export function protectionPoints(
       title: say("protection.secure.title", "Secure payment"),
       text: say(
         "protection.secure.text",
-        "Online payments go through Reliable Gateways This store never see your card number or wallet PIN.",
+        "Online payments go through Reliable Gateways. This store never sees your card number or wallet PIN.",
       ),
     });
   }
 
-  if (facts.cod) {
+  if (scope.kind === "product" && scope.digital) {
+    points.push({
+      kind: "instant_access",
+      title: say("protection.instantAccess.title", "Get Instant Access"),
+      text: say(
+        "protection.instantAccess.text",
+        "Digital delivery — get instant access to your files or license right after payment.",
+      ),
+    });
+  }
+
+  if (facts.cod && !(scope.kind === "product" && scope.digital)) {
     points.push({
       kind: "cash_on_delivery",
       title: say("protection.cod.title", "Cash on delivery"),

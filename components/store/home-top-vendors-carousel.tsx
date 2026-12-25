@@ -97,23 +97,28 @@ export function HomeTopVendorsCarousel({
   const isCarousel = display.layout === "carousel";
   useAutoScrollRail(scrollerRef, { enabled: false, intervalMs: 4100 });
 
-  // Build 3D sphere tiles using real store DPs (logo first, then banner) so clicking opens centered "View full profile" popup
+  // Build 3D sphere tiles using real Top Shop Logos (with a crisp SVG monogram fallback when a shop has no logo yet)
   const sphereTiles: ClosingTile[] = useMemo(() => {
-    const vendorTiles: ClosingTile[] = vendors
-      .map((v, idx) => {
-        const dp = v.logo?.trim() || v.banner?.trim() || CLOSING_TILES[idx % CLOSING_TILES.length]?.src || "";
-        return {
-          src: dp,
-          title: v.storeName,
-          tag: v.tagline || `${formatCount(v.followerCount ?? 0)} followers`,
-          href: `/${locale}/vendors/${v.slug}`,
-          actionLabel: "View full profile",
-        };
-      })
-      .filter((t) => Boolean(t.src));
+    const makeFallbackLogo = (name: string, idx: number) => {
+      const initial = (name.trim().slice(0, 2) || "ST").toUpperCase();
+      const hues = [220, 265, 335, 165, 28, 195];
+      const h = hues[idx % hues.length];
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120'><rect width='160' height='120' rx='16' fill='hsl(${h} 38% 16%)'/><circle cx='80' cy='60' r='34' fill='hsl(${h} 70% 52% / 0.22)' stroke='hsl(${h} 80% 65% / 0.55)' stroke-width='2'/><text x='80' y='69' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='700' font-size='28' fill='#ffffff'>${initial}</text></svg>`;
+      return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    };
+
+    const vendorTiles: ClosingTile[] = vendors.map((v, idx) => {
+      const logoSrc = v.logo?.trim() || v.banner?.trim() || makeFallbackLogo(v.storeName, idx);
+      return {
+        src: logoSrc,
+        title: v.storeName,
+        tag: v.tagline || `${formatCount(v.followerCount ?? 0)} followers`,
+        href: `/${locale}/vendors/${v.slug}`,
+        actionLabel: "View full profile",
+      };
+    });
 
     if (vendorTiles.length === 0) return CLOSING_TILES;
-    // Repeat cleanly if few stores exist so the 3D sphere is richly populated with real store DPs
     const filled: ClosingTile[] = [];
     while (filled.length < Math.max(24, vendorTiles.length)) {
       filled.push(...vendorTiles);

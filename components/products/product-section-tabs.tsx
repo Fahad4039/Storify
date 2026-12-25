@@ -188,8 +188,30 @@ export function ProductSectionTabs({
       }
     };
     syncHash();
+    const onSelectTab = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tab?: string }>).detail;
+      const tab = detail?.tab;
+      if (tab === "reviews" && sectionTargets.reviews) {
+        pendingScrollIdRef.current = "reviews";
+        setActive("reviews");
+        window.setTimeout(() => {
+          const el = rowRefs.current["reviews"] ?? document.getElementById("reviews");
+          el?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      } else if (tab === "specifications" && sectionTargets.specifications) {
+        pendingScrollIdRef.current = "product-details";
+        setActive("product-details");
+      } else if (tab === "description") {
+        pendingScrollIdRef.current = "description";
+        setActive("description");
+      }
+    };
     window.addEventListener("hashchange", syncHash);
-    return () => window.removeEventListener("hashchange", syncHash);
+    window.addEventListener("storify:select-product-tab", onSelectTab);
+    return () => {
+      window.removeEventListener("hashchange", syncHash);
+      window.removeEventListener("storify:select-product-tab", onSelectTab);
+    };
   }, [sectionTargets.reviews, sectionTargets.specifications]);
 
   const toggleSection = (id: SectionTabId) => {
@@ -207,6 +229,7 @@ export function ProductSectionTabs({
         return (
           <div
             key={id}
+            data-section-tab={id}
             ref={(el) => {
               rowRefs.current[id] = el;
             }}

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Wallet,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import Link from "@/components/language/link";
@@ -53,13 +54,45 @@ export function usePaymentProtection() {
   return { facts: paymentProtection, say, locale };
 }
 
-const POINT_ICONS: Record<ProtectionPointKind, LucideIcon> = {
-  secure_payment: Lock,
-  cash_on_delivery: Banknote,
-  refund: RotateCcw,
-  preorder_cancel: RotateCcw,
-  seller_hold: Wallet,
-  custom: CircleCheck,
+const POINT_ICONS: Record<
+  ProtectionPointKind,
+  { Icon: LucideIcon; badgeClass: string }
+> = {
+  secure_payment: {
+    Icon: Lock,
+    badgeClass:
+      "bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-400",
+  },
+  cash_on_delivery: {
+    Icon: Banknote,
+    badgeClass:
+      "bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20 dark:bg-amber-500/15 dark:text-amber-400",
+  },
+  refund: {
+    Icon: RotateCcw,
+    badgeClass:
+      "bg-blue-500/12 text-blue-600 ring-1 ring-blue-500/20 dark:bg-blue-500/15 dark:text-blue-400",
+  },
+  preorder_cancel: {
+    Icon: RotateCcw,
+    badgeClass:
+      "bg-sky-500/12 text-sky-600 ring-1 ring-sky-500/20 dark:bg-sky-500/15 dark:text-sky-400",
+  },
+  seller_hold: {
+    Icon: Wallet,
+    badgeClass:
+      "bg-violet-500/12 text-violet-600 ring-1 ring-violet-500/20 dark:bg-violet-500/15 dark:text-violet-400",
+  },
+  instant_access: {
+    Icon: Zap,
+    badgeClass:
+      "bg-cyan-500/12 text-cyan-600 ring-1 ring-cyan-500/20 dark:bg-cyan-500/15 dark:text-cyan-400",
+  },
+  custom: {
+    Icon: CircleCheck,
+    badgeClass:
+      "bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-400",
+  },
 };
 
 /**
@@ -170,12 +203,19 @@ function ProtectionBody({
       </div>
       <ul className="grid gap-3">
         {points.map((point) => {
-          const Icon = POINT_ICONS[point.kind];
+          const { Icon, badgeClass } = POINT_ICONS[point.kind];
           return (
-            <li key={point.kind} className="grid grid-cols-[18px_1fr] gap-2.5">
-              <Icon className="mt-0.5 h-[18px] w-[18px] text-muted-foreground" aria-hidden />
+            <li key={point.kind} className="grid grid-cols-[32px_1fr] items-start gap-3">
+              <span
+                className={cn(
+                  "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl",
+                  badgeClass,
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+              </span>
               <div className="min-w-0">
-                <p className="text-sm font-semibold">{point.title}</p>
+                <p className="text-sm font-semibold text-foreground">{point.title}</p>
                 {point.text ? (
                   <p className="text-[13px] leading-5 text-muted-foreground">{point.text}</p>
                 ) : null}

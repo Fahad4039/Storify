@@ -922,7 +922,7 @@ export function StoreFooter({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.08 }}
       transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-      className="border-0 bg-transparent px-3 pb-6 pt-3 text-left text-foreground sm:px-4"
+      className="border-0 bg-transparent px-3 pb-[calc(var(--storify-bottom-nav-offset,0px)+1rem)] pt-3 text-left text-foreground sm:px-4 sm:pb-[calc(var(--storify-bottom-nav-offset,0px)+1.5rem)]"
       style={{
         ...footerStyle,
         backgroundColor: "transparent",
@@ -959,14 +959,26 @@ export function StoreFooter({
               }
             }
           }
-          const hasPayments = paymentMedia.length > 0;
-          const hasSocial = socialItems.length > 0;
-          const activeMode: "payments" | "social" =
-            bottomTickerMode === "payments" && hasPayments
-              ? "payments"
-              : hasSocial
-                ? "social"
-                : "payments";
+          // Built-in default real colored payment badges when admin hasn't uploaded custom payment images yet
+          const defaultPaymentBadges = [
+            { id: "visa", label: "VISA", bg: "#1A1F71", fg: "#FFFFFF" },
+            { id: "mastercard", label: "Mastercard", bg: "#EB001B", fg: "#FFFFFF" },
+            { id: "applepay", label: "Apple Pay", bg: "#111111", fg: "#FFFFFF" },
+            { id: "googlepay", label: "Google Pay", bg: "#4285F4", fg: "#FFFFFF" },
+            { id: "paypal", label: "PayPal", bg: "#003087", fg: "#FFFFFF" },
+            { id: "cod", label: "Cash on Delivery", bg: "#059669", fg: "#FFFFFF" },
+          ];
+
+          const defaultSocialPlatforms = [
+            { label: "Facebook", href: resolvedSocial.facebookUrl || "#facebook", icon: Facebook },
+            { label: "Instagram", href: resolvedSocial.instagramUrl || "#instagram", icon: Instagram },
+            { label: "YouTube", href: resolvedSocial.youtubeUrl || "#youtube", icon: Youtube },
+            { label: "X", href: resolvedSocial.twitterUrl || "#x", icon: Twitter },
+            { label: "LinkedIn", href: resolvedSocial.linkedinUrl || "#linkedin", icon: Linkedin },
+          ];
+
+          const effectiveSocial = socialItems.length > 0 ? socialItems : defaultSocialPlatforms;
+          const hasCustomPayments = paymentMedia.length > 0;
 
           const socialBrandColor = (label: string) => {
             const k = label.toLowerCase();
@@ -987,84 +999,87 @@ export function StoreFooter({
             if (tickerSwipeStartY.current === null) return;
             const dy = e.clientY - tickerSwipeStartY.current;
             tickerSwipeStartY.current = null;
-            if (Math.abs(dy) >= 18 && hasPayments && hasSocial) {
+            if (Math.abs(dy) >= 18) {
               setBottomTickerMode((prev) => (prev === "payments" ? "social" : "payments"));
             }
           };
 
           return (
-            <div className="relative z-10 mt-5 space-y-3 border-t border-border/35 pt-4">
-              {(hasPayments || hasSocial) ? (
-                <div
-                  onPointerDown={handleTickerPointerDown}
-                  onPointerUp={handleTickerPointerUp}
-                  onClick={() => {
-                    if (hasPayments && hasSocial && activeMode === "payments") {
-                      setBottomTickerMode("social");
-                    }
-                  }}
-                  className="relative overflow-hidden py-1.5 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
-                >
-                  <AnimatePresence mode="wait" initial={false}>
-                    {activeMode === "payments" && hasPayments ? (
-                      <motion.div
-                        key="footer-payments-ticker"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -12 }}
-                        transition={{ duration: 0.25 }}
-                        className="storify-footer-ticker-track flex w-max items-center gap-6"
+            <div className="relative z-10 mt-5 space-y-2.5 border-t border-border/35 pt-4">
+              {/* Real Social Media Platforms (Horizontal Logo + Name scrolling, ON by default) */}
+              <div
+                onPointerDown={handleTickerPointerDown}
+                onPointerUp={handleTickerPointerUp}
+                className="relative overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+              >
+                <div className="storify-footer-ticker-track flex w-max items-center gap-3">
+                  {[...effectiveSocial, ...effectiveSocial].map((social, idx) => {
+                    const brand = socialBrandColor(social.label);
+                    const isRealHref = social.href.startsWith("http");
+                    return (
+                      <a
+                        key={`${social.label}-${idx}`}
+                        href={social.href}
+                        target={isRealHref ? "_blank" : undefined}
+                        rel={isRealHref ? "noopener noreferrer" : undefined}
+                        onClick={isRealHref ? undefined : (e) => e.preventDefault()}
+                        aria-label={social.label}
+                        className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-xs font-semibold shadow-sm transition-transform active:scale-95 hover:scale-[1.03]"
+                        style={{ background: brand.bg, color: brand.fg }}
                       >
-                        {[...paymentMedia, ...paymentMedia].map((pm, idx) => (
-                          <div
-                            key={`${pm.id}-${idx}`}
-                            className="flex h-11 shrink-0 items-center justify-center rounded-xl border border-border/40 bg-background/80 px-3.5 shadow-xs"
-                          >
-                            <AppImage
-                              src={pm.src}
-                              alt={pm.alt}
-                              width={120}
-                              height={44}
-                              className="h-8 w-auto max-w-[116px] object-contain"
-                            />
-                          </div>
-                        ))}
-                      </motion.div>
-                    ) : hasSocial ? (
-                      <motion.div
-                        key="footer-social-ticker"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -12 }}
-                        transition={{ duration: 0.25 }}
-                        className="storify-footer-ticker-track flex w-max items-center gap-4"
-                      >
-                        {[...socialItems, ...socialItems].map((social, idx) => {
-                          const brand = socialBrandColor(social.label);
-                          return (
-                            <a
-                              key={`${social.label}-${idx}`}
-                              href={social.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={social.label}
-                              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold shadow-sm transition-transform active:scale-95 hover:scale-[1.03]"
-                              style={{ background: brand.bg, color: brand.fg }}
-                            >
-                              <social.icon className="h-4 w-4 shrink-0" />
-                              <span>{social.label}</span>
-                            </a>
-                          );
-                        })}
-                      </motion.div>
-                    ) : null}
-                  </AnimatePresence>
+                        <social.icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="whitespace-nowrap">{social.label}</span>
+                      </a>
+                    );
+                  })}
                 </div>
-              ) : null}
+              </div>
 
-              <p className="w-full truncate text-center text-[11px] font-extrabold tracking-[0.16em] text-foreground/75 uppercase sm:text-xs">
-                YOUR ALL ECOMMERCE NEED ONE PLATFORM
-              </p>
+              {/* Real Payment Icons (Admin images when configured, crisp real colored badges by default — horizontal scrolling) */}
+              <div className="relative overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+                <div className="storify-footer-ticker-track flex w-max items-center gap-3 [animation-direction:reverse]">
+                  {hasCustomPayments
+                    ? [...paymentMedia, ...paymentMedia].map((pm, idx) => (
+                        <div
+                          key={`${pm.id}-${idx}`}
+                          className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-border/40 bg-background/80 px-3 shadow-xs"
+                        >
+                          <AppImage
+                            src={pm.src}
+                            alt={pm.alt}
+                            width={110}
+                            height={40}
+                            className="h-7 w-auto max-w-[104px] object-contain"
+                          />
+                        </div>
+                      ))
+                    : [...defaultPaymentBadges, ...defaultPaymentBadges].map((pm, idx) => (
+                        <span
+                          key={`${pm.id}-${idx}`}
+                          className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg px-3 text-[11px] font-bold tracking-wide shadow-xs"
+                          style={{ backgroundColor: pm.bg, color: pm.fg }}
+                        >
+                          {pm.label}
+                        </span>
+                      ))}
+                </div>
+              </div>
+
+              {/* Exact Full Tagline with old (6) transparency, compact fixed font size, and gentle scroll if narrow */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none overflow-hidden pt-1 text-center text-[11px] font-bold tracking-[0.12em] text-foreground/[0.16] uppercase dark:text-foreground/[0.18] sm:text-xs"
+                style={{ WebkitTextSizeAdjust: "100%", textSizeAdjust: "100%" }}
+              >
+                <AutoMarqueeLine
+                  pauseSeconds={2}
+                  speedPxPerSec={26}
+                  centerWhenFits
+                  className="w-full"
+                >
+                  ALL YOUR E-COMMERCE NEEDS ● ONE PLATFORM
+                </AutoMarqueeLine>
+              </div>
             </div>
           );
         })()}

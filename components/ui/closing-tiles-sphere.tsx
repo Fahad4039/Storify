@@ -10,7 +10,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "@/components/language/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Store } from "lucide-react";
+import { useRouter } from "@/hooks/use-locale-navigation";
 
 export type ClosingTile = {
   src: string;
@@ -224,23 +225,19 @@ const FONTS = `@font-face{font-family:"DM Sans Variable";font-style:normal;font-
 `;
 
 const CSS = `
-.ct-btn{--h:min(clamp(80px,calc(3vw + 52px),116px),calc((100vw - 40px) / 4.5));--a:#fff;--b:#f3f4f7;height:var(--h);padding:0 calc(var(--h) * .515 - 8px) 0 8px;gap:16px;
-background:linear-gradient(180deg,var(--a) 0%,var(--a) 35%,var(--b) 100%);box-shadow:inset 0 1px #ffffffe6,inset 0 -3px 8px -2px #1416281a,0 12px 32px -12px #0009;
-transition:background-color .28s cubic-bezier(.4,0,.2,1),box-shadow .28s cubic-bezier(.4,0,.2,1),transform .28s cubic-bezier(.4,0,.2,1),--a .28s cubic-bezier(.4,0,.2,1),--b .28s cubic-bezier(.4,0,.2,1);-webkit-tap-highlight-color:transparent;user-select:none}
-.ct-btn:hover{--a:#e8eaf0;--b:#dfe2ea}
-.ct-btn:active{transform:scale(.97);transition-duration:.12s}
-.ct-btn:focus-visible{outline:2px solid #16161a;outline-offset:3px}
-.ct-btn:after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px #ffffffe6,inset 0 -3px 8px -2px #1416281a}
+.ct-btn{--h:min(clamp(72px,calc(2.6vw + 48px),96px),calc((100vw - 36px) / 4.2));height:var(--h);padding:0 calc(var(--h) * .42) 0 8px;gap:14px;
+background:rgba(255,255,255,0.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.22);
+box-shadow:inset 0 1px rgba(255,255,255,0.22),0 14px 36px -14px rgba(0,0,0,0.75);
+transition:background-color .25s ease,border-color .25s ease,transform .2s ease;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:none}
+.ct-btn:hover{background:rgba(255,255,255,0.13);border-color:rgba(255,255,255,0.34)}
+.ct-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .ct-btn>:not(.ct-fx){position:relative;z-index:2}
-.ct-fx{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .4s cubic-bezier(.22,1,.36,1)}
-.ct-btn.is-gl .ct-fx{opacity:1}
-.ct-btn .ct-av{width:calc(var(--h) - 16px);height:calc(var(--h) - 16px);border:calc(var(--h) * .035) solid #e8eaf0;box-shadow:0 1px 3px #1416282e}
-.ct-btn .ct-lab{font:500 round(calc(var(--h) * .27),1px)/1.25 "DM Sans Variable","DM Sans",ui-sans-serif,system-ui,sans-serif;letter-spacing:-.02em;color:#101013}
-.ct-btn .ct-sub{font:400 min(16px,round(calc(var(--h) * .18),1px))/1.25 "DM Mono",ui-monospace,monospace;color:#5a5c75}
-@property --a{syntax:"<color>";inherits:true;initial-value:#fff}
-@property --b{syntax:"<color>";inherits:true;initial-value:#f3f4f7}
-.ct-tile{position:absolute;overflow:hidden;border-radius:6px;background:#111;backface-visibility:hidden}
-.ct-tile img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none}
+.ct-fx{display:none}
+.ct-btn .ct-av{width:calc(var(--h) - 16px);height:calc(var(--h) - 16px);border:2px solid rgba(255,255,255,0.28);background:rgba(20,20,26,0.78);box-shadow:0 4px 14px rgba(0,0,0,0.45)}
+.ct-btn .ct-lab{font:600 clamp(15px,calc(var(--h) * .23),22px)/1.2 "DM Sans Variable","DM Sans",ui-sans-serif,system-ui,sans-serif;letter-spacing:-.015em;color:#ffffff}
+.ct-btn .ct-sub{font:400 clamp(11px,calc(var(--h) * .15),14px)/1.25 "DM Mono",ui-monospace,monospace;color:rgba(255,255,255,0.78)}
+.ct-tile{position:absolute;overflow:hidden;border-radius:10px;background:#121216;border:1px solid rgba(255,255,255,0.08);backface-visibility:hidden}
+.ct-tile img{display:block;width:100%;height:100%;object-fit:contain;padding:8%;background:#121216;pointer-events:none;user-select:none}
 @keyframes ct-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 `;
 
@@ -269,8 +266,25 @@ export function ClosingTiles({
   const btnRef = useRef<HTMLAnchorElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
   const tileEls = useRef<(HTMLDivElement | null)[]>([]);
+  const router = useRouter();
   const [lay, setLay] = useState<Layout | null>(null);
   const [focus, setFocus] = useState(-1);
+  const [swipeProgress, setSwipeProgress] = useState(0);
+  const [swiping, setSwiping] = useState(false);
+  const swipeStartXRef = useRef(0);
+  const swipeMaxRef = useRef(1);
+  const swipeDidDragRef = useRef(false);
+  const swipePointerIdRef = useRef<number | null>(null);
+
+  const navigateCta = () => {
+    if (onCtaClick) {
+      onCtaClick();
+      return;
+    }
+    if (href && href !== "#") {
+      router.push(href);
+    }
+  };
   const live = useRef({ speed, boost, focus: -1, hot: false });
   live.current.speed = speed;
   live.current.boost = boost;
@@ -553,7 +567,7 @@ export function ClosingTiles({
             <img
               src={focused.src}
               alt={focused.title || ""}
-              className="aspect-[4/3] w-full rounded-2xl object-cover shadow-lg"
+              className="aspect-[4/3] w-full rounded-2xl bg-zinc-900/90 object-contain p-4 shadow-lg"
             />
             {(focused.title || focused.tag) && (
               <div className="space-y-1">
@@ -597,24 +611,96 @@ export function ClosingTiles({
         <a
           ref={btnRef}
           href={href}
-          onClick={(e) => {
-            if (onCtaClick) {
-              e.preventDefault();
-              onCtaClick();
+          role="slider"
+          aria-label={ctaSub}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(swipeProgress * 100)}
+          onPointerDown={(e) => {
+            const el = btnRef.current;
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const avSize = Math.max(48, rect.height - 16);
+            swipeMaxRef.current = Math.max(1, rect.width - avSize - 16);
+            swipeStartXRef.current = e.clientX;
+            swipeDidDragRef.current = false;
+            swipePointerIdRef.current = e.pointerId;
+            try {
+              el.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            setSwiping(true);
+          }}
+          onPointerMove={(e) => {
+            if (!swiping || swipePointerIdRef.current !== e.pointerId) return;
+            const dx = Math.max(0, e.clientX - swipeStartXRef.current);
+            if (dx > 8) swipeDidDragRef.current = true;
+            setSwipeProgress(Math.min(1, dx / swipeMaxRef.current));
+          }}
+          onPointerUp={(e) => {
+            if (!swiping || swipePointerIdRef.current !== e.pointerId) return;
+            const el = btnRef.current;
+            try {
+              if (el?.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            swipePointerIdRef.current = null;
+            setSwiping(false);
+            if (swipeProgress >= 0.65) {
+              setSwipeProgress(1);
+              navigateCta();
+              window.setTimeout(() => setSwipeProgress(0), 400);
+            } else {
+              setSwipeProgress(0);
             }
           }}
-          className="ct-btn relative isolate inline-flex items-center overflow-hidden rounded-full no-underline"
+          onPointerCancel={() => {
+            swipePointerIdRef.current = null;
+            setSwiping(false);
+            setSwipeProgress(0);
+          }}
+          onClick={(e) => {
+            e.preventDefault();
+            if (!swipeDidDragRef.current) {
+              navigateCta();
+            }
+          }}
+          className="ct-btn relative isolate inline-flex cursor-grab items-center overflow-hidden rounded-full no-underline active:cursor-grabbing"
         >
           <canvas ref={fxRef} className="ct-fx" aria-hidden="true" />
-          <span className="ct-av grid flex-none place-items-center overflow-hidden rounded-full" aria-hidden="true">
-            {typeof avatar === "string" ? <img src={avatar} alt="" className="size-full object-cover" /> : (avatar ?? FLOO_MARK)}
+          <span
+            className="ct-av relative z-20 grid flex-none place-items-center overflow-hidden rounded-full"
+            style={{
+              transform: `translate3d(${Math.round(swipeProgress * swipeMaxRef.current)}px, 0, 0)`,
+              transition: swiping ? "none" : "transform 260ms cubic-bezier(0.22,1,0.36,1)",
+            }}
+            aria-hidden="true"
+          >
+            {typeof avatar === "string" && avatar.trim() ? (
+              <img src={avatar} alt="" className="size-full object-contain p-1.5" />
+            ) : avatar ? (
+              avatar
+            ) : (
+              <Store className="size-6 text-white" />
+            )}
           </span>
-          <span className="grid justify-items-start gap-[calc(var(--h)*.06)] text-left">
+          <span
+            className="grid justify-items-start gap-[calc(var(--h)*.05)] text-left transition-opacity duration-150"
+            style={{ opacity: Math.max(0.2, 1 - swipeProgress * 1.1) }}
+          >
             <span className="ct-lab inline-flex items-center gap-2 whitespace-nowrap">
               {ctaLabel}
               {ctaIcon ?? <ArrowUpRight className="size-[0.95em] shrink-0" />}
             </span>
-            <span className="ct-sub whitespace-nowrap">{ctaSub}</span>
+            <span className="ct-sub inline-flex items-center gap-1 whitespace-nowrap">
+              <span>{ctaSub}</span>
+              <span className="inline-flex items-center -space-x-1.5 opacity-80">
+                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5" />
+              </span>
+            </span>
           </span>
         </a>
       </div>

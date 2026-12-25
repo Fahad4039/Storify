@@ -19,7 +19,9 @@ interface ProductShareRowProps {
   /** The product page's canonical address — what is shared. */
   url: string;
   productName: string;
+  description?: string;
   image?: string;
+  images?: string[];
   settings: ShareSettings;
   /** The page's own switches; the store's settings decide what exists. */
   networks: Record<ProductDetailShareNetwork, boolean>;
@@ -43,7 +45,9 @@ interface ProductShareRowProps {
 export function ProductShareRow({
   url,
   productName,
+  description,
   image,
+  images,
   settings,
   networks,
   tileStyle,
@@ -154,6 +158,9 @@ export function ProductShareRow({
           <ProductIsland
             island="copyLink"
             url={url}
+            productName={productName}
+            description={description}
+            images={images}
             label={tf("product.share.copyLink", "Copy link")}
             copiedLabel={tf("product.share.copied", "Link copied")}
             failedLabel={tf("common.error", "Something went wrong")}

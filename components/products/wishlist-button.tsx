@@ -80,7 +80,7 @@ export function WishlistButton({
         disabled={isLoading}
         aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
       >
-        <Heart className={cn(iconSizes[size], "transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]", inWishlist ? "scale-115 fill-rose-500 text-rose-500" : "scale-100 hover:scale-110")} />
+        <Heart className={cn(iconSizes[size], inWishlist && "fill-current")} />
       </Button>
     );
   }

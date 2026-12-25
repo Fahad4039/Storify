@@ -611,11 +611,13 @@ export async function ProductDetails({
         // as gray rounded tiles. Nothing at all — title included — when the
         // store offers no way to share.
         return (
-          <div className="hidden lg:block">
+          <div>
           <ProductShareRow
             url={shareUrl}
             productName={product.name}
+            description={product.shortDescription || product.description || ""}
             image={product.images?.[0]}
+            images={product.images ?? []}
             settings={shareSettings}
             networks={sty.shareNetworks}
             tileStyle={{
@@ -768,15 +770,19 @@ export async function ProductDetails({
                   const accordionsOnly = keys.every(
                     (key) => key === "description" || key === "details",
                   );
+                  const desktopOnlyVariants =
+                    keys.length === 1 && keys[0] === "variants";
                   const groupClassName = cn(
-                    "flex flex-col py-1.5 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
+                    desktopOnlyVariants
+                      ? "hidden xl:flex flex-col py-(--pdp-group-pad) first:pt-0 last:pb-0"
+                      : "flex flex-col py-0.5 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
                     (accordionsOnly ||
                       keys[0] === "variants" ||
                       keys[0] === "quantity-cart") &&
                       "border-0",
                   );
                   const groupStyle = {
-                    rowGap: accordionsOnly ? 0 : Math.min(sty.itemGap, 10),
+                    rowGap: accordionsOnly ? 0 : Math.min(sty.itemGap, 6),
                   };
                   if (
                     infoCardForPreorder &&

@@ -198,7 +198,7 @@ export function GlobalAmbientBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background"
+      className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[100lvh] min-h-[100dvh] w-full overflow-hidden bg-background"
     >
       <div
         className="absolute inset-0 transition-opacity duration-700 ease-out"

@@ -35,6 +35,8 @@ interface ProductFanCarouselProps {
   ribbonBadges?: Array<{ label: string; color?: string; textColor?: string }>;
   /** Public live preview URL for digital products (cycles with Reviews pill every 10s). */
   livePreviewUrl?: string;
+  /** Shows an Out of Stock badge directly on the carousel gallery when false. */
+  inStock?: boolean;
   /** Product ID for double-tap wishlist inside the carousel gallery box only. */
   productId?: string;
 }
@@ -156,12 +158,7 @@ function HangingDiscountTag({
             setBadgeIdx((prev) => (prev + 1) % badges.length);
           }
         }}
-        animate={
-          reducedMotion || !active || dragging
-            ? undefined
-            : { rotate: [-2, 2, -2] }
-        }
-        transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}
+        animate={undefined}
         style={{
           x: tagX,
           y: tagY,
@@ -208,6 +205,7 @@ export function ProductFanCarousel({
   ratingColor,
   ribbonBadges,
   livePreviewUrl,
+  inStock = true,
   productId,
 }: ProductFanCarouselProps) {
   const reducedMotion = Boolean(useReducedMotion());
@@ -264,6 +262,26 @@ export function ProductFanCarousel({
 
   const count = media.length;
   const safeIndex = count > 0 ? ((selectedIndex % count) + count) % count : 0;
+
+  // Eagerly preload adjacent gallery images so swiping between photos feels instant
+  useEffect(() => {
+    if (typeof window === "undefined" || media.length <= 1) return;
+    const total = media.length;
+    const indices = [
+      activeIndex,
+      (activeIndex + 1) % total,
+      (activeIndex - 1 + total) % total,
+      (activeIndex + 2) % total,
+    ];
+    for (const idx of indices) {
+      const m = media[idx];
+      if (m && m.type === "image" && m.url) {
+        const img = new window.Image();
+        img.decoding = "async";
+        img.src = m.url;
+      }
+    }
+  }, [activeIndex, media]);
 
   // Pause horizontal auto-play & badge animations automatically when scrolled out of viewport
   useEffect(() => {
@@ -542,7 +560,7 @@ export function ProductFanCarousel({
                   item={item}
                   kind={kind}
                   productName={productName}
-                  priority={index === 0 || isFront}
+                  priority={index === 0 || isFront || Math.abs(offset) <= 1}
                   fit={fitFor(item)}
                   padding={imagePadding >= 0 ? imagePadding : 4}
                   hoverZoom={false}
@@ -570,7 +588,18 @@ export function ProductFanCarousel({
                 />
               ) : null}
 
-              {/* BOTTOM-RIGHT: Floating Rounded Rating Pill strictly constrained inside front card bounds */}
+              {/* TOP-RIGHT: Crisp Out of Stock badge on carousel gallery when unavailable */}
+              {isFront && inStock === false ? (
+                <div
+                  aria-label="Out of Stock"
+                  className="pointer-events-none absolute right-3 top-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-600/95 px-2.5 py-1 text-[11px] font-bold tracking-tight text-white shadow-[0_6px_16px_rgba(220,38,38,0.35)] backdrop-blur-sm"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                  <span>Out of Stock</span>
+                </div>
+              ) : null}
+
+              {/* BOTTOM-RIGHT: Floating Rounded Rating Pill strictly constrained inside front card bounds (no auto-jump; tap opens reviews reliably) */}
               {isFront ? (
                 <motion.button
                   type="button"
@@ -586,24 +615,21 @@ export function ProductFanCarousel({
                     badgeDraggedRef.current = false;
                   }}
                   onDragStart={() => {
-                    badgeDraggedRef.current = true;
                     setIsDraggingRatingPill(true);
                   }}
-                  onDragEnd={() => {
+                  onDrag={(_, info) => {
+                    if (Math.hypot(info.offset.x, info.offset.y) > 8) {
+                      badgeDraggedRef.current = true;
+                    }
+                  }}
+                  onDragEnd={(_, info) => {
+                    if (Math.hypot(info.offset.x, info.offset.y) > 8) {
+                      badgeDraggedRef.current = true;
+                    }
                     setIsDraggingRatingPill(false);
                     window.setTimeout(() => {
                       badgeDraggedRef.current = false;
                     }, 120);
-                  }}
-                  animate={
-                    reducedMotion || !inView || isDraggingRatingPill
-                      ? undefined
-                      : { y: [0, -3, 0] }
-                  }
-                  transition={{
-                    duration: 3.4,
-                    repeat: Infinity,
-                    ease: "easeInOut",
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -617,12 +643,22 @@ export function ProductFanCarousel({
                         detail: { tab: "reviews" },
                       }),
                     );
+                    try {
+                      if (window.location.hash !== "#reviews") {
+                        window.history.replaceState(null, "", "#reviews");
+                      }
+                      window.dispatchEvent(new HashChangeEvent("hashchange"));
+                    } catch {
+                      // Fallback below handles scrolling
+                    }
                     window.setTimeout(() => {
-                      const el = document.getElementById("reviews");
+                      const el =
+                        document.getElementById("reviews") ??
+                        document.querySelector('[data-section-tab="reviews"]');
                       if (el) {
                         el.scrollIntoView({ behavior: "smooth", block: "start" });
                       }
-                    }, 60);
+                    }, 90);
                   }}
                   style={{ willChange: "transform", touchAction: "none" }}
                   className={cn(

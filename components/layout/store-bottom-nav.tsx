@@ -380,6 +380,27 @@ export function StoreBottomNav({
     router.push(destination);
   };
 
+  // Expose bottom nav height as a CSS var so footer & page bottoms lift cleanly
+  // above the bar on mobile when present, and stay flush when hidden/desktop.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    const applyOffset = () => {
+      const isDesktop = window.innerWidth >= 1280;
+      const offset =
+        !isDesktop && config.enabled !== false && tabItems.length > 0
+          ? "calc(4.75rem + env(safe-area-inset-bottom, 0px))"
+          : "0px";
+      root.style.setProperty("--storify-bottom-nav-offset", offset);
+    };
+    applyOffset();
+    window.addEventListener("resize", applyOffset, { passive: true });
+    return () => {
+      window.removeEventListener("resize", applyOffset);
+      root.style.setProperty("--storify-bottom-nav-offset", "0px");
+    };
+  }, [config.enabled, tabItems.length]);
+
   const navLabel = t.has("common.navigation")
     ? t("common.navigation")
     : "Main navigation";

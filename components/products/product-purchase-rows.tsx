@@ -332,7 +332,62 @@ export function PurchasePriceRow() {
             ) : null}
           </>
         )}
-        {/* Storify v3.4.1: Discount & stock badges live in the Carousel Gallery only, not duplicated below price */}
+        {vis.discountChip && discountPercentage > 0 ? (
+          <span
+            className="inline-flex shrink-0 whitespace-nowrap items-center rounded-full bg-store-sale-surface px-2 py-0.5 text-[11px] font-bold text-store-on-sale-surface sm:px-2.5 sm:py-1 sm:text-xs"
+            style={discountChipCss(sty)}
+          >
+            {tf("product.percentOff", "{percent}% OFF", {
+              percent: discountPercentage,
+            })}
+          </span>
+        ) : null}
+        {preorderPurchase || inStock ? (
+          <span
+            className={cn(
+              "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold sm:px-2.5 sm:py-1 sm:text-xs",
+              preorderPurchase
+                ? "bg-status-info text-status-on-info"
+                : "bg-status-positive text-status-on-positive",
+            )}
+            style={stockChipCss(sty, preorderPurchase ? "preorder" : "in")}
+          >
+            <span
+              className={cn(
+                "relative inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full",
+                preorderPurchase ? "bg-blue-500/20" : "bg-emerald-500/20",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn("storify-live-dot-ring absolute inset-0 rounded-full", dotColorClass)}
+              />
+              <span
+                aria-hidden="true"
+                className={cn("storify-live-dot-core relative h-1.5 w-1.5 rounded-full", dotColorClass)}
+              />
+            </span>
+            {preorderPurchase
+              ? tf("product.preorder", "Pre-order")
+              : t("product.inStock")}
+          </span>
+        ) : (
+          <span
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-600 dark:bg-red-500/20 dark:text-red-300 sm:px-2.5 sm:py-1 sm:text-xs"
+          >
+            <span className="relative inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full bg-red-500/20">
+              <span
+                aria-hidden="true"
+                className="storify-live-dot-ring absolute inset-0 rounded-full bg-red-500"
+              />
+              <span
+                aria-hidden="true"
+                className="storify-live-dot-core relative h-1.5 w-1.5 rounded-full bg-red-500"
+              />
+            </span>
+            {t("common.outOfStock")}
+          </span>
+        )}
       </AutoMarqueeLine>
       {/* What the chosen variant and quantity will earn in loyalty points; on a
           price on request there is no amount to earn from. */}
@@ -1198,6 +1253,7 @@ export function PurchaseInfoCard({
             returns: returns ? { windowDays: returns.windowDays } : null,
             finalSale: Boolean(isFinalSaleChoice),
             preorder: Boolean(preorderPurchase),
+            digital: product.productFormat === "digital",
           }}
         >
           <button
@@ -1325,6 +1381,7 @@ export function PurchaseGallery({
         ratingColor: sty.ratingColor || undefined,
         ribbonBadges,
         livePreviewUrl,
+        inStock,
         productId: String(product._id),
       }}
     />

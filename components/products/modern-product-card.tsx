@@ -1182,18 +1182,18 @@ export const ModernProductCard = memo(function ModernProductCard({
                   <Loader2 className="h-3.5 w-3.5 animate-spin sm:h-5 sm:w-5" />
                 ) : (
                   <span className="relative inline-flex items-center justify-center">
-                    {inWishlist ? (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 -m-1 rounded-full bg-rose-500/20 animate-ping [animation-iteration-count:1] [animation-duration:550ms]"
-                      />
-                    ) : null}
+                    <span
+                      aria-hidden="true"
+                      className="storify-heart-spark-left pointer-events-none absolute left-1/2 top-1/2 -ml-1 -mt-1 h-1.5 w-1.5 rounded-[2px] bg-current opacity-0"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="storify-heart-spark-right pointer-events-none absolute left-1/2 top-1/2 -ml-1 -mt-1 h-1.5 w-1.5 rounded-[2px] bg-current opacity-0"
+                    />
                     <Heart
                       className={cn(
-                        "h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:h-5 sm:w-5",
-                        inWishlist
-                          ? "scale-115 fill-rose-500 text-rose-500"
-                          : "scale-100 hover:scale-110",
+                        "storify-card-heart-icon h-4 w-4 transition-all sm:h-5 sm:w-5",
+                        inWishlist && "fill-red-500 text-red-500",
                       )}
                     />
                   </span>
