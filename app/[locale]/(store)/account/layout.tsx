@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CustomerSidebar } from "@/components/account/customer-sidebar";
+import { AccountEmbedGuard } from "@/components/account/account-embed-guard";
 import {
   countUnreadNotifications,
   getAccountProfile,
@@ -118,13 +119,16 @@ export default async function AccountLayout({ children, params }: LayoutProps) {
             the way product listings and the blog are. A card sidebar sits
             beside the content — above it on a phone — instead of the
             admin/vendor/staff dashboards' own collapsible rail. */}
+        <AccountEmbedGuard />
         <div className="container mx-auto px-4 py-6 lg:py-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-7">
-            <CustomerSidebar
-              locale={locale}
-              stats={stats}
-              showAffiliateLink={showAffiliateLink}
-            />
+            <div data-account-sidebar className="hidden lg:block">
+              <CustomerSidebar
+                locale={locale}
+                stats={stats}
+                showAffiliateLink={showAffiliateLink}
+              />
+            </div>
             <main className="min-w-0 flex-1 space-y-6">
               <EmailVerificationNotice
                 email={session.user.email}

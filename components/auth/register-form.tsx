@@ -226,7 +226,7 @@ export function RegisterOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.1] dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.14]"
           onClick={() => {
             if (oauthEnabled.google) {
               void state.handleGoogleSignIn();
@@ -247,7 +247,7 @@ export function RegisterOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.1] dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.14]"
           onClick={() => {
             if (oauthEnabled.facebook) {
               void state.handleFacebookSignIn();
@@ -268,7 +268,7 @@ export function RegisterOAuthButtons({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-center gap-2.5 rounded-xl border-border/50 bg-transparent hover:bg-foreground/[0.05]"
+          className="h-11 w-full justify-center gap-2.5 rounded-xl border-0 bg-foreground/[0.06] text-foreground shadow-none hover:bg-foreground/[0.1] dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.14]"
           onClick={() => setComingSoonProvider("Apple")}
           disabled={state.busy}
         >
@@ -302,7 +302,13 @@ export function RegisterOAuthButtons({
 /**
  * Progressive Email -> Name + Password + Confirm Password + Animated Strength Meter.
  */
-export function RegisterFields({ state }: { state: RegisterFormState }) {
+export function RegisterFields({
+  state,
+  hideBackOptionsText = false,
+}: {
+  state: RegisterFormState;
+  hideBackOptionsText?: boolean;
+}) {
   const t = useTranslations();
   const { form, isLoading, step, setStep } = state;
 
@@ -344,14 +350,16 @@ export function RegisterFields({ state }: { state: RegisterFormState }) {
               transition={{ duration: 0.2, ease: "easeOut" }}
               className="space-y-4"
             >
-              <button
-                type="button"
-                onClick={() => setStep("options")}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>All sign-up options</span>
-              </button>
+              {!hideBackOptionsText ? (
+                <button
+                  type="button"
+                  onClick={() => setStep("options")}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>All sign-up options</span>
+                </button>
+              ) : null}
 
               <FormField
                 control={form.control}
@@ -428,7 +436,7 @@ export function RegisterFields({ state }: { state: RegisterFormState }) {
                           {...field}
                           autoFocus
                           placeholder="John Doe"
-                          className="h-11 rounded-xl pl-10"
+                          className="border-0 bg-foreground/[0.05] shadow-none dark:bg-white/[0.07] h-11 rounded-xl pl-10"
                           disabled={isLoading}
                         />
                       </div>
@@ -452,7 +460,7 @@ export function RegisterFields({ state }: { state: RegisterFormState }) {
                           type={state.showPassword ? "text" : "password"}
                           autoComplete="new-password"
                           placeholder="••••••••"
-                          className="h-11 rounded-xl pl-10 pr-10"
+                          className="border-0 bg-foreground/[0.05] shadow-none dark:bg-white/[0.07] h-11 rounded-xl pl-10 pr-10"
                           disabled={isLoading}
                         />
                         <Button

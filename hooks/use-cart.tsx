@@ -140,14 +140,18 @@ export function CartProvider({
   // a dependency, so updateItem keeps one identity across cart changes; set
   // in a layout effect so it is current before any later handler runs.
   const committedItems = useRef(items);
+  const mutationSeqRef = useRef(0);
+  const inFlightMutationsRef = useRef(0);
+  const itemMutationSeqRef = useRef<Map<string, number>>(new Map());
   useLayoutEffect(() => {
     committedItems.current = items;
   }, [items]);
 
-  // Fetch cart from API
+  // Fetch cart from API (ignores stale snapshots if a newer local mutation happened)
   const loadCart = useCallback(
-    () =>
-      apiClient
+    () => {
+      const fetchSeq = mutationSeqRef.current;
+      return apiClient
         .get<{
           items?: CartItem[];
           hasShippableItems?: boolean;
@@ -158,6 +162,9 @@ export function CartProvider({
           anySellerOffersPickup?: boolean;
         }>("/api/cart")
         .then((data) => {
+          if (fetchSeq !== mutationSeqRef.current || inFlightMutationsRef.current > 0) {
+            return;
+          }
           setItems(data?.items || []);
           setHasShippableItems(data?.hasShippableItems !== false);
           setHasDigitalItems(data?.hasDigitalItems === true);
@@ -172,7 +179,8 @@ export function CartProvider({
           const refused = refusalMessage(error);
           if (refused) toast.error(refused);
         })
-        .finally(() => setIsLoading(false)),
+        .finally(() => setIsLoading(false));
+    },
     [],
   );
   // The initial load starts with `isLoading` already true; later refreshes
@@ -243,6 +251,10 @@ export function CartProvider({
     async (productId: string, quantity: number, variantId?: string) => {
       const safeQuantity = Math.max(0, quantity);
       const previousItems = committedItems.current;
+      const itemId = variantId ? `${productId}-${variantId}` : productId;
+      const seq = ++mutationSeqRef.current;
+      itemMutationSeqRef.current.set(itemId, seq);
+      inFlightMutationsRef.current += 1;
 
       setItems((currentItems) =>
         currentItems
@@ -266,16 +278,23 @@ export function CartProvider({
       );
 
       try {
-        const itemId = variantId ? `${productId}-${variantId}` : productId;
         await apiClient.put(`/api/cart/items/${itemId}`, {
           quantity: safeQuantity,
         });
-
-        await refreshCart(true);
       } catch (error) {
-        setItems(previousItems);
+        // Only rollback if no newer update for this item superseded this request
+        if (itemMutationSeqRef.current.get(itemId) === seq) {
+          setItems(previousItems);
+        }
         console.error("Failed to update item:", error);
         throw error;
+      } finally {
+        inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
+        // Reconcile after every overlapping quantity request has settled.
+        // The newest request can finish before an older one.
+        if (inFlightMutationsRef.current === 0) {
+          void refreshCart(true);
+        }
       }
     },
     [refreshCart]

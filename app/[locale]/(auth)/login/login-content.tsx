@@ -141,7 +141,7 @@ function LoginContent({ oauthEnabled, demoCredentials }: LoginPageProps) {
           <p className="text-center text-xs uppercase text-muted-foreground">
             {t("auth.noAccount")}
           </p>
-          <Button variant="outline" className="w-full" asChild>
+          <Button variant="secondary" className="h-11 w-full rounded-xl border-0 bg-foreground/[0.08] font-semibold text-foreground shadow-none hover:bg-foreground/[0.13] dark:bg-white/10 dark:text-white dark:hover:bg-white/15" asChild>
             {/* Keep the return-to target across the switch to sign-up, so a
                 guest who registers instead still lands where they meant to. */}
             <Link

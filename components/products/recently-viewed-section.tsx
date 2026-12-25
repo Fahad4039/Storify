@@ -11,6 +11,7 @@ import {
   subscribeRecentlyViewed,
 } from "@/lib/products/recently-viewed";
 import { useAutoScrollRail } from "@/hooks/use-auto-scroll-rail";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { cn } from "@/lib/utils";
 
 interface RecentlyViewedSectionProps {
@@ -48,10 +49,8 @@ export function RecentlyViewedSection({
 
   return (
     <section className={cn("container mx-auto mt-6 px-4 pb-2", className)}>
-      <div className="mb-3 flex items-center justify-center sm:mb-5">
-        <h2 className="text-center text-xl font-semibold tracking-tight text-foreground">
-          {title}
-        </h2>
+      <div className="mb-3 sm:mb-5">
+        <ElectronicsSectionHeading title={title} />
       </div>
       <div
         ref={scrollerRef}

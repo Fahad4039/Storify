@@ -2,8 +2,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   GALLERY_STACK_CLASS,
   MEDIA_FRAME_CLASS,
-  THUMBNAIL_ROW_CLASS,
-  THUMBNAIL_TILE_CLASS,
 } from "@/components/products/gallery-layout";
 import { cn } from "@/lib/utils";
 import {
@@ -19,13 +17,18 @@ export function ProductDetailsSkeleton() {
   return (
     <div className="space-y-14" aria-hidden="true">
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-10 xl:gap-12">
-        {/* Gallery — sticky on lg, matches ProductImageGallery */}
+        {/* Gallery — matches CarouselGallery (ProductFanCarousel) 3D fan card box */}
         <div className="lg:sticky lg:top-[calc(var(--storefront-header-height,4rem)+1.5rem)] lg:self-start">
           <div className={GALLERY_STACK_CLASS}>
-            <Skeleton className={cn(MEDIA_FRAME_CLASS, "rounded-lg")} />
-            <div className={THUMBNAIL_ROW_CLASS}>
+            <div className="relative mx-auto flex w-full max-w-[420px] items-center justify-center py-2">
+              <Skeleton className="pointer-events-none absolute left-2 top-6 bottom-6 w-[74%] -rotate-3 rounded-3xl opacity-45" />
+              <Skeleton className="pointer-events-none absolute right-2 top-6 bottom-6 w-[74%] rotate-3 rounded-3xl opacity-45" />
+              <Skeleton className={cn(MEDIA_FRAME_CLASS, "relative z-10 aspect-square w-[86%] rounded-3xl shadow-sm")} />
+              <Skeleton className="absolute right-4 -bottom-1 z-20 h-7 w-24 rounded-full" />
+            </div>
+            <div className="mt-2 flex items-center justify-center gap-1.5">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className={THUMBNAIL_TILE_CLASS} />
+                <Skeleton key={i} className={cn("h-1.5 rounded-full", i === 0 ? "w-5" : "w-1.5")} />
               ))}
             </div>
           </div>

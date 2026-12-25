@@ -1,20 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Info } from "lucide-react";
+import { HelpCircle } from "lucide-react";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 /**
- * A small (i) beside a figure, for the sentence that explains it.
- *
- * Explanations printed under every row made a balance sheet read like a
- * manual; this keeps them one hover, focus or tap away. A tap toggles it,
- * because a touch screen has no hover to open a tooltip with.
+ * Stable click/tap hint popover (`?` / info trigger).
+ * Uses Radix Popover instead of Tooltip so mobile taps open cleanly and stay
+ * open until tapped again or tapped outside — never flickering or closing on release.
  */
 export function InfoTip({
   text,
@@ -25,27 +23,32 @@ export function InfoTip({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
         <button
           type="button"
           aria-label={text}
+          aria-expanded={open}
           onClick={(event) => {
-            // Radix closes a tooltip on click; a tap should open it instead.
-            event.preventDefault();
-            setOpen((current) => !current);
+            event.stopPropagation();
           }}
           className={cn(
-            "inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground/75 transition-colors hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             className,
           )}
         >
-          <Info aria-hidden="true" className="size-3.5" />
+          <HelpCircle aria-hidden="true" className="size-3.5" />
         </button>
-      </TooltipTrigger>
-      <TooltipContent sideOffset={6} className="max-w-xs text-pretty">
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="center"
+        sideOffset={8}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        className="z-[110] w-auto max-w-[260px] rounded-xl border border-border/60 bg-popover/95 px-3 py-2 text-xs leading-relaxed text-popover-foreground shadow-lg backdrop-blur-md"
+      >
         {text}
-      </TooltipContent>
-    </Tooltip>
+      </PopoverContent>
+    </Popover>
   );
 }

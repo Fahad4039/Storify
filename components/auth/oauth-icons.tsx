@@ -1,7 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
-
 // Brand icons for the OAuth sign-in buttons, shared by login and register.
 
 export function GoogleIcon({ className }: { className?: string }) {
@@ -79,14 +77,6 @@ export function OAuthComingSoonPopup({
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-xs rounded-2xl border border-border/60 bg-background p-5 text-center shadow-xl animate-in zoom-in-95 duration-150"
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground transition hover:text-foreground active:scale-95"
-        >
-          <X className="h-4 w-4" />
-        </button>
         <p className="text-base font-bold text-foreground">Coming soon</p>
         <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
           Continue with {provider} will be available soon. Please use email and password for now.

@@ -378,7 +378,15 @@ export function StoreBottomNav({
       return;
     }
     if (selected.action === "account" && !isLoading && !isAuthenticated && !dashboardHref) {
-      setIsAccountOpen(!isAccountOpen);
+      window.dispatchEvent(
+        new CustomEvent("storify:open-auth-sheet", {
+          detail: {
+            mode: "choose",
+            redirectTo: accountPath,
+            reason: "account",
+          },
+        }),
+      );
       return;
     }
 

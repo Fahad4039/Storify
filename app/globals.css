@@ -2706,6 +2706,37 @@ body {
   will-change: transform;
 }
 
+.storify-footer-ticker-combined {
+  animation: storify-footer-ticker 48s linear infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+
+.storify-footer-ticker-combined:hover {
+  animation-play-state: paused;
+}
+
+/* Storify v3.4.5: Instant 2D touch response & GPU compositor hints */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Clean embedded mode for Account bottom-sheet popups */
+html[data-account-embed="true"] [data-store-chrome],
+html[data-account-embed="true"] [data-account-sidebar],
+html[data-account-embed="true"] footer {
+  display: none !important;
+}
+
+html[data-account-embed="true"] main {
+  min-height: 0 !important;
+  padding-bottom: 1.5rem;
+}
+
 .storify-payment-transparent svg {
   background: transparent !important;
 }

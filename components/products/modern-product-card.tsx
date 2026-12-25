@@ -475,73 +475,27 @@ function RotatingCardMeta({
   items: string[];
   style?: CSSProperties;
 }) {
-  const [index, setIndex] = useState(0);
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
-  const didSwipe = useRef(false);
-
-  useEffect(() => {
-    setIndex(0);
-  }, [items.join("|")]);
-
-  useEffect(() => {
-    if (items.length <= 1) return;
-    const id = window.setInterval(() => {
-      setIndex((prev) => (prev + 1) % items.length);
-    }, 10000);
-    return () => window.clearInterval(id);
-  }, [items.length]);
-
   if (items.length === 0) return null;
-  const current = items[index % items.length] ?? items[0];
-
-  const advance = (dir: 1 | -1 = 1) => {
-    if (items.length <= 1) return;
-    setIndex((prev) => (prev + dir + items.length) % items.length);
-  };
 
   return (
     <div
-      onPointerDown={(e) => {
-        if (items.length <= 1) return;
-        swipeStart.current = { x: e.clientX, y: e.clientY };
-        didSwipe.current = false;
-      }}
-      onPointerMove={(e) => {
-        if (!swipeStart.current || didSwipe.current) return;
-        const dx = e.clientX - swipeStart.current.x;
-        const dy = e.clientY - swipeStart.current.y;
-        // Never intercept vertical page scrolling; only horizontal flick cycles meta text
-        if (Math.abs(dy) > Math.abs(dx)) {
-          swipeStart.current = null;
-          return;
-        }
-        if (Math.abs(dx) >= 18) {
-          didSwipe.current = true;
-          advance(dx < 0 ? 1 : -1);
-        }
-      }}
-      onPointerUp={() => {
-        swipeStart.current = null;
-      }}
-      onPointerCancel={() => {
-        swipeStart.current = null;
-      }}
-      onClick={(e) => {
-        if (didSwipe.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          didSwipe.current = false;
-        }
-      }}
-      className="touch-pan-y select-none py-0.5"
+      className="flex w-full items-center gap-1.5 overflow-x-auto overflow-y-hidden py-0.5 whitespace-nowrap [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={{ touchAction: "pan-x pan-y", WebkitOverflowScrolling: "touch" }}
     >
-      <p
-        key={`${index}-${current}`}
-        className="truncate px-0.5 text-xs leading-snug text-muted-foreground transition-all duration-300 animate-in fade-in slide-in-from-bottom-1 sm:text-[13px]"
-        style={style}
-      >
-        {current}
-      </p>
+      {items.map((item, idx) => (
+        <span
+          key={`${idx}-${item}`}
+          className="inline-flex shrink-0 items-center gap-1.5 text-xs leading-snug text-muted-foreground sm:text-[13px]"
+          style={style}
+        >
+          {idx > 0 ? (
+            <span aria-hidden="true" className="opacity-35">
+              ·
+            </span>
+          ) : null}
+          <span>{item}</span>
+        </span>
+      ))}
     </div>
   );
 }

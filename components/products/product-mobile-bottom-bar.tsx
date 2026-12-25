@@ -1133,17 +1133,17 @@ export function ProductMobileBottomBar() {
     const maxScroll = el ? Math.max(0, el.scrollWidth - el.clientWidth) : 0;
 
     if (activeStep?.kind === "option" && el && maxScroll > 8) {
-      // Wait 1.4s so user reads the start, then glide smoothly across all options, then advance step
+      // Wait 3.2s so user reads the start, glide slowly, then wait ~4.5s before next step (~8-10s total)
       startDelayId = window.setTimeout(() => {
         if (cancelled || userTouchedStepsRef.current || isInteracting) {
-          scheduleNextStep(3800);
+          scheduleNextStep(8500);
           return;
         }
-        const duration = Math.min(5200, Math.max(2000, maxScroll * 16));
+        const duration = Math.min(7200, Math.max(3600, maxScroll * 24));
         const startTime = performance.now();
         const tick = (now: number) => {
           if (cancelled || userTouchedStepsRef.current || isInteracting) {
-            scheduleNextStep(3200);
+            scheduleNextStep(8000);
             return;
           }
           const t = Math.min(1, (now - startTime) / duration);
@@ -1153,13 +1153,13 @@ export function ProductMobileBottomBar() {
           if (t < 1) {
             rafId = window.requestAnimationFrame(tick);
           } else {
-            scheduleNextStep(1100);
+            scheduleNextStep(4500);
           }
         };
         rafId = window.requestAnimationFrame(tick);
-      }, 1400);
+      }, 3200);
     } else {
-      scheduleNextStep(3800);
+      scheduleNextStep(8500);
     }
 
     return () => {
