@@ -268,10 +268,10 @@ export function ProductFanCarousel({
     if (typeof window === "undefined" || media.length <= 1) return;
     const total = media.length;
     const indices = [
-      activeIndex,
-      (activeIndex + 1) % total,
-      (activeIndex - 1 + total) % total,
-      (activeIndex + 2) % total,
+      safeIndex,
+      (safeIndex + 1) % total,
+      (safeIndex - 1 + total) % total,
+      (safeIndex + 2) % total,
     ];
     for (const idx of indices) {
       const m = media[idx];
@@ -281,7 +281,7 @@ export function ProductFanCarousel({
         img.src = m.url;
       }
     }
-  }, [activeIndex, media]);
+  }, [safeIndex, media]);
 
   // Pause horizontal auto-play & badge animations automatically when scrolled out of viewport
   useEffect(() => {
