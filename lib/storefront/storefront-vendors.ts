@@ -382,6 +382,58 @@ export async function getVendorUnitsSoldMap(
   return sold;
 }
 
+/**
+ * Real-time delivered sales revenue per vendor (sum of delivered sub-order subtotals).
+ */
+export async function getVendorRevenueMap(
+  vendorIds: unknown[],
+): Promise<Map<string, number>> {
+  const revenue = new Map<string, number>();
+  if (vendorIds.length === 0) return revenue;
+
+  const rows = await Order.aggregate<{ _id: unknown; totalSales: number }>([
+    {
+      $match: {
+        subOrders: {
+          $elemMatch: {
+            vendorId: { $in: vendorIds },
+            status: ORDER_STATUS.DELIVERED,
+          },
+        },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        "subOrders.vendorId": 1,
+        "subOrders.status": 1,
+        "subOrders.subtotal": 1,
+      },
+    },
+    { $unwind: "$subOrders" },
+    {
+      $match: {
+        "subOrders.vendorId": { $in: vendorIds },
+        "subOrders.status": ORDER_STATUS.DELIVERED,
+      },
+    },
+    {
+      $group: {
+        _id: "$subOrders.vendorId",
+        totalSales: { $sum: { $ifNull: ["$subOrders.subtotal", 0] } },
+      },
+    },
+  ]);
+
+  for (const row of rows) {
+    if (typeof row.totalSales === "number" && Number.isFinite(row.totalSales)) {
+      revenue.set(String(row._id), Math.max(0, row.totalSales));
+    }
+  }
+
+  return revenue;
+}
+
 export const getStorefrontVendorBySlug = unstable_cache(
   async (slug: string): Promise<StorefrontVendor | null> => {
     await connectDB();

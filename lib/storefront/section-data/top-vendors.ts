@@ -10,11 +10,12 @@ import { withFallback } from "@/lib/storefront/cached-read";
 import type { TopVendorSource } from "@/lib/storefront/sections/top-vendors";
 import {
   EMPTY_VENDOR_REVIEW_STATS,
+  getVendorRevenueMap,
   getVendorReviewStatsMap,
   getVendorUnitsSoldMap,
 } from "@/lib/storefront/storefront-vendors";
 import { getExternalVendorFilter } from "@/lib/vendors/multi-vendor";
-import { Product, Vendor, VendorFollow } from "@/models";
+import { Category, Product, Vendor, VendorFollow } from "@/models";
 
 /** One store in the Top Vendors row. */
 export interface TopVendorCard {
@@ -24,11 +25,17 @@ export interface TopVendorCard {
   tagline: string;
   logo: string;
   banner: string;
+  /** Admin-awarded verification badge status. */
+  verified: boolean;
   /** Mean of approved product reviews; 0 when the store has none yet. */
   rating: number;
   reviewCount: number;
   /** Units in delivered sub-orders. */
   unitsSold: number;
+  /** Real-time delivered sales revenue for this store. */
+  totalSalesRevenue: number;
+  /** Two purpose/category tags derived from store products or spec keywords. */
+  tags: [string, string];
   /** Number of shoppers following this store. */
   followerCount?: number;
   priceTier: string;
@@ -41,35 +48,43 @@ interface VendorCandidate {
   description?: string;
   logo?: string;
   banner?: string;
+  verified?: boolean;
 }
 
-/**
- * Upper bound on how many vendors are ranked. Ranking happens in JS because the
- * ordering keys (rating, units sold) are aggregated, not stored, so the work has
- * to stay bounded on a page this hot.
- */
 const CANDIDATE_POOL_CAP = 60;
 
-const CANDIDATE_FIELDS = "storeName slug description logo banner createdAt";
+const CANDIDATE_FIELDS =
+  "storeName slug description logo banner verified createdAt";
 
-/** Ranked orders. Candidates arrive newest-first, so ties keep that order. */
+const FALLBACK_STORE_TAGS: [string, string] = ["Featured Store", "Storefront"];
+
+function buildStoreTags(
+  categoryNames: string[],
+): [string, string] {
+  const cleanedCategories = categoryNames
+    .map((c) => c.trim())
+    .filter((c) => c.length >= 2 && c.length <= 22);
+
+  if (cleanedCategories.length >= 2) {
+    return [cleanedCategories[0], cleanedCategories[1]];
+  }
+
+  if (cleanedCategories.length === 1) {
+    return [cleanedCategories[0], FALLBACK_STORE_TAGS[1]];
+  }
+
+  return FALLBACK_STORE_TAGS;
+}
+
 const RANKINGS: Record<
   Exclude<TopVendorSource, "manual">,
   ((a: TopVendorCard, b: TopVendorCard) => number) | null
 > = {
-  // Ties fall back to newest-first, so a brand-new store is not buried forever.
   topRated: (a, b) => b.rating - a.rating || b.unitsSold - a.unitsSold,
   bestSelling: (a, b) => b.unitsSold - a.unitsSold || b.rating - a.rating,
-  // Already in creation order.
   newest: null,
 };
 
-/**
- * Price band shown on a vendor card, in the store's own currency.
- *
- * "$$$" reads as a price band, but "UShUShUSh" does not — so only
- * single-character symbols are repeated; longer ones take "+" marks instead.
- */
 function priceTier(
   avgPrice: number | null | undefined,
   symbol: string,
@@ -86,11 +101,6 @@ function priceTier(
     : `${symbol}${"+".repeat(level - 1)}`;
 }
 
-/**
- * The stores to rank: a pool wider than `limit`, because "top" is decided on
- * derived figures that no column holds. Bounded so the home page never
- * aggregates over an unbounded vendor list.
- */
 function findRankCandidates(limit: number) {
   return Vendor.find({
     ...getExternalVendorFilter(),
@@ -102,7 +112,6 @@ function findRankCandidates(limit: number) {
     .lean<VendorCandidate[]>();
 }
 
-/** The merchant's picks that are still approved, in the order picked. */
 async function findPickedVendors(ids: string[]): Promise<VendorCandidate[]> {
   const valid = ids.filter((id) => mongoose.isValidObjectId(id));
   if (valid.length === 0) return [];
@@ -117,19 +126,6 @@ async function findPickedVendors(ids: string[]): Promise<VendorCandidate[]> {
   return valid.flatMap((id) => byId.get(id) ?? []);
 }
 
-/**
- * The Top Vendors row: approved sellers — ranked (best rated, best selling
- * or newest) or the merchant's picks in their order — optionally without
- * stores that have nothing on sale. Empty on a single-seller store.
- *
- * The defaults are the row as it always read (best rated first, then best
- * selling), so `readTopVendors(limit)` — the shopper app's home block —
- * answers exactly what it did.
- *
- * Primitive arguments: they are the cache key, so the picks travel as one
- * comma-joined string rather than an array. A failed read throws;
- * `fetchTopVendors` is the storefront's reader, which answers an empty row.
- */
 export const readTopVendors = unstable_cache(
   async (
     limit: number,
@@ -142,9 +138,6 @@ export const readTopVendors = unstable_cache(
     const enabled = await isStorefrontMultiVendorEnabled();
     if (!enabled) return [];
 
-    // Cached alongside the cards and invalidated by CACHE_TAGS.settings, so
-    // switching the store currency refreshes the bands with it. The throwing
-    // read: a fallback currency would be kept in this entry as the store's.
     const storeCurrency = await readStoreCurrency();
     const currencySymbol = storeCurrency.symbol || storeCurrency.code;
 
@@ -157,36 +150,60 @@ export const readTopVendors = unstable_cache(
 
     const vendorIds = candidates.map((v) => v._id);
 
-    const [aggregates, reviewStats, unitsSold, followerAgg] = await Promise.all([
-      Product.aggregate<{
-        _id: mongoose.Types.ObjectId;
-        avgPrice: number;
-        productCount: number;
-      }>([
-        {
-          $match: {
-            vendorId: { $in: vendorIds },
-            status: PRODUCT_STATUS.ACTIVE,
+    const [aggregates, reviewStats, unitsSold, revenueMap, followerAgg] =
+      await Promise.all([
+        Product.aggregate<{
+          _id: mongoose.Types.ObjectId;
+          avgPrice: number;
+          productCount: number;
+          categoryIds: mongoose.Types.ObjectId[];
+        }>([
+          {
+            $match: {
+              vendorId: { $in: vendorIds },
+              status: PRODUCT_STATUS.ACTIVE,
+            },
           },
-        },
-        {
-          $group: {
-            _id: "$vendorId",
-            avgPrice: { $avg: "$price" },
-            productCount: { $sum: 1 },
+          {
+            $group: {
+              _id: "$vendorId",
+              avgPrice: { $avg: "$price" },
+              productCount: { $sum: 1 },
+              categoryIds: { $addToSet: "$category" },
+            },
           },
-        },
-      ]),
-      // Shared with the vendor storefront page, so a store's rating reads the
-      // same in both places. `Vendor.rating` and `Vendor.totalSales` are not
-      // used: nothing writes them, so every card used to show 0.0 and no sales.
-      getVendorReviewStatsMap(vendorIds),
-      getVendorUnitsSoldMap(vendorIds),
-      VendorFollow.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
-        { $match: { vendorId: { $in: vendorIds } } },
-        { $group: { _id: "$vendorId", count: { $sum: 1 } } },
-      ]),
-    ]);
+        ]),
+        getVendorReviewStatsMap(vendorIds),
+        getVendorUnitsSoldMap(vendorIds),
+        getVendorRevenueMap(vendorIds),
+        VendorFollow.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+          { $match: { vendorId: { $in: vendorIds } } },
+          { $group: { _id: "$vendorId", count: { $sum: 1 } } },
+        ]),
+      ]);
+
+    const allCategoryIds = Array.from(
+      new Set(
+        aggregates.flatMap((item) =>
+          (item.categoryIds || [])
+            .filter(Boolean)
+            .map((id) => String(id)),
+        ),
+      ),
+    ).filter((id) => mongoose.isValidObjectId(id));
+
+    const categoryRows =
+      allCategoryIds.length > 0
+        ? await Category.find({ _id: { $in: allCategoryIds } })
+            .select("name")
+            .lean<Array<{ _id: mongoose.Types.ObjectId; name?: string }>>()
+        : [];
+    const categoryNameMap = new Map(
+      categoryRows
+        .filter((c) => typeof c.name === "string" && c.name.trim())
+        .map((c) => [String(c._id), c.name!.trim()]),
+    );
+
     const followerMap = new Map<string, number>();
     for (const row of followerAgg) {
       followerMap.set(String(row._id), row.count);
@@ -194,12 +211,16 @@ export const readTopVendors = unstable_cache(
 
     const aggregateMap = new Map<
       string,
-      { avgPrice: number; productCount: number }
+      { avgPrice: number; productCount: number; categoryNames: string[] }
     >();
     for (const item of aggregates) {
+      const names = (item.categoryIds || [])
+        .map((id) => categoryNameMap.get(String(id)))
+        .filter((name): name is string => Boolean(name));
       aggregateMap.set(String(item._id), {
         avgPrice: item.avgPrice,
         productCount: item.productCount,
+        categoryNames: names,
       });
     }
 
@@ -221,15 +242,17 @@ export const readTopVendors = unstable_cache(
           tagline: vendor.description?.trim() || "",
           logo: vendor.logo || "",
           banner: vendor.banner || "",
+          verified: Boolean(vendor.verified),
           rating: reviews.rating,
           reviewCount: reviews.reviewCount,
           unitsSold: unitsSold.get(key) ?? 0,
+          totalSalesRevenue: revenueMap.get(key) ?? 0,
+          tags: buildStoreTags(stats?.categoryNames ?? []),
           followerCount: followerMap.get(key) ?? 0,
           priceTier: priceTier(stats?.avgPrice, currencySymbol),
         };
       });
 
-    // Picks keep the merchant's order, and every one of them shows.
     if (manual) return cards;
 
     const ranking = RANKINGS[source];

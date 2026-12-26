@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Home,
   Plus,
-  Star,
   Store,
 } from "lucide-react";
 import Link from "@/components/language/link";
@@ -330,6 +329,9 @@ export async function ProductDetails({
   const hasChatRow = minimalGroups.some((items) =>
     items.some((item) => item.key === "chat"),
   );
+  const showRating = minimalGroups.some((items) =>
+    items.some((item) => item.key === "rating"),
+  );
   /**
    * The gallery's bleeds. A max content width puts the page in a narrower
    * box than the one the inset measures, so the left bleed stands down there
@@ -541,59 +543,17 @@ export async function ProductDetails({
           <div className="hidden lg:block">{soldBy}</div>
         ) : null;
       }
-      case "rating": {
-        const starStyle = sty.ratingColor
-          ? { color: sty.ratingColor, fill: sty.ratingColor }
-          : undefined;
-        return (
-          <div className="hidden flex-wrap items-center gap-2 lg:flex">
-            {vis.ratingMinimized ? (
-              <span className="flex items-center gap-1.5">
-                <Star
-                  className="h-4 w-4 fill-current text-(--store-rating,#a86500)"
-                  style={starStyle}
-                />
-                <span className="text-sm font-semibold text-foreground">
-                  {product.rating.toFixed(1)}
-                </span>
-              </span>
-            ) : (
-              <div className="flex items-center">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Star
-                    key={`minimal-rating-star-${index}`}
-                    className={cn(
-                      "h-4 w-4",
-                      index < Math.round(product.rating)
-                        ? "fill-current text-(--store-rating,#a86500)"
-                        : "fill-muted-foreground text-muted-foreground opacity-30",
-                    )}
-                    style={
-                      index < Math.round(product.rating) ? starStyle : undefined
-                    }
-                  />
-                ))}
-              </div>
-            )}
-            {vis.ratingCount ? (
-              sectionTargets.reviews ? (
-                <Link
-                  href="#reviews"
-                  className="relative text-xs font-medium text-store-link before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:text-foreground"
-                >
-                  ({product.reviewCount})
-                </Link>
-              ) : (
-                <span className="text-xs font-medium text-muted-foreground">
-                  ({product.reviewCount})
-                </span>
-              )
-            ) : null}
-          </div>
-        );
-      }
+      case "rating":
+        // Rendered alongside the pinned React Bits Advent Gift Box directly above the Pricing row.
+        return null;
       case "price":
-        return <ProductIsland island="price" />;
+        return (
+          <ProductIsland
+            island="price"
+            showRating={showRating}
+            hasReviewsTarget={sectionTargets.reviews}
+          />
+        );
       case "variants":
         return hasOptions ? <ProductIsland island="variants" /> : null;
       case "quantity-cart":

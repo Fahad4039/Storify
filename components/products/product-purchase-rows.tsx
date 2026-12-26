@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  Star,
   Store,
   Truck,
 } from "lucide-react";
@@ -43,6 +44,7 @@ import { ProductImageGallery } from "./product-image-gallery";
 import { ProductMobileBottomBar } from "./product-mobile-bottom-bar";
 import { OptionValueSelector } from "./option-value-selector";
 import { AutoMarqueeLine } from "./auto-marquee-line";
+import { AdventGiftBox } from "./advent-gift-box";
 import { AnimatedPrice, AnimatedStrikethroughPrice } from "@/components/ui/animated-price";
 import {
   isSizeOptionName,
@@ -261,7 +263,13 @@ export function QuantityStepper({ compact = false }: { compact?: boolean }) {
 }
 
 /** Price, compare-at, discount and stock chips, and the lines under them. */
-export function PurchasePriceRow() {
+export function PurchasePriceRow({
+  showRating,
+  hasReviewsTarget,
+}: {
+  showRating: boolean;
+  hasReviewsTarget: boolean;
+}) {
   const {
     product,
     locale,
@@ -295,8 +303,65 @@ export function PurchasePriceRow() {
       ? "bg-emerald-500"
       : "bg-red-500";
 
+  const productRating = typeof product.rating === "number" ? product.rating : 0;
+  const productReviewCount =
+    typeof product.reviewCount === "number" ? product.reviewCount : 0;
+  const ratingStyle = sty.ratingColor
+    ? { color: sty.ratingColor, fill: sty.ratingColor }
+    : undefined;
+
   return (
     <div className="space-y-2 lg:space-y-2.5">
+      {/* Reviews Stars + Pinned React Bits Advent Gift Box right above Pricing row (Storify v3.3.4) */}
+      <div className="flex items-center justify-between gap-2 pb-0.5">
+        {showRating ? (
+          <div className="flex items-center gap-1.5">
+            {vis.ratingMinimized ? (
+              <span className="flex items-center gap-1.5">
+                <Star
+                  className="h-4 w-4 fill-current text-(--store-rating,#a86500)"
+                  style={ratingStyle}
+                />
+                <span className="text-sm font-semibold text-foreground">
+                  {productRating.toFixed(1)}
+                </span>
+              </span>
+            ) : (
+              <div className="flex items-center">
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <Star
+                    key={`pdp-price-star-${index}`}
+                    className={cn(
+                      "h-3.5 w-3.5 sm:h-4 sm:w-4",
+                      index < Math.round(productRating)
+                        ? "fill-current text-(--store-rating,#a86500)"
+                        : "fill-muted-foreground text-muted-foreground opacity-30",
+                    )}
+                    style={
+                      index < Math.round(productRating) ? ratingStyle : undefined
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            {vis.ratingCount ? (
+              hasReviewsTarget ? (
+                <Link
+                  href="#reviews"
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  ({productReviewCount})
+                </Link>
+              ) : (
+                <span className="text-xs font-medium text-muted-foreground">
+                  ({productReviewCount})
+                </span>
+              )
+            ) : null}
+          </div>
+        ) : null}
+        <AdventGiftBox locale={locale} className="shrink-0" />
+      </div>
       <AutoMarqueeLine
         pauseSeconds={5}
         speedPxPerSec={30}
@@ -325,7 +390,7 @@ export function PurchasePriceRow() {
               <AnimatedStrikethroughPrice
                 amount={displayedComparePrice}
                 format={formatDisplayPrice}
-                className="shrink-0 whitespace-nowrap text-xl font-bold tracking-tight text-muted-foreground/80 sm:text-2xl"
+                className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-muted-foreground/50 opacity-50 sm:text-lg"
                 style={typographyCss(typo.discounted)}
               />
             ) : null}
@@ -407,7 +472,7 @@ export function PurchasePriceRow() {
       ) : null}
       {quantityUnavailableText ? (
         <p
-          className="text-sm font-medium text-status-on-warning"
+          className="w-full text-center text-sm font-medium text-status-on-warning"
           style={sty.lowStockColor ? { color: sty.lowStockColor } : undefined}
         >
           {quantityUnavailableText}
@@ -417,7 +482,7 @@ export function PurchasePriceRow() {
       currentStock > 0 &&
       currentStock < 10 ? (
         <p
-          className="text-sm font-medium text-status-on-warning"
+          className="w-full text-center text-sm font-medium text-status-on-warning"
           style={sty.lowStockColor ? { color: sty.lowStockColor } : undefined}
         >
           {tf("product.lowStock", "Only {count} left in stock", {

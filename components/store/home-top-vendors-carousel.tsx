@@ -10,19 +10,26 @@ import {
   type CSSProperties,
 } from "react";
 import {
-  ArrowUpRight,
+  AlertCircle,
+  BadgeCheck,
+  Bookmark,
   ChevronLeft,
   ChevronRight,
-  Heart,
+  Share2,
   Star,
   Store,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { useAutoScrollRail } from "@/hooks/use-auto-scroll-rail";
 import { Button } from "@/components/ui/button";
 import { AppImage } from "@/components/ui/app-image";
+import { SpotlightCard } from "@/components/ui/spotlight-card";
+import { StorifyShareSheet } from "@/components/store/storify-share-sheet";
+import { StorefrontChatButton } from "@/components/chat/storefront-chat-button";
+import { useAuth } from "@/hooks/use-auth";
+import { useSavedStores } from "@/hooks/use-saved-stores";
+import { useCurrency } from "@/providers/currency-provider";
 import { type Locale } from "@/config/i18n.config";
-import { readableForegroundColor } from "@/lib/site-config/appearance-colors";
 import type { TopVendorCard } from "@/lib/storefront/section-data/top-vendors";
 import type { TopVendorsDisplay } from "@/lib/storefront/sections/top-vendors";
 
@@ -48,16 +55,10 @@ interface HomeTopVendorsCarouselProps {
   className?: string;
 }
 
-const CARD_STYLE_CLASS: Record<TopVendorsDisplay["cardStyle"], string> = {
-  bordered: "border border-border/40 hover:shadow-md",
-  shadow: "border border-transparent shadow-md hover:shadow-lg",
-  flat: "border border-transparent",
-};
-
 function formatCount(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "0";
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return value.toLocaleString();
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
   return String(value);
 }
 
@@ -66,11 +67,6 @@ function formatRating(value: number): string {
   return value.toFixed(1);
 }
 
-/**
- * Column counts as CSS variables: tablets never take more than three cards
- * a row, desktops take the merchant's count. The carousel turns them into
- * card widths, the grid into tracks, so one setting drives both layouts.
- */
 function columnVars(columns: number): CSSProperties {
   return {
     "--tv-cols-md": Math.min(3, columns),
@@ -82,7 +78,9 @@ export function HomeTopVendorsCarousel(props: HomeTopVendorsCarouselProps) {
   return <LegacyTopVendorsGrid {...props} />;
 }
 
-// Preserved & upgraded VendorCard (rounded, glassy, Followers instead of Price)
+/**
+ * Upgraded React Bits Spotlight Store Cards (Storify v3.3.4)
+ */
 export function LegacyTopVendorsGrid({
   locale,
   title,
@@ -97,6 +95,14 @@ export function LegacyTopVendorsGrid({
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const isCarousel = display.layout === "carousel";
+  const { user } = useAuth();
+  const { isSynced, syncFromServer } = useSavedStores();
+
+  useEffect(() => {
+    if (user && !isSynced) {
+      void syncFromServer();
+    }
+  }, [user, isSynced, syncFromServer]);
 
   const updateScrollState = useCallback(() => {
     const el = scrollerRef.current;
@@ -159,8 +165,6 @@ export function LegacyTopVendorsGrid({
                 {viewAll.label}
               </Link>
             ) : null}
-            {/* Pointer-only, like the other home rails. A grid has nothing
-                to scroll, so it has no arrows at all. */}
             {isCarousel ? (
               <div className="hidden items-center gap-2 [@media(hover:hover)]:flex">
                 <Button
@@ -194,28 +198,21 @@ export function LegacyTopVendorsGrid({
           <div
             ref={scrollerRef}
             style={columnVars(display.desktopColumns)}
-            className="mt-4 flex gap-3 overflow-x-auto pb-2 scroll-smooth sm:mt-8 sm:gap-5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="mt-4 flex gap-3.5 overflow-x-auto pb-2 scroll-smooth sm:mt-8 sm:gap-5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {vendors.map((vendor) => (
               <div
                 key={vendor.id}
-                // Each width leaves room for the gaps between the cards in
-                // view (1.25rem from sm up), so N cards fill the row exactly.
-                className="shrink-0 basis-[60%] sm:basis-[calc((100%_-_1.25rem)/2)] md:basis-[calc((100%_-_(var(--tv-cols-md)_-_1)*1.25rem)/var(--tv-cols-md))] lg:basis-[calc((100%_-_(var(--tv-cols-lg)_-_1)*1.25rem)/var(--tv-cols-lg))]"
+                className="shrink-0 basis-[78%] sm:basis-[calc((100%_-_1.25rem)/2)] md:basis-[calc((100%_-_(var(--tv-cols-md)_-_1)*1.25rem)/var(--tv-cols-md))] lg:basis-[calc((100%_-_(var(--tv-cols-lg)_-_1)*1.25rem)/var(--tv-cols-lg))]"
               >
-                <VendorCard
-                  vendor={vendor}
-                  locale={locale}
-                  labels={labels}
-                  display={display}
-                />
+                <VendorCard vendor={vendor} locale={locale} labels={labels} />
               </div>
             ))}
           </div>
         ) : (
           <div
             style={columnVars(display.desktopColumns)}
-            className="mt-4 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5 md:grid-cols-[repeat(var(--tv-cols-md),minmax(0,1fr))] lg:grid-cols-[repeat(var(--tv-cols-lg),minmax(0,1fr))]"
+            className="mt-4 grid grid-cols-1 gap-3.5 sm:mt-8 sm:grid-cols-2 sm:gap-5 md:grid-cols-[repeat(var(--tv-cols-md),minmax(0,1fr))] lg:grid-cols-[repeat(var(--tv-cols-lg),minmax(0,1fr))]"
           >
             {vendors.map((vendor) => (
               <VendorCard
@@ -223,7 +220,6 @@ export function LegacyTopVendorsGrid({
                 vendor={vendor}
                 locale={locale}
                 labels={labels}
-                display={display}
               />
             ))}
           </div>
@@ -237,185 +233,212 @@ function VendorCard({
   vendor,
   locale,
   labels,
-  display,
 }: {
   vendor: TopVendorCard;
   locale: Locale;
   labels: TopVendorsLabels;
-  display: TopVendorsDisplay;
 }) {
-  const [isFavorite, setIsFavorite] = useState(false);
+  const { user } = useAuth();
+  const { formatPrice } = useCurrency();
+  const { isSaved, toggleStore } = useSavedStores();
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const saved = isSaved(vendor.slug) || isSaved(vendor.id);
 
   const shopHref = useMemo(
     () => `/${locale}/vendors/${vendor.slug}`,
     [locale, vendor.slug],
   );
 
-  const toggleFavorite = useCallback(() => {
-    setIsFavorite((prev) => !prev);
-  }, []);
+  const liveShareUrl = useMemo(() => {
+    if (typeof window === "undefined") return shopHref;
+    return `${window.location.origin}${shopHref}`;
+  }, [shopHref]);
 
-  const stats = [
-    display.showRating && {
-      key: "rating",
-      label: labels.rating,
-      value: (
-        <span className="inline-flex items-center justify-center gap-1">
-          <Star className="h-3 w-3 fill-current text-(--store-rating,#a86500) sm:h-3.5 sm:w-3.5" />
-          {formatRating(vendor.rating)}
-        </span>
-      ),
-    },
-    display.showSold && {
-      key: "sold",
-      label: labels.sold,
-      value: formatCount(vendor.unitsSold),
-    },
-    {
-      key: "followers",
-      label: "Followers",
-      value: formatCount(vendor.followerCount ?? 0),
-    },
-  ].filter((stat) => stat !== false);
+  const handleToggleSave = useCallback(async () => {
+    const { saved: nowSaved } = await toggleStore(
+      {
+        id: vendor.id,
+        slug: vendor.slug,
+        storeName: vendor.storeName,
+        logo: vendor.logo,
+        banner: vendor.banner,
+        verified: vendor.verified,
+        rating: vendor.rating,
+        unitsSold: vendor.unitsSold,
+        totalSalesRevenue: vendor.totalSalesRevenue,
+        tags: vendor.tags,
+      },
+      Boolean(user),
+    );
+    if (nowSaved) {
+      toast.success(`${vendor.storeName} saved to Saved Stores`);
+    } else {
+      toast.info(`${vendor.storeName} removed from Saved Stores`);
+    }
+  }, [toggleStore, user, vendor]);
 
-  // Inner corners follow the card's, a step tighter, so a square card does
-  // not hold a rounded banner and a round one does not hold a sharp one.
-  const radiusVars = {
-    "--tv-radius": `${display.cardRadius}px`,
-    "--tv-radius-inner": `${Math.round(display.cardRadius * 0.75)}px`,
-  } as CSSProperties;
+  const displayTags =
+    Array.isArray(vendor.tags) && vendor.tags.length >= 2
+      ? vendor.tags.slice(0, 2)
+      : ["Featured Store", "Storefront"];
 
-  const buttonColor = display.buttonColor;
-  const buttonStyle: CSSProperties | undefined = buttonColor
-    ? display.buttonStyle === "solid"
-      ? {
-          backgroundColor: buttonColor,
-          borderColor: buttonColor,
-          color: readableForegroundColor(buttonColor),
-        }
-      : { borderColor: buttonColor, color: buttonColor }
-    : undefined;
+  const salesLabel = formatPrice(vendor.totalSalesRevenue ?? 0);
 
   return (
-    <article
-      style={radiusVars}
-      className={cn(
-        "group relative flex h-full flex-col rounded-3xl border border-white/20 bg-card/70 p-2.5 shadow-sm backdrop-blur-md transition-shadow dark:border-white/10 sm:p-3.5",
-        CARD_STYLE_CLASS[display.cardStyle],
-      )}
-    >
-      <Link
-        href={shopHref}
-        className="relative block aspect-293/132 w-full overflow-hidden rounded-[var(--tv-radius-inner)] bg-muted"
-        aria-label={vendor.storeName}
+    <>
+      <SpotlightCard
+        spotlightColor="rgba(125, 165, 255, 0.2)"
+        className="group flex h-full flex-col p-3 shadow-sm hover:shadow-md sm:p-3.5"
       >
-        {vendor.banner ? (
-          <AppImage
-            src={vendor.banner}
-            alt={vendor.storeName}
-            fill
-            sizes="(max-width: 768px) 60vw, 25vw"
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-          />
-        ) : (
-          <div className="absolute inset-0 grid place-items-center bg-linear-to-br from-muted to-muted/40">
-            <Store className="h-10 w-10 text-muted-foreground/40" />
-          </div>
-        )}
-      </Link>
-
-      {/* The logo straddles the banner's edge: half above, half below. The
-          body's top padding keeps the same gap under it at either size. */}
-      <div className="relative flex flex-1 flex-col px-0.5 pb-0.5 pt-[31px] sm:px-1 sm:pb-1 sm:pt-10">
-        <div className="absolute -top-[23px] left-0.5 flex h-[46px] w-[46px] items-center justify-center overflow-hidden rounded-full border-[3px] border-card bg-background shadow-sm sm:-top-[28px] sm:left-1 sm:h-[55px] sm:w-[55px] sm:border-4">
-          {vendor.logo ? (
+        {/* 1. Store Banner */}
+        <Link
+          href={shopHref}
+          className="relative block aspect-[293/126] w-full overflow-hidden rounded-2xl bg-muted"
+          aria-label={vendor.storeName}
+        >
+          {vendor.banner ? (
             <AppImage
-              src={vendor.logo}
-              alt={`${vendor.storeName} logo`}
-              width={56}
-              height={56}
-              className="h-full w-full object-cover"
+              src={vendor.banner}
+              alt={vendor.storeName}
+              fill
+              sizes="(max-width: 768px) 80vw, 25vw"
+              className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
             />
           ) : (
-            <div className="grid h-full w-full place-items-center bg-amber-400 text-sm font-bold text-black">
-              {vendor.storeName.charAt(0).toUpperCase()}
+            <div className="absolute inset-0 grid place-items-center bg-linear-to-br from-primary/15 via-muted to-muted/50">
+              <Store className="h-9 w-9 text-muted-foreground/40" />
             </div>
           )}
-        </div>
+        </Link>
 
-        <div className="flex items-start justify-between gap-2 sm:gap-3">
-          <div className="min-w-0 flex-1">
+        {/* 2. Profile Photo overlapping banner + Real-time Share Button */}
+        <div className="relative flex flex-1 flex-col px-0.5 pb-0.5 pt-8 sm:px-1 sm:pt-9">
+          <Link
+            href={shopHref}
+            aria-label={`${vendor.storeName} logo`}
+            className="absolute -top-7 left-1 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-[3px] border-card bg-background shadow-md transition-transform group-hover:scale-105 sm:-top-8 sm:h-16 sm:w-16"
+          >
+            {vendor.logo ? (
+              <AppImage
+                src={vendor.logo}
+                alt={`${vendor.storeName} logo`}
+                width={64}
+                height={64}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center bg-amber-400 text-base font-bold text-black">
+                {vendor.storeName.charAt(0).toUpperCase()}
+              </div>
+            )}
+          </Link>
+
+          {/* Real-time Working Share Icon Button */}
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            aria-label={`Share ${vendor.storeName}`}
+            className="absolute right-0.5 top-2 grid h-8 w-8 place-items-center rounded-full border border-border/70 bg-background/75 text-muted-foreground backdrop-blur-sm transition-colors hover:border-foreground/30 hover:text-foreground"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+          </button>
+
+          {/* 3. Store Name + New Store / Verified Store Status with Icon */}
+          <div className="pr-10">
             <Link
               href={shopHref}
-              className="block truncate text-sm font-semibold text-foreground hover:underline sm:text-base"
+              className="block truncate text-[15px] font-bold tracking-tight text-foreground hover:underline sm:text-base"
             >
               {vendor.storeName}
             </Link>
-            {display.showTagline && vendor.tagline ? (
-              <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground sm:text-xs">
-                {vendor.tagline}
-              </p>
-            ) : null}
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium">
+              {vendor.verified ? (
+                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                  <BadgeCheck className="h-3.5 w-3.5 shrink-0" />
+                  Verified Store
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  New Store
+                </span>
+              )}
+            </div>
           </div>
 
-          {display.showFollow ? (
-            <button
-              type="button"
-              onClick={toggleFavorite}
-              className={cn(
-                "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors sm:h-8 sm:w-8",
-                "hover:border-foreground/20 hover:text-foreground",
-                isFavorite && "border-rose-200 bg-rose-50 text-rose-500",
-              )}
-              aria-label={
-                isFavorite
-                  ? `Unfavorite ${vendor.storeName}`
-                  : `Favorite ${vendor.storeName}`
-              }
-              aria-pressed={isFavorite}
-            >
-              <Heart
-                className={cn("h-3.5 w-3.5 sm:h-4 sm:w-4", isFavorite && "fill-current")}
-              />
-            </button>
-          ) : null}
-        </div>
-
-        {stats.length > 0 ? (
-          <div
-            className="mt-3 grid divide-x divide-border rounded-[var(--tv-radius-inner)] bg-muted/40 py-2 text-center sm:mt-4 sm:py-3"
-            style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}
-          >
-            {stats.map((stat) => (
-              <Stat key={stat.key} value={stat.value} label={stat.label} />
+          {/* 4. Two Store Purpose / Category Pill Tags */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {displayTags.map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex max-w-[130px] truncate rounded-full border border-border/65 bg-muted/55 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/10 dark:bg-white/6"
+              >
+                {tag}
+              </span>
             ))}
           </div>
-        ) : null}
 
-        {display.showButton ? (
-          <>
-            {/* Takes the slack: the button keeps its gap below the stats and
-                still sits at the bottom of a taller neighbour's row, so a
-                row of cards lines its buttons up whatever each one shows. */}
-            <div className="min-h-3 flex-1 sm:min-h-4" aria-hidden />
-            <Button
-              asChild
-              style={buttonStyle}
+          {/* 5. Three Real-Time Metrics: Rating | Sales (Earned) | Items Sold */}
+          <div className="mt-3.5 grid grid-cols-3 divide-x divide-border/70 rounded-2xl border border-border/50 bg-muted/35 py-2.5 text-center dark:border-white/8 dark:bg-white/[0.04]">
+            <Stat
+              label={labels.rating || "Rating"}
+              value={
+                <span className="inline-flex items-center justify-center gap-1">
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-400 sm:h-3.5 sm:w-3.5" />
+                  {formatRating(vendor.rating)}
+                </span>
+              }
+            />
+            <Stat label="Sales" value={salesLabel} />
+            <Stat label="Items Sold" value={formatCount(vendor.unitsSold)} />
+          </div>
+
+          {/* 6. Bottom Actions: Get in Touch (Chat) + Save Store (Bookmark) */}
+          <div className="min-h-3 flex-1" aria-hidden />
+          <div className="mt-3 flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <StorefrontChatButton
+                locale={locale}
+                vendorId={vendor.id}
+                vendorName={vendor.storeName}
+                label="Get in Touch"
+                variant="outline"
+                className="h-10 w-full justify-center gap-1.5 rounded-full border-transparent bg-foreground text-xs font-semibold text-background hover:bg-foreground/90 hover:text-background dark:bg-white dark:text-black dark:hover:bg-white/90 sm:text-sm"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleToggleSave()}
+              aria-label={
+                saved
+                  ? `Remove ${vendor.storeName} from Saved Stores`
+                  : `Save ${vendor.storeName} to Saved Stores`
+              }
+              aria-pressed={saved}
               className={cn(
-                "h-9 w-full rounded-full border text-xs sm:h-11 sm:text-sm",
-                display.buttonStyle === "solid"
-                  ? "border-transparent bg-foreground text-background hover:bg-foreground/90 dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:border-white/40 dark:hover:bg-white/10"
-                  : "border-foreground/70 bg-transparent text-foreground hover:bg-foreground/5",
-                // An inline colour outranks the hover classes; dim it instead.
-                buttonColor && "hover:opacity-90",
+                "grid h-10 w-10 shrink-0 place-items-center rounded-full border transition-all active:scale-95",
+                saved
+                  ? "border-primary/40 bg-primary/15 text-primary"
+                  : "border-border/70 bg-background/70 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
               )}
             >
-              <Link href={shopHref}>{labels.goToShop}</Link>
-            </Button>
-          </>
-        ) : null}
-      </div>
-    </article>
+              <Bookmark
+                className={cn("h-4 w-4", saved && "fill-current")}
+              />
+            </button>
+          </div>
+        </div>
+      </SpotlightCard>
+
+      <StorifyShareSheet
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        title={vendor.storeName}
+        url={liveShareUrl}
+      />
+    </>
   );
 }
 
@@ -427,11 +450,11 @@ function Stat({
   label: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-1 sm:px-2">
-      <span className="text-xs font-semibold leading-none text-foreground sm:text-sm">
+    <div className="flex min-w-0 flex-col items-center justify-center px-1">
+      <span className="max-w-full truncate text-xs font-bold leading-none tabular-nums text-foreground sm:text-sm">
         {value}
       </span>
-      <span className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground sm:text-[11px]">
+      <span className="mt-1 truncate text-[10px] font-medium text-muted-foreground">
         {label}
       </span>
     </div>

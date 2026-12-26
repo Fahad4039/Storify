@@ -1,7 +1,5 @@
 "use client";
 
-import { LOYALTY_CLASSES } from "@/lib/theme-colors/status";
-
 import Link from "@/components/language/link";
 import { useTranslations } from "next-intl";
 import {
@@ -9,7 +7,6 @@ import {
   ShoppingBag,
   ChevronRight,
   Heart,
-  Star,
   DollarSign,
   Bell,
   LogOut,
@@ -21,12 +18,9 @@ import {
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { signOutAndReload } from "@/lib/auth/auth-client";
 import { useCurrency } from "@/providers/currency-provider";
-import { useAppSettings } from "@/providers/app-settings-provider";
 import { useFallbackTranslator } from "@/hooks/use-fallback-translator";
 import { formatCurrency } from "@/lib/intl/money";
 import { resolveCurrency } from "@/lib/intl/currencies";
@@ -40,6 +34,7 @@ import {
 } from "@/lib/customers/overview-attention";
 import { AttentionCard } from "./overview-attention";
 import { OrderRow } from "./order-row";
+import { ProfileLanyardCard } from "./profile-lanyard-card";
 
 interface CustomerDashboardProps {
   locale: string;
@@ -70,8 +65,6 @@ interface CustomerDashboardProps {
   pendingReviews?: PendingReview[];
 }
 
-const tierColors: Record<LoyaltyTier,string> = LOYALTY_CLASSES;
-
 /** What a stat card is made of; a card with an href is the shortcut to its page. */
 interface StatCard {
   key: string;
@@ -96,11 +89,6 @@ export function CustomerDashboard({
   const t = useTranslations();
   const tf = useFallbackTranslator(t);
   const { currency, formatPrice } = useCurrency();
-  const { loyaltyEnabled } = useAppSettings();
-
-  const firstName =
-    user.name?.trim().split(/\s+/)[0] || user.email.split("@")[0] || "";
-
   // The orders the attention card already carries must not read as "no
   // orders" when it is all that is left of the list below it.
   const hasAttentionOrder = Boolean(
@@ -209,64 +197,14 @@ export function CustomerDashboard({
     // a list row stretched edge to edge leaves its name and its price a
     // thousand pixels apart.
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      {/* Fast Mobile-First Welcome Profile Card (Hey + DP + Name + @username + Email) */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-border/55 bg-card/70 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-border/60 bg-foreground/10 shadow-sm sm:h-16 sm:w-16">
-            {user.image ? (
-              <AppImage
-                src={user.image}
-                alt={user.name || firstName}
-                width={64}
-                height={64}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="grid h-full w-full place-items-center bg-primary/15 text-lg font-bold text-primary">
-                {(firstName || "U").slice(0, 1).toUpperCase()}
-              </div>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Hey, {firstName}
-            </p>
-            <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
-              {user.name || firstName}
-            </h1>
-            <p className="truncate text-xs text-muted-foreground">
-              @{user.email.split("@")[0]} · {user.email}
-            </p>
-          </div>
-        </div>
-        {/* Hidden while the store has loyalty switched off. */}
-        {loyaltyEnabled && stats.loyaltyTier && (
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className={tierColors[stats.loyaltyTier]}>
-              <Star className="h-3 w-3 mr-1" />
-              {t(`customerProfile.${stats.loyaltyTier}`)}
-            </Badge>
-            {typeof stats.loyaltyPoints === "number" && (
-              <Link
-                href="/account/points"
-                className="text-sm text-muted-foreground hover:text-foreground hover:underline"
-              >
-                {stats.loyaltyPoints.toLocaleString(locale)}{" "}
-                {t("customerProfile.loyaltyPoints")}
-              </Link>
-            )}
-            {Boolean(stats.pendingLoyaltyPoints) && (
-              <span className="text-sm text-muted-foreground">
-                (
-                {t("customerProfile.pendingPoints", {
-                  points: stats.pendingLoyaltyPoints!.toLocaleString(locale),
-                })}
-                )
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+      {/* Interactive 3D React Bits Lanyard Profile Card (Storify v3.3.4) */}
+      <ProfileLanyardCard
+        locale={locale}
+        user={user}
+        loyaltyTier={stats.loyaltyTier}
+        loyaltyPoints={stats.loyaltyPoints}
+        creditValue={creditValue}
+      />
 
       {/* Only what waits on the shopper — and not on the page at all when
           nothing does. "Where is my order" is the most common reason this page
