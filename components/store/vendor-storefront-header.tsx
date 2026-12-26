@@ -89,10 +89,10 @@ function FactPill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium backdrop-blur-sm",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
         tone === "success"
-          ? "border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
-          : "border-border/50 bg-background/60 text-muted-foreground",
+          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+          : "bg-muted text-muted-foreground",
       )}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -126,13 +126,13 @@ export function VendorStorefrontHeader({
   const initial = vendor.storeName.trim().slice(0, 1).toUpperCase() || "?";
 
   return (
-    <section className="rounded-3xl border border-border/50 bg-card/65 p-3 pb-5 shadow-sm backdrop-blur-md dark:bg-card/50 sm:p-5 sm:pb-6">
+    <section>
       {/* Banner. aspect-ratio, not a fixed height, so narrow screens keep the
           upload uncropped; the max-height caps it on wide ones, where the full
           1360/314 box pushed the store name and every product below the fold. */}
       <div
         className={cn(
-          "relative w-full overflow-hidden rounded-2xl bg-muted/60",
+          "relative w-full overflow-hidden rounded-xl bg-muted",
           BANNER_FRAME[bannerSize] ?? BANNER_FRAME.standard,
         )}
       >

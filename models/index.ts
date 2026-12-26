@@ -183,6 +183,3 @@ export { RiderCashHandover } from "./rider-cash-handover.model";
 export { RiderApplication } from "./rider-application.model";
 export { RiderDocument } from "./rider-document.model";
 export { RiderInvite } from "./rider-invite.model";
-export { LuckyDrawConfig } from "./lucky-draw-config.model";
-export { LuckyDrawClaim } from "./lucky-draw-claim.model";
-export { LuckyDrawToken } from "./lucky-draw-token.model";

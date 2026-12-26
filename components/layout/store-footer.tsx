@@ -863,7 +863,7 @@ export function StoreFooter({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.08 }}
       transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-      className="border-0 bg-transparent px-3 pb-3 pt-3 text-left text-foreground sm:px-4 sm:pb-4"
+      className="border-0 bg-transparent px-3 pb-[calc(var(--storify-bottom-nav-offset,0px)+1rem)] pt-3 text-left text-foreground sm:px-4 sm:pb-[calc(var(--storify-bottom-nav-offset,0px)+1.5rem)]"
       style={{
         ...footerStyle,
         backgroundColor: "transparent",
@@ -908,27 +908,25 @@ export function StoreFooter({
               {/* Single centered Country Flag + Country + Language + Currency selector (separate popups) */}
               <FooterRegionBar />
 
-              {/* Bottom-most row: Centered real website version + Back to top */}
-              <div className="flex w-full items-center justify-center pt-1">
-                <div className="inline-flex items-center justify-center gap-2 rounded-full bg-foreground/[0.03] px-3.5 py-1 dark:bg-white/[0.04]">
-                  <span
-                    className="text-[11px] font-medium tabular-nums text-muted-foreground/80"
-                    style={mutedStyle}
-                  >
-                    v{appConfig.version}
-                  </span>
-                  <span aria-hidden="true" className="text-[11px] text-muted-foreground/35">
-                    ·
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full px-1 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground active:scale-95"
-                  >
-                    <ArrowUp className="h-3 w-3" aria-hidden="true" />
-                    <span>{t.has("footer.backToTop") ? t("footer.backToTop") : "Back to top"}</span>
-                  </button>
-                </div>
+              {/* Bottom-most row: Real website version on left + compact Back to top */}
+              <div className="flex items-center justify-center gap-2.5 pt-0.5">
+                <span
+                  className="text-[11px] font-medium tabular-nums text-muted-foreground/75"
+                  style={mutedStyle}
+                >
+                  v{appConfig.version}
+                </span>
+                <span aria-hidden="true" className="text-[11px] text-muted-foreground/35">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground active:scale-95"
+                >
+                  <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.has("footer.backToTop") ? t("footer.backToTop") : "Back to top"}</span>
+                </button>
               </div>
             </div>
           );

@@ -140,7 +140,7 @@ export function LegacyTopVendorsGrid({
 
   return (
     <section
-      className={cn("overflow-visible py-5 lg:py-8", className)}
+      className={cn("py-5 lg:py-8", className)}
       style={
         display.backgroundColor
           ? { backgroundColor: display.backgroundColor }
@@ -199,7 +199,7 @@ export function LegacyTopVendorsGrid({
           <div
             ref={scrollerRef}
             style={columnVars(display.desktopColumns)}
-            className="mt-2 -mx-4 flex gap-4 overflow-x-auto px-4 pt-3 pb-10 scroll-smooth sm:mt-5 sm:-mx-5 sm:gap-5 sm:px-5 sm:pt-4 sm:pb-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="mt-4 flex gap-3.5 overflow-x-auto pb-2 scroll-smooth sm:mt-8 sm:gap-5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {vendors.map((vendor) => (
               <div
@@ -213,7 +213,7 @@ export function LegacyTopVendorsGrid({
         ) : (
           <div
             style={columnVars(display.desktopColumns)}
-            className="mt-4 grid grid-cols-1 gap-4 pb-6 sm:mt-8 sm:grid-cols-2 sm:gap-6 md:grid-cols-[repeat(var(--tv-cols-md),minmax(0,1fr))] lg:grid-cols-[repeat(var(--tv-cols-lg),minmax(0,1fr))]"
+            className="mt-4 grid grid-cols-1 gap-3.5 sm:mt-8 sm:grid-cols-2 sm:gap-5 md:grid-cols-[repeat(var(--tv-cols-md),minmax(0,1fr))] lg:grid-cols-[repeat(var(--tv-cols-lg),minmax(0,1fr))]"
           >
             {vendors.map((vendor) => (
               <VendorCard

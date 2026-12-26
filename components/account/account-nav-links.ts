@@ -92,12 +92,6 @@ export const dashboardLinks: AccountNavLink[] = [
     requiresLoyalty: true,
   },
   {
-    labelKey: "account.luckyDraw.navTitle",
-    labelFallback: "Lucky Draw & Gifts",
-    href: "/account/lucky-draw",
-    icon: Gift,
-  },
-  {
     labelKey: "account.refer.navTitle",
     labelFallback: "Refer a friend",
     href: "/account/refer",

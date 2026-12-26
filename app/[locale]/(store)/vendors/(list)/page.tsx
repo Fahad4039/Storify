@@ -133,41 +133,37 @@ function VendorCard({
   return (
     <Link
       href={`/vendors/${vendor.slug}`}
-      className="group flex flex-col overflow-hidden rounded-3xl border border-border/50 bg-card/65 p-2.5 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-card/85 hover:shadow-lg active:scale-[0.99] dark:bg-card/50 sm:p-3"
+      className="group overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md"
     >
-      <div className="relative aspect-293/132 w-full overflow-hidden rounded-2xl bg-muted/60">
+      <div className="relative aspect-293/132 w-full overflow-hidden bg-muted">
         {vendor.banner ? (
           <AppImage
             src={vendor.banner}
             alt=""
             fill
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            className="object-cover transition-transform duration-300 group-hover:scale-105"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           />
         ) : (
-          <div className="flex h-full items-center justify-center bg-linear-to-br from-primary/10 via-muted/40 to-muted/70">
-            <Store className="h-8 w-8 text-muted-foreground/50" aria-hidden />
+          <div className="flex h-full items-center justify-center">
+            <Store className="h-8 w-8 text-muted-foreground/60" aria-hidden />
           </div>
         )}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/25 to-transparent"
-        />
       </div>
 
-      <div className="relative flex flex-1 flex-col px-1.5 pb-1.5 pt-3">
+      <div className="p-4">
         <div className="flex items-center gap-3">
-          <div className="relative -mt-9 h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-[3px] border-background bg-background/90 shadow-md">
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border bg-background">
             {vendor.logo ? (
               <AppImage
                 src={vendor.logo}
                 alt=""
                 fill
                 className="object-cover"
-                sizes="56px"
+                sizes="48px"
               />
             ) : (
-              <div className="flex h-full items-center justify-center bg-muted/60">
+              <div className="flex h-full items-center justify-center">
                 <Store
                   className="h-5 w-5 text-muted-foreground/60"
                   aria-hidden
@@ -176,8 +172,8 @@ function VendorCard({
             )}
           </div>
 
-          <div className="min-w-0 flex-1 pt-0.5">
-            <h2 className="flex items-center gap-1.5 text-[15px] font-bold leading-5 text-foreground sm:text-base">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-1.5 text-[15px] font-semibold leading-5">
               <span className="truncate">{vendor.storeName}</span>
               {vendor.verified && (
                 <BadgeCheck
@@ -186,25 +182,24 @@ function VendorCard({
                 />
               )}
             </h2>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <div className="mt-1 flex items-center gap-2 text-[13px] leading-4 text-muted-foreground">
               {vendor.reviewCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-background/70 px-2 py-0.5 font-medium text-foreground ring-1 ring-border/50">
+                <span className="flex items-center gap-1">
                   <Star
-                    className="h-3 w-3 fill-amber-400 text-amber-400"
+                    className="h-3.5 w-3.5 fill-current text-(--store-rating,#a86500)"
                     aria-hidden
                   />
-                  {vendor.rating.toFixed(1)} ({formatVendorCount(vendor.reviewCount, locale)})
+                  {vendor.rating.toFixed(1)} (
+                  {formatVendorCount(vendor.reviewCount, locale)})
                 </span>
               )}
-              <span className="inline-flex items-center rounded-full bg-background/60 px-2 py-0.5 font-medium ring-1 ring-border/40">
-                {productsLabel}
-              </span>
+              <span className="truncate">{productsLabel}</span>
             </div>
           </div>
         </div>
 
         {vendor.description && (
-          <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">
             {vendor.description}
           </p>
         )}

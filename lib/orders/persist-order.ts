@@ -140,30 +140,5 @@ export async function persistOrderFromDocument(
     },
   });
 
-  // Best-effort: issue strictly 1 Lucky Draw Token if checkout meets tier requirements
-  if (document.customerId) {
-    try {
-      const { issueLuckyDrawTokenForOrder } = await import(
-        "@/lib/lucky-draw/service"
-      );
-      const rawItems = Array.isArray(document.items) ? document.items : [];
-      const totalQty = rawItems.reduce((sum, item) => {
-        const qty = Number((item as { quantity?: unknown })?.quantity ?? 1);
-        return sum + (Number.isFinite(qty) && qty > 0 ? qty : 1);
-      }, 0);
-      await issueLuckyDrawTokenForOrder({
-        userId: String(document.customerId),
-        userEmail: typeof document.guestEmail === "string" ? document.guestEmail : "",
-        userName: document.shippingAddress?.fullName || "",
-        orderId: String(order._id),
-        orderNumber,
-        orderTotal: Number(document.total ?? document.subtotal ?? 0) || 0,
-        productCount: Math.max(rawItems.length, totalQty),
-      });
-    } catch (err) {
-      console.error("Failed to issue Lucky Draw token on order:", err);
-    }
-  }
-
   return order;
 }

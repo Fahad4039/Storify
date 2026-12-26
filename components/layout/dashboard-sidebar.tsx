@@ -541,11 +541,6 @@ const adminNavGroups: {
         icon: "Percent",
       },
       {
-        label: "Gifts & Lucky Draw",
-        href: "/admin/lucky-draw",
-        icon: "Gift",
-      },
-      {
         label: "admin.sidebar.affiliates",
         href: "/admin/affiliates",
         icon: "Handshake",

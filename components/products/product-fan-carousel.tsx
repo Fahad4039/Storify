@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
 import { ArrowUpRight, Heart, Star } from "lucide-react";
+import { useLocale } from "next-intl";
+import dynamic from "next/dynamic";
 
+const AdventGift = dynamic(
+  () => import("@/components/products/advent/AdventGift").then((mod) => mod.AdventGift),
+  { ssr: false },
+);
 import { useWishlist } from "@/hooks/use-wishlist";
 import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
@@ -209,6 +215,7 @@ export function ProductFanCarousel({
   inStock = true,
   productId,
 }: ProductFanCarouselProps) {
+  const locale = useLocale();
   const reducedMotion = Boolean(useReducedMotion());
   const containerRef = useRef<HTMLDivElement | null>(null);
   const frontCardRef = useRef<HTMLDivElement | null>(null);
@@ -776,7 +783,10 @@ export function ProductFanCarousel({
           </div>
         ) : null}
 
-
+        {/* Exact Official React Bits Advent Gift Box pinned right-down after Carousel Gallery review stars */}
+        <div className="absolute -bottom-1 right-1 z-50">
+          <AdventGift locale={locale} pinned />
+        </div>
       </div>
     </div>
   );
