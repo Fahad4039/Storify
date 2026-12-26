@@ -299,25 +299,62 @@ export function StoreBottomNav({
     setFooterVisible(false);
   }, [pathname]);
 
-  // Hide bottom navigation bar cleanly before/as the footer enters the viewport
+  // Hide bottom navigation bar immediately as soon as the footer starts entering the viewport on any page
   useEffect(() => {
-    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
-      return;
-    }
-    const footer = document.querySelector("footer");
-    if (!footer) {
-      setFooterVisible(false);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        setFooterVisible(Boolean(entry?.isIntersecting));
-      },
-      { threshold: 0.01, rootMargin: "0px 0px 36px 0px" },
-    );
-    observer.observe(footer);
-    return () => observer.disconnect();
+    if (typeof window === "undefined") return;
+
+    let io: IntersectionObserver | null = null;
+    let observedFooter: Element | null = null;
+
+    const checkFooterInView = () => {
+      const footer = document.querySelector("footer");
+      if (!footer) {
+        setFooterVisible(false);
+        return;
+      }
+      const rect = footer.getBoundingClientRect();
+      // Hide as soon as the top of the footer enters the viewport
+      setFooterVisible(rect.top < window.innerHeight - 4 && rect.bottom > 0);
+    };
+
+    const attachObserver = () => {
+      const footer = document.querySelector("footer");
+      if (!footer || footer === observedFooter) return;
+      io?.disconnect();
+      observedFooter = footer;
+      if (typeof IntersectionObserver !== "undefined") {
+        io = new IntersectionObserver(
+          (entries) => {
+            const entry = entries[0];
+            if (entry) {
+              setFooterVisible(entry.isIntersecting);
+            }
+          },
+          { threshold: 0, rootMargin: "0px 0px 0px 0px" },
+        );
+        io.observe(footer);
+      }
+      checkFooterInView();
+    };
+
+    attachObserver();
+
+    // Watch for dynamically mounted footers (Suspense / route transitions)
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => attachObserver())
+        : null;
+    mo?.observe(document.body, { childList: true, subtree: true });
+
+    window.addEventListener("scroll", checkFooterInView, { passive: true });
+    window.addEventListener("resize", checkFooterInView, { passive: true });
+
+    return () => {
+      io?.disconnect();
+      mo?.disconnect();
+      window.removeEventListener("scroll", checkFooterInView);
+      window.removeEventListener("resize", checkFooterInView);
+    };
   }, [pathname]);
 
   // Prefetch all enabled internal tab routes so tapping opens pages dramatically faster
@@ -346,24 +383,28 @@ export function StoreBottomNav({
     config.enabled && tabItems.length > 0 && !isProductPage && matchedTabId,
   );
 
+  const isBarActivelyShown = isBottomNavVisible && scrollVisible && !footerVisible;
+
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     const applyOffset = () => {
       const isDesktop = window.innerWidth >= 1280;
       const offset =
-        !isDesktop && isBottomNavVisible
+        !isDesktop && isBarActivelyShown
           ? "calc(4.75rem + env(safe-area-inset-bottom, 0px))"
           : "0px";
       root.style.setProperty("--storify-bottom-nav-offset", offset);
+      root.style.setProperty("--storify-bottom-nav-visible", !isDesktop && isBarActivelyShown ? "1" : "0");
     };
     applyOffset();
     window.addEventListener("resize", applyOffset, { passive: true });
     return () => {
       window.removeEventListener("resize", applyOffset);
       root.style.setProperty("--storify-bottom-nav-offset", "0px");
+      root.style.setProperty("--storify-bottom-nav-visible", "0");
     };
-  }, [isBottomNavVisible]);
+  }, [isBarActivelyShown]);
 
   if (!isBottomNavVisible) {
     return null;

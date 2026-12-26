@@ -44,7 +44,7 @@ export function HomeFromInstagram({
             Below md it is a rail instead: no orphan at any count, a third of
             the height, and the fade says it continues. The designed
             five-across returns at md, where five tiles fit exactly. */}
-        <ScrollRail className="mt-4 flex snap-x gap-2.5 scroll-px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] md:grid md:grid-cols-5 md:gap-4 md:overflow-x-visible md:pb-0 [&::-webkit-scrollbar]:hidden">
+        <ScrollRail className="mt-4 flex snap-x snap-mandatory gap-3 scroll-px-4 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] md:grid md:grid-cols-5 md:gap-4 md:overflow-x-visible md:pb-0 [&::-webkit-scrollbar]:hidden">
           {sourceItems.map((item, index) => {
             const href = buildHref(locale, item.href);
             const external = isExternalHref(item.href);
@@ -56,22 +56,24 @@ export function HomeFromInstagram({
                 {...(external
                   ? { target: "_blank", rel: "noopener noreferrer" }
                   : {})}
-                className="group relative isolate aspect-square w-[38%] shrink-0 snap-start overflow-hidden rounded-sm border border-dashed border-border bg-muted/40 sm:w-[30%] sm:rounded-md md:w-auto"
+                className="group relative isolate flex w-[46%] shrink-0 snap-center flex-col overflow-hidden rounded-xl border border-border/40 bg-card p-1.5 shadow-xs transition-all duration-300 hover:shadow-md sm:w-[32%] sm:snap-start md:w-auto"
               >
-                {item.imageSrc ? (
-                  <AppImage
-                    src={item.imageSrc}
-                    alt=""
-                    fill
-                    sizes="(max-width: 767px) 40vw, 20vw"
-                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <div className="absolute inset-0 grid place-items-center">
-                    <ImageOff className="h-8 w-8 text-muted-foreground/40" />
-                  </div>
-                )}
+                <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-muted">
+                  {item.imageSrc ? (
+                    <AppImage
+                      src={item.imageSrc}
+                      alt=""
+                      fill
+                      sizes="(max-width: 767px) 46vw, 20vw"
+                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 grid place-items-center bg-muted/60">
+                      <ImageOff className="h-7 w-7 text-muted-foreground/40" />
+                    </div>
+                  )}
+                </div>
               </Link>
             );
           })}

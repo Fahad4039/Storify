@@ -12,6 +12,7 @@ import { StoreChromeHeight } from "@/components/store/store-chrome-height";
 import { type Locale } from "@/config/i18n.config";
 import { setRequestLocale } from "next-intl/server";
 import { StoreBottomNav } from "@/components/layout/store-bottom-nav";
+import { LuckyDrawFloatingGift } from "@/components/store/lucky-draw-floating-gift";
 import { AuthBottomSheet } from "@/components/auth/auth-bottom-sheet";
 import { GlobalAmbientBackdrop } from "@/components/store/global-ambient-backdrop";
 import { InstantNavBar } from "@/components/store/instant-nav-bar";
@@ -314,6 +315,7 @@ export default async function StoreLayout({ children, params }: LayoutProps) {
                 config={aiSalesAgent}
               />
             ) : null}
+            <LuckyDrawFloatingGift locale={locale as Locale} />
             <StoreBottomNav
               locale={locale as Locale}
               bottomBarSettings={bottomBarSettings}

@@ -60,7 +60,10 @@ export function TopArticlesCarousel({
   const scrollByAmount = useCallback((direction: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    const step = Math.max(320, Math.floor(el.clientWidth * 0.9));
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    const step = firstCard
+      ? firstCard.offsetWidth + 16
+      : Math.max(280, Math.floor(el.clientWidth * 0.85));
     el.scrollBy({ left: direction * step, behavior: "smooth" });
   }, []);
 
@@ -127,16 +130,14 @@ export function TopArticlesCarousel({
 
       <div
         ref={scrollerRef}
-        // The 78% card already says the row continues; snap is what makes a
-        // swipe land on the next card instead of halfway into it. The arrows
-        // are pointer-only, so on a phone this is the whole interaction.
-        className="flex snap-x gap-3 overflow-x-auto scroll-px-4 pb-2 scroll-smooth sm:gap-4 [-ms-overflow-style:none] [scrollbar-width:none] lg:gap-5 [&::-webkit-scrollbar]:hidden"
+        // Center-snapped carousel: advancing keeps the active article box fixed in the center on mobile & clean on desktop
+        className="flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-[9%] pb-3 scroll-smooth sm:gap-4 sm:px-0 [-ms-overflow-style:none] [scrollbar-width:none] lg:gap-5 [&::-webkit-scrollbar]:hidden"
       >
         {articles.map((a) => (
           <div
             key={a._id}
             className={cn(
-              "shrink-0 snap-start basis-[78%] sm:basis-[48%]",
+              "shrink-0 snap-center basis-[82%] sm:snap-start sm:basis-[48%]",
               DESKTOP_COLUMN_CLASSES[safeDesktopColumns],
             )}
           >
