@@ -1,7 +1,0 @@
-{
-  "framework": "nextjs",
-  "crons": [],
-  "git": {
-    "deploymentEnabled": false
-  }
-}
