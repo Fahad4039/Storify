@@ -29,6 +29,7 @@ import { StorefrontChatButton } from "@/components/chat/storefront-chat-button";
 import { useAuth } from "@/hooks/use-auth";
 import { useSavedStores } from "@/hooks/use-saved-stores";
 import { useCurrency } from "@/providers/currency-provider";
+import { useTheme } from "@/providers/theme-provider";
 import { type Locale } from "@/config/i18n.config";
 import type { TopVendorCard } from "@/lib/storefront/section-data/top-vendors";
 import type { TopVendorsDisplay } from "@/lib/storefront/sections/top-vendors";
@@ -240,6 +241,7 @@ function VendorCard({
 }) {
   const { user } = useAuth();
   const { formatPrice } = useCurrency();
+  const { resolvedTheme } = useTheme();
   const { isSaved, toggleStore } = useSavedStores();
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -281,15 +283,20 @@ function VendorCard({
   const displayTags =
     Array.isArray(vendor.tags) && vendor.tags.length >= 2
       ? vendor.tags.slice(0, 2)
-      : ["Featured Store", "Storefront"];
+      : ["Curated Shop", "Fast Dispatch"];
 
   const salesLabel = formatPrice(vendor.totalSalesRevenue ?? 0);
 
   return (
     <>
       <SpotlightCard
-        spotlightColor="rgba(125, 165, 255, 0.2)"
-        className="group flex h-full flex-col p-3 shadow-sm hover:shadow-md sm:p-3.5"
+        theme={resolvedTheme}
+        spotlightColor={resolvedTheme === "dark" ? "#7da5ff" : "#3b82f6"}
+        intensity={0.22}
+        borderGlow={0.75}
+        proximity={90}
+        flare
+        className="group flex h-full flex-col !p-3 sm:!p-3.5"
       >
         {/* 1. Store Banner */}
         <Link

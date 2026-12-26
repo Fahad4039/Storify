@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
 import { ArrowUpRight, Heart, Star } from "lucide-react";
+import { useLocale } from "next-intl";
+import { AdventGift } from "@/components/products/advent/AdventGift";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
@@ -208,6 +210,7 @@ export function ProductFanCarousel({
   inStock = true,
   productId,
 }: ProductFanCarouselProps) {
+  const locale = useLocale();
   const reducedMotion = Boolean(useReducedMotion());
   const containerRef = useRef<HTMLDivElement | null>(null);
   const frontCardRef = useRef<HTMLDivElement | null>(null);
@@ -746,33 +749,40 @@ export function ProductFanCarousel({
 
       </div>
 
-      {count > 1 ? (
-        <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-border/45 bg-background/80 px-3 py-1 dark:border-white/12 dark:bg-zinc-900/80">
-          {count <= 8 ? (
-            media.map((m, idx) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  pauseOnInteraction();
-                  goTo(idx);
-                }}
-                aria-label={`View image ${idx + 1}`}
-                className={cn(
-                  "h-1.5 rounded-full transition-all duration-300",
-                  idx === safeIndex
-                    ? "w-5 bg-foreground"
-                    : "w-1.5 bg-foreground/25 hover:bg-foreground/45",
-                )}
-              />
-            ))
-          ) : (
-            <span className="text-[11px] font-semibold tabular-nums text-foreground/80">
-              {safeIndex + 1} / {count}
-            </span>
-          )}
+      <div className="relative mt-2 flex min-h-[38px] w-full items-center justify-center">
+        {count > 1 ? (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-border/45 bg-background/80 px-3 py-1 dark:border-white/12 dark:bg-zinc-900/80">
+            {count <= 8 ? (
+              media.map((m, idx) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    pauseOnInteraction();
+                    goTo(idx);
+                  }}
+                  aria-label={`View image ${idx + 1}`}
+                  className={cn(
+                    "h-1.5 rounded-full transition-all duration-300",
+                    idx === safeIndex
+                      ? "w-5 bg-foreground"
+                      : "w-1.5 bg-foreground/25 hover:bg-foreground/45",
+                  )}
+                />
+              ))
+            ) : (
+              <span className="text-[11px] font-semibold tabular-nums text-foreground/80">
+                {safeIndex + 1} / {count}
+              </span>
+            )}
+          </div>
+        ) : null}
+
+        {/* Exact Official React Bits Advent Gift Box pinned right-down after Carousel Gallery review stars */}
+        <div className="absolute -bottom-1 right-1 z-50">
+          <AdventGift locale={locale} pinned />
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

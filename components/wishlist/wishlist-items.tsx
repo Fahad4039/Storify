@@ -21,6 +21,7 @@ import { useWishlist, wishlistFirstSync } from "@/hooks/use-wishlist";
 import { useSavedStores } from "@/hooks/use-saved-stores";
 import { useAuth } from "@/hooks/use-auth";
 import { useCurrency } from "@/providers/currency-provider";
+import { useTheme } from "@/providers/theme-provider";
 import { DEFAULT_STALE_TIME_MS } from "@/hooks/use-suspense-resource";
 import {
   ModernProductCard,
@@ -41,6 +42,7 @@ export function WishlistItems() {
   const locale = params.locale as Locale;
   const { user } = useAuth();
   const { formatPrice } = useCurrency();
+  const { resolvedTheme } = useTheme();
   const { items, isSynced, syncedAt, fetchWishlist } = useWishlist();
   const {
     stores: savedStores,

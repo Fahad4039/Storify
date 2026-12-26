@@ -56,9 +56,25 @@ const CANDIDATE_POOL_CAP = 60;
 const CANDIDATE_FIELDS =
   "storeName slug description logo banner verified createdAt";
 
-const FALLBACK_STORE_TAGS: [string, string] = ["Featured Store", "Storefront"];
+const STORE_TAG_FALLBACKS: ReadonlyArray<[string, string]> = [
+  ["Curated Shop", "Fast Dispatch"],
+  ["Top Essentials", "Direct Seller"],
+  ["Quality Picks", "Trusted Brand"],
+  ["Trending Gear", "Express Ship"],
+  ["Everyday Value", "Verified Stock"],
+  ["Modern Finds", "Buyer Safe"],
+];
+
+function hashString(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash * 31 + input.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
 
 function buildStoreTags(
+  vendor: VendorCandidate,
   categoryNames: string[],
 ): [string, string] {
   const cleanedCategories = categoryNames
@@ -69,11 +85,16 @@ function buildStoreTags(
     return [cleanedCategories[0], cleanedCategories[1]];
   }
 
+  const fallback =
+    STORE_TAG_FALLBACKS[
+      hashString(vendor.slug || vendor.storeName) % STORE_TAG_FALLBACKS.length
+    ];
+
   if (cleanedCategories.length === 1) {
-    return [cleanedCategories[0], FALLBACK_STORE_TAGS[1]];
+    return [cleanedCategories[0], fallback[1]];
   }
 
-  return FALLBACK_STORE_TAGS;
+  return [fallback[0], fallback[1]];
 }
 
 const RANKINGS: Record<
@@ -247,7 +268,7 @@ export const readTopVendors = unstable_cache(
           reviewCount: reviews.reviewCount,
           unitsSold: unitsSold.get(key) ?? 0,
           totalSalesRevenue: revenueMap.get(key) ?? 0,
-          tags: buildStoreTags(stats?.categoryNames ?? []),
+          tags: buildStoreTags(vendor, stats?.categoryNames ?? []),
           followerCount: followerMap.get(key) ?? 0,
           priceTier: priceTier(stats?.avgPrice, currencySymbol),
         };

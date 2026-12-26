@@ -268,7 +268,7 @@ export function ThemeProvider({
       if (false && typeof startViewTransition === "function") {
         try {
           htmlEl.classList.add("storify-theme-switching");
-          const transition = startViewTransition.call(document, () => {
+          const transition = startViewTransition!.call(document, () => {
             commit();
           });
           void transition.ready
