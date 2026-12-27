@@ -239,13 +239,14 @@ export function CouponInput({
               void handleApply();
             }}
             placeholder={t("coupon.placeholder")}
-            className="pl-10"
+            className="rounded-xl pl-10"
             disabled={isValidating}
           />
         </div>
         <Button
           type="button"
           variant="outline"
+          className="rounded-xl"
           onClick={handleApply}
           disabled={isValidating || !code.trim()}
         >

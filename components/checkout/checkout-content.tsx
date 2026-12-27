@@ -3823,7 +3823,7 @@ function CheckoutForm({
         <p className="text-muted-foreground mb-6">
           {t("checkout.emptyCartMessage")}
         </p>
-        <Button asChild>
+        <Button asChild className="rounded-2xl">
           <Link href="/products">
             {t("common.shopNow")}
           </Link>
@@ -4835,6 +4835,7 @@ function CheckoutForm({
                         <Button
                           type="button"
                           variant="outline"
+                          className="rounded-xl"
                           onClick={chooseSavedAddress}
                         >
                           {t("checkout.useSavedAddress")}
@@ -5230,6 +5231,7 @@ function CheckoutForm({
                             type="button"
                             variant="outline"
                             size="sm"
+                            className="rounded-xl"
                             onClick={() => setShippingRateRetry((value) => value + 1)}
                           >
                             {retryShippingRateLabel}
@@ -6142,7 +6144,7 @@ function CheckoutForm({
                   {/* Submit */}
                   <Button
                     type="submit"
-                    className="w-full h-12 gap-2 text-base"
+                    className="h-12 w-full gap-2 rounded-2xl text-base font-semibold"
                     size="lg"
                     disabled={
                       isSubmitting ||
