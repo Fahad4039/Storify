@@ -8,6 +8,8 @@
  * this same page); this file is the Classic markup over that state.
  */
 
+import { useState } from "react";
+import { motion } from "motion/react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useStoreDefaultLocale } from "@/hooks/use-locale-navigation";
 import Link from "@/components/language/link";
@@ -19,10 +21,14 @@ import { CouponInput } from "@/components/checkout/coupon-input";
 import { FreeShippingProgress } from "@/components/cart/free-shipping-progress";
 import { ServiceFeeNudge } from "@/components/cart/service-fee-nudge";
 import { CartShippingEstimator } from "@/components/cart/cart-shipping-estimator";
+import {
+  TossOutConfirmDialog,
+  type TossOutPendingItem,
+} from "@/components/cart/toss-out-confirm-dialog";
 import { EarnPointsNote } from "@/components/loyalty/earn-points-note";
 import { StoreBreadcrumb } from "@/components/store/store-breadcrumb";
 import { WishlistButton } from "@/components/products/wishlist-button";
-import { ChevronDown, Clock3, Loader2, Lock, ShoppingBag, Truck } from "lucide-react";
+import { ChevronDown, Clock3, Loader2, Lock, ShoppingBag, Trash2, Truck } from "lucide-react";
 import { CartProtection } from "@/components/checkout/payment-protection";
 import {
   formatPreorderDate,
@@ -31,7 +37,7 @@ import {
   useCartPageState,
   type CartLineMetadata,
 } from "@/components/cart/use-cart-page-state";
-import { cartLineVariantOptions } from "@/lib/cart/variant-options";
+import { cartLineVariantOptions, formatVariantOptionLines } from "@/lib/cart/variant-options";
 
 function CartAttribute({ label, value }: { label: string; value: string }) {
   return (
@@ -65,6 +71,8 @@ function SummaryRow({
 
 export function CartPageContent() {
   const storeDefault = useStoreDefaultLocale();
+  const [tossingItems, setTossingItems] = useState<Record<string, 1 | -1>>({});
+  const [pendingTossItem, setPendingTossItem] = useState<TossOutPendingItem | null>(null);
   const {
     t,
     locale,
@@ -111,6 +119,23 @@ export function CartPageContent() {
     serviceFee,
   } = useCartPageState();
 
+  const executeConfirmedToss = (target: TossOutPendingItem) => {
+    const key = target.variantId ? `${target.productId}-${target.variantId}` : target.productId;
+    setPendingTossItem(null);
+    if (tossingItems[key]) return;
+    const dir = target.direction ?? -1;
+    setTossingItems((prev) => ({ ...prev, [key]: dir }));
+    window.setTimeout(() => {
+      void Promise.resolve(handleRemoveItem(target.productId, target.variantId)).finally(() => {
+        setTossingItems((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      });
+    }, 260);
+  };
+
   if (isLoading) {
     return <CartSkeleton />;
   }
@@ -140,22 +165,16 @@ export function CartPageContent() {
   const finalSaleLabel = t("cart.finalSale");
 
   const renderCartLine = (item: CartItem) => {
-    // A product name sits one level below whatever introduces it: directly
-    // under the page's <h1> on a single-seller bag, under the seller's <h2>
-    // once the list is grouped. Hard-coding <h2> put the group and the things
-    // it groups at the same level.
     const NameHeading = sellerGroups.length > 1 ? "h3" : "h2";
     const productId = String(item.productId);
     const variantId = item.variantId?.toString();
     const itemKey = variantId ? `${productId}-${variantId}` : productId;
     const isUpdating = updatingItems.has(itemKey);
+    const tossDir = tossingItems[itemKey];
     const issueText = lineIssueText(item);
     const suggested = item.quantityIssue?.suggestedQuantity ?? null;
-    // The captions from lib/cart/variant-options.ts (the option names on
-    // the store today, attached by the cart read), not main-app's keyword
-    // guess, which could only ever say Color and Size. A pair from a stored
-    // label alone has no name; it keeps main-app's positional Color, Size.
     const variantOptions = cartLineVariantOptions(item);
+    const variantSummary = formatVariantOptionLines(item).join(" · ");
     const metadata = item as CartLineMetadata;
     const comparePrice = metadata.comparePrice;
     const hasComparePrice =
@@ -167,168 +186,212 @@ export function CartPageContent() {
     const isLowStock = typeof stock === "number" && stock > 0 && stock <= 5;
     const preorderPayment = getPreorderPaymentLabel(item);
 
+    const requestTossConfirm = (dir: 1 | -1 = -1) => {
+      if (isUpdating || tossDir) return;
+      setPendingTossItem({
+        productId,
+        variantId,
+        name: item.name,
+        image: item.image,
+        quantity: item.quantity,
+        variantText: variantSummary,
+        direction: dir,
+      });
+    };
+
     return (
-      <article
-        key={itemKey}
-        // Phones keep the thumbnail beside the title/price and drop the
-        // attribute row to full width underneath; from `sm` the thumbnail
-        // spans both rows as the original two-column layout.
-        className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-4 py-6 first:pt-0 sm:grid-cols-[128px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0"
-      >
-        <div className="relative h-32 w-24 overflow-hidden rounded-xl bg-muted sm:row-span-2 sm:h-40 sm:w-32">
-          {item.image ? (
-            <AppImage
-              src={item.image}
-              alt={item.name}
-              fill
-              className="object-cover"
-              sizes="(min-width: 640px) 128px, 96px"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted-foreground">
-              No Image
-            </div>
-          )}
-          <WishlistButton
-            productId={productId}
-            size="sm"
-            className="absolute right-2 top-2 h-7 w-7 border-white/80 bg-background text-foreground shadow-none hover:bg-accent"
-          />
+      <div key={itemKey} className="relative overflow-hidden py-5 first:pt-0">
+        {/* Revealed Toss-Out backdrop when swiping sideways */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 my-1 flex items-center justify-between rounded-2xl bg-destructive/10 px-6 text-xs font-bold text-destructive"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Trash2 className="h-4 w-4" />
+            <span>Toss out</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span>Toss out</span>
+            <Trash2 className="h-4 w-4" />
+          </span>
         </div>
 
-        <div className="min-w-0 pt-1">
-          <div>
-            <NameHeading
-              className="line-clamp-2 text-[15px] font-normal leading-5 text-foreground sm:text-[16px]"
-              title={item.name}
-            >
-              {item.name}
-            </NameHeading>
-            {item.purchaseType === "preorder" && (
-              <div className="mt-2 space-y-1 text-[13px] font-semibold leading-5 text-status-on-info">
-                <p>
-                  {formatPreorderDate(item.preorderReleaseDate)
-                    ? `Pre-order - ships around ${formatPreorderDate(
-                        item.preorderReleaseDate,
-                      )}`
-                    : "Pre-order"}
-                </p>
-                {preorderPayment ? (
-                  <p className="font-medium text-muted-foreground">
-                    Due now {formatCartPrice(preorderPayment.dueNow)} / later{" "}
-                    {formatCartPrice(preorderPayment.dueLater)}
-                  </p>
-                ) : null}
-              </div>
-            )}
-            <div className="mt-[9px] flex items-center gap-1.5 text-[14px] font-semibold leading-5">
-              {hasComparePrice && (
-                <span className="text-muted-foreground line-through">
-                  {formatCartPrice(comparePrice)}
-                </span>
-              )}
-              <span
-                className={
-                  hasComparePrice ? "text-store-sale-text" : "text-foreground"
+        <motion.article
+          drag={isUpdating || Boolean(tossDir) ? false : "x"}
+          dragConstraints={{ left: -140, right: 140 }}
+          dragElastic={0.22}
+          dragSnapToOrigin={!tossDir}
+          onDragEnd={(_, info) => {
+            if (Math.abs(info.offset.x) >= 90 || Math.abs(info.velocity.x) >= 480) {
+              requestTossConfirm(info.offset.x >= 0 ? 1 : -1);
+            }
+          }}
+          animate={
+            tossDir
+              ? {
+                  x: tossDir * 240,
+                  y: 64,
+                  rotate: tossDir * 14,
+                  opacity: 0,
+                  scale: 0.88,
                 }
-              >
-                {formatCartPrice(item.price)}
-              </span>
-            </div>
-            {isLowStock && (
-              <p className="mt-1 flex items-center gap-1 text-[14px] font-medium leading-5 text-status-on-warning">
-                <Clock3 className="h-3.5 w-3.5" />
-                Low in stock
-              </p>
-            )}
-            {item.finalSale ? (
-              <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
-                {finalSaleLabel}
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="col-span-2 min-w-0 sm:col-span-1 sm:mt-[14px]">
-          <div className="grid grid-cols-3 gap-3 sm:gap-[42px]">
-            {variantOptions.map((option, index) => (
-              <CartAttribute
-                key={`${option.name}-${index}`}
-                label={
-                  option.name ||
-                  (index === 0 ? t("products.color") : t("products.size"))
-                }
-                value={option.value}
+              : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
+          }
+          transition={{ type: "spring", stiffness: 360, damping: 28 }}
+          className="relative z-10 grid grid-cols-[112px_minmax(0,1fr)] gap-x-4 gap-y-4 rounded-2xl bg-background/95 p-2 sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0"
+        >
+          {/* Full uncut square product image box */}
+          <div className="relative h-28 w-28 overflow-hidden rounded-2xl border border-border/50 bg-muted/30 p-1.5 sm:row-span-2 sm:h-34 sm:w-34">
+            {item.image ? (
+              <AppImage
+                src={item.image}
+                alt={item.name}
+                fill
+                className="object-contain p-1"
+                sizes="(min-width: 640px) 136px, 112px"
               />
-            ))}
-            <div className="min-w-0">
-              <p className="truncate text-[13px] leading-5 text-muted-foreground sm:text-[14px]">
-                {t("common.quantity")}
-              </p>
-              <div className="relative mt-[7px] inline-flex">
-                <select
-                  aria-label={t("common.quantity")}
-                  value={String(item.quantity)}
-                  disabled={isUpdating}
-                  onChange={(event) =>
-                    handleUpdateQuantity(
-                      productId,
-                      Number(event.target.value),
-                      variantId,
-                    )
-                  }
-                  className="h-8 w-[56px] appearance-none rounded-xl border border-border/50 bg-background/65 py-0 pl-[10px] pr-7 text-[12px] leading-none text-foreground backdrop-blur-md outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {getQuantityOptions(item.quantity, item.quantityRule, item.maxQuantity).map((quantity) => (
-                    <option key={quantity} value={quantity}>
-                      {quantity}
-                    </option>
-                  ))}
-                </select>
-                {isUpdating ? (
-                  <Loader2 className="pointer-events-none absolute right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" />
-                ) : (
-                  <ChevronDown className="pointer-events-none absolute right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                )}
+            ) : (
+              <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted-foreground">
+                No Image
               </div>
-            </div>
+            )}
+            <WishlistButton
+              productId={productId}
+              size="sm"
+              className="absolute right-2 top-2 h-7 w-7 border-white/80 bg-background/90 text-foreground shadow-sm hover:bg-accent"
+            />
           </div>
 
-          {/* The line breaks its product's quantity rule (the rule changed
-              after it was added): said here, with the quantity that would be
-              taken, and checkout waits until it is changed. */}
-          {issueText ? (
-            <div className="mt-3 space-y-1 text-[13px] leading-5">
-              <p className="font-medium text-destructive">{issueText}</p>
-              {suggested !== null && suggested !== item.quantity ? (
-                <button
-                  type="button"
-                  disabled={isUpdating}
-                  onClick={() => handleUpdateQuantity(productId, suggested, variantId)}
-                  className="font-medium text-foreground underline underline-offset-2 hover:no-underline disabled:opacity-60"
+          <div className="min-w-0 pt-1">
+            <div>
+              <NameHeading
+                className="line-clamp-2 text-[15px] font-semibold leading-5 text-foreground sm:text-[16px]"
+                title={item.name}
+              >
+                {item.name}
+              </NameHeading>
+              {item.purchaseType === "preorder" && (
+                <div className="mt-2 space-y-1 text-[13px] font-semibold leading-5 text-status-on-info">
+                  <p>
+                    {formatPreorderDate(item.preorderReleaseDate)
+                      ? `Pre-order - ships around ${formatPreorderDate(
+                          item.preorderReleaseDate,
+                        )}`
+                      : "Pre-order"}
+                  </p>
+                  {preorderPayment ? (
+                    <p className="font-medium text-muted-foreground">
+                      Due now {formatCartPrice(preorderPayment.dueNow)} / later{" "}
+                      {formatCartPrice(preorderPayment.dueLater)}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+              <div className="mt-[9px] flex items-center gap-1.5 text-[14px] font-semibold leading-5">
+                {hasComparePrice && (
+                  <span className="text-muted-foreground line-through">
+                    {formatCartPrice(comparePrice)}
+                  </span>
+                )}
+                <span
+                  className={
+                    hasComparePrice ? "text-store-sale-text" : "text-foreground"
+                  }
                 >
-                  {lineFixText(suggested)}
-                </button>
+                  {formatCartPrice(item.price)}
+                </span>
+              </div>
+              {isLowStock && (
+                <p className="mt-1 flex items-center gap-1 text-[14px] font-medium leading-5 text-status-on-warning">
+                  <Clock3 className="h-3.5 w-3.5" />
+                  Low in stock
+                </p>
+              )}
+              {item.finalSale ? (
+                <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
+                  {finalSaleLabel}
+                </p>
               ) : null}
             </div>
-          ) : null}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => handleRemoveItem(productId, variantId)}
-            className="mt-4 text-[14px] leading-5 text-foreground underline underline-offset-2 transition-colors hover:text-destructive sm:mt-[17px]"
-          >
-            {t("common.remove")}
-          </button>
-        </div>
-      </article>
+          <div className="col-span-2 min-w-0 sm:col-span-1 sm:mt-[14px]">
+            <div className="grid grid-cols-3 gap-3 sm:gap-[42px]">
+              {variantOptions.map((option, index) => (
+                <CartAttribute
+                  key={`${option.name}-${index}`}
+                  label={
+                    option.name ||
+                    (index === 0 ? t("products.color") : t("products.size"))
+                  }
+                  value={option.value}
+                />
+              ))}
+              <div className="min-w-0">
+                <p className="truncate text-[13px] leading-5 text-muted-foreground sm:text-[14px]">
+                  {t("common.quantity")}
+                </p>
+                <div className="relative mt-[7px] inline-flex">
+                  <select
+                    aria-label={t("common.quantity")}
+                    value={String(item.quantity)}
+                    disabled={isUpdating}
+                    onChange={(event) =>
+                      handleUpdateQuantity(
+                        productId,
+                        Number(event.target.value),
+                        variantId,
+                      )
+                    }
+                    className="h-8 w-[56px] appearance-none rounded-xl border border-border/50 bg-background/65 py-0 pl-[10px] pr-7 text-[12px] leading-none text-foreground backdrop-blur-md outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {getQuantityOptions(item.quantity, item.quantityRule, item.maxQuantity).map((quantity) => (
+                      <option key={quantity} value={quantity}>
+                        {quantity}
+                      </option>
+                    ))}
+                  </select>
+                  {isUpdating ? (
+                    <Loader2 className="pointer-events-none absolute right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" />
+                  ) : (
+                    <ChevronDown className="pointer-events-none absolute right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {issueText ? (
+              <div className="mt-3 space-y-1 text-[13px] leading-5">
+                <p className="font-medium text-destructive">{issueText}</p>
+                {suggested !== null && suggested !== item.quantity ? (
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => handleUpdateQuantity(productId, suggested, variantId)}
+                    className="font-medium text-foreground underline underline-offset-2 hover:no-underline disabled:opacity-60"
+                  >
+                    {lineFixText(suggested)}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => requestTossConfirm(-1)}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-destructive/25 bg-destructive/8 px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/15 active:scale-95 sm:mt-[17px]"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Toss out</span>
+            </button>
+          </div>
+        </motion.article>
+      </div>
     );
   };
 
   return (
     <div className="mx-auto max-w-[1298px] px-4 pb-16 pt-6 sm:px-6 sm:pt-10 lg:px-8 lg:pt-[42px] xl:px-0">
-      {/* No structured data: the bag is never indexed, and a BreadcrumbList
-          pointing at it would only confuse the crawler. */}
       <StoreBreadcrumb
         className="mb-4 sm:mb-6"
         locale={locale}
@@ -353,11 +416,6 @@ export function CartPageContent() {
             </span>
           </div>
 
-          {/* Stated where the shopper can still act on it — moving an item to
-              a wishlist here is cheap, discovering the same fact after filling
-              in an address is not. Only when collection was genuinely on the
-              table: with COD off the store has no pickup option at all, so
-              nothing was lost by the mix. */}
           {showMixedCartNotice ? (
             <p className="mb-6 rounded-lg border bg-muted/40 p-3 text-[13px] leading-5 text-muted-foreground">
               {t.has("cart.mixedCartDeliveryOnly")
@@ -384,8 +442,6 @@ export function CartPageContent() {
 
         <aside
           aria-labelledby="order-summary-heading"
-          // Stacked under the bag on phones, so it needs its own rule to read
-          // as a separate block rather than a continuation of the last line.
           className="rounded-3xl border border-primary/15 bg-background/65 p-5 shadow-[0_10px_34px_-14px_color-mix(in_srgb,var(--primary)_22%,rgba(0,0,0,0.14))] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-950/65 lg:sticky lg:top-24"
         >
           <h2
@@ -538,7 +594,6 @@ export function CartPageContent() {
             </div>
           </div>
 
-          {/* The goods after the coupon, which is all that earns points. */}
           <EarnPointsNote
             variant="order"
             amount={Math.max(0, subtotal - discount)}
@@ -557,8 +612,6 @@ export function CartPageContent() {
             </div>
           ) : null}
 
-          {/* data-slot="button": the Theme-settings Button-style hook, so
-              these raw CTAs reshape with the merchant's choice too. */}
           <button
             type="button"
             data-slot="button"
@@ -585,6 +638,12 @@ export function CartPageContent() {
           </Link>
         </aside>
       </div>
+
+      <TossOutConfirmDialog
+        item={pendingTossItem}
+        onCancel={() => setPendingTossItem(null)}
+        onConfirm={executeConfirmedToss}
+      />
     </div>
   );
 }
@@ -599,9 +658,9 @@ function CartSkeleton() {
             {Array.from({ length: 3 }).map((_, index) => (
               <div
                 key={index}
-                className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-4 py-6 first:pt-0 sm:grid-cols-[128px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0"
+                className="grid grid-cols-[112px_minmax(0,1fr)] gap-x-4 gap-y-4 py-6 first:pt-0 sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0"
               >
-                <Skeleton className="h-32 w-24 rounded-xl sm:row-span-2 sm:h-40 sm:w-32" />
+                <Skeleton className="h-28 w-28 rounded-2xl sm:row-span-2 sm:h-34 sm:w-34" />
                 <div className="min-w-0 pt-1">
                   <Skeleton className="h-5 w-full max-w-48" />
                   <Skeleton className="mt-[9px] h-5 w-16" />
@@ -621,7 +680,7 @@ function CartSkeleton() {
                       <Skeleton className="mt-[7px] h-8 w-14 rounded-lg" />
                     </div>
                   </div>
-                  <Skeleton className="mt-4 h-5 w-16 sm:mt-[17px]" />
+                  <Skeleton className="mt-4 h-7 w-24 rounded-full sm:mt-[17px]" />
                 </div>
               </div>
             ))}

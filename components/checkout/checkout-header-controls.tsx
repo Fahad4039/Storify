@@ -48,10 +48,8 @@ export function CheckoutBackButton() {
 
 export function CheckoutProfileMenu({ locale }: { locale: string }) {
   const { user, isAuthenticated } = useAuth();
-  const initials = (user?.name || user?.email || "U")
-    .trim()
-    .slice(0, 1)
-    .toUpperCase();
+  const displayName = (user?.name || user?.email || "Account").trim();
+  const initials = displayName.slice(0, 1).toUpperCase();
 
   return (
     <DropdownMenu>
@@ -59,33 +57,56 @@ export function CheckoutProfileMenu({ locale }: { locale: string }) {
         <button
           type="button"
           aria-label="Account & preferences"
-          title="Account & preferences"
-          className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-foreground/80 transition-colors hover:bg-accent hover:text-foreground active:scale-95"
+          title={isAuthenticated ? displayName : "Account & preferences"}
+          className="relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          {isAuthenticated && user?.image ? (
-            <Avatar className="h-7 w-7">
-              <AvatarImage src={user.image} alt={user.name || "Account"} />
-              <AvatarFallback className="text-[11px] font-semibold">
+          {isAuthenticated && user ? (
+            <Avatar className="h-9 w-9 ring-2 ring-primary/30 shadow-sm">
+              <AvatarImage
+                src={user.image || undefined}
+                alt={displayName}
+                className="object-cover"
+              />
+              <AvatarFallback className="bg-primary/15 text-xs font-bold text-primary">
                 {initials}
               </AvatarFallback>
             </Avatar>
           ) : (
-            <UserCircle2 className="h-5 w-5" />
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-background/70 text-foreground/80 backdrop-blur-md">
+              <LogIn className="h-4 w-4" />
+            </span>
           )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="z-[140] w-56 rounded-2xl p-1.5">
+      <DropdownMenuContent
+        align="end"
+        className="z-[140] w-60 rounded-2xl border-border/60 bg-popover/95 p-1.5 shadow-xl backdrop-blur-xl"
+      >
         {isAuthenticated && user ? (
           <>
             <DropdownMenuLabel className="px-2.5 py-2 font-normal">
-              <p className="truncate text-sm font-semibold text-foreground">
-                {user.name || "My Account"}
-              </p>
-              {user.email ? (
-                <p className="truncate text-xs text-muted-foreground">
-                  {user.email}
-                </p>
-              ) : null}
+              <div className="flex items-center gap-2.5">
+                <Avatar className="h-9 w-9 shrink-0 ring-1 ring-border">
+                  <AvatarImage
+                    src={user.image || undefined}
+                    alt={displayName}
+                    className="object-cover"
+                  />
+                  <AvatarFallback className="bg-primary/15 text-xs font-bold text-primary">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {user.name || "My Account"}
+                  </p>
+                  {user.email ? (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {user.email}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild className="cursor-pointer rounded-xl">

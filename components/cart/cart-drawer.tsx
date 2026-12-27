@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/language/link";
 import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
-import { X, ShoppingBag, ShoppingCart, Trash2, ChevronDown, Loader2, ArrowRight, Minus, Plus } from "lucide-react";
+import { X, ShoppingBag, Trash2, Loader2, ArrowRight, Minus, Plus } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -20,6 +20,10 @@ import { useCart } from "@/hooks/use-cart";
 import { FreeShippingProgress } from "@/components/cart/free-shipping-progress";
 import { ServiceFeeNudge } from "@/components/cart/service-fee-nudge";
 import { EarnPointsNote } from "@/components/loyalty/earn-points-note";
+import {
+  TossOutConfirmDialog,
+  type TossOutPendingItem,
+} from "@/components/cart/toss-out-confirm-dialog";
 import { groupCartItemsBySeller } from "@/lib/cart/cart-sellers";
 import { formatVariantOptionLines } from "@/lib/cart/variant-options";
 import type { CartItem } from "@/types";
@@ -80,6 +84,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
   );
   const [removingItems, setRemovingItems] = useState<Set<string>>(new Set());
   const [tossingItems, setTossingItems] = useState<Record<string, 1 | -1>>({});
+  const [pendingTossItem, setPendingTossItem] = useState<TossOutPendingItem | null>(null);
   const cartViewSignature = useMemo(
     () =>
       items
@@ -151,6 +156,23 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
     }
   };
 
+  const executeConfirmedToss = (target: TossOutPendingItem) => {
+    const key = getItemKey(target.productId, target.variantId);
+    setPendingTossItem(null);
+    if (removingItems.has(key) || tossingItems[key]) return;
+    const dir = target.direction ?? -1;
+    setTossingItems((prev) => ({ ...prev, [key]: dir }));
+    window.setTimeout(() => {
+      void handleRemoveItem(target.productId, target.variantId).finally(() => {
+        setTossingItems((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      });
+    }, 260);
+  };
+
   /**
    * One drawer line. Extracted so the list can render flat or under
    * per-seller headers without duplicating the markup.
@@ -159,10 +181,9 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
   const finalSaleLabel = t("cart.finalSale");
 
   const renderLine = (item: CartItem) => {
-        const key = getItemKey(
-          item.productId.toString(),
-          item.variantId?.toString()
-        );
+        const productId = item.productId.toString();
+        const variantId = item.variantId?.toString();
+        const key = getItemKey(productId, variantId);
         const isRemoving = removingItems.has(key);
         const preorderPayment = getPreorderPaymentLabel(item);
         const variantLines = formatVariantOptionLines(item);
@@ -176,21 +197,17 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
         const suggested = item.quantityIssue?.suggestedQuantity ?? null;
 
         const tossDir = tossingItems[key];
-        const triggerTossRemove = (dir: 1 | -1 = -1) => {
+        const requestTossConfirm = (dir: 1 | -1 = -1) => {
           if (isRemoving || tossDir) return;
-          setTossingItems((prev) => ({ ...prev, [key]: dir }));
-          window.setTimeout(() => {
-            void handleRemoveItem(
-              item.productId.toString(),
-              item.variantId?.toString(),
-            ).finally(() => {
-              setTossingItems((prev) => {
-                const next = { ...prev };
-                delete next[key];
-                return next;
-              });
-            });
-          }, 260);
+          setPendingTossItem({
+            productId,
+            variantId,
+            name: item.name,
+            image: item.image,
+            quantity: item.quantity,
+            variantText: variantLines.join(" · "),
+            direction: dir,
+          });
         };
 
         return (
@@ -221,7 +238,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
               dragSnapToOrigin={!tossDir}
               onDragEnd={(_, info) => {
                 if (Math.abs(info.offset.x) >= 90 || Math.abs(info.velocity.x) >= 480) {
-                  triggerTossRemove(info.offset.x >= 0 ? 1 : -1);
+                  requestTossConfirm(info.offset.x >= 0 ? 1 : -1);
                 }
               }}
               animate={
@@ -239,15 +256,15 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
               className="relative z-10 bg-background px-6 py-5"
             >
             <div className="flex gap-4">
-              {/* Product Image */}
-              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/40">
+              {/* Product Image — full uncut box */}
+              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/50 bg-muted/35 p-1.5">
                 {item.image ? (
                   <AppImage
                     src={item.image}
                     alt={item.name}
                     fill
                     sizes="96px"
-                    className="object-cover"
+                    className="object-contain p-1"
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -304,9 +321,9 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                       type="button"
                       onClick={() =>
                         void handleQuantityChange(
-                          item.productId.toString(),
+                          productId,
                           Math.max(lineMin, item.quantity - lineStep),
-                          item.variantId?.toString(),
+                          variantId,
                         )
                       }
                       disabled={isRemoving || item.quantity <= lineMin}
@@ -330,9 +347,9 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                       type="button"
                       onClick={() =>
                         void handleQuantityChange(
-                          item.productId.toString(),
+                          productId,
                           item.quantity + lineStep,
-                          item.variantId?.toString(),
+                          variantId,
                         )
                       }
                       disabled={
@@ -358,9 +375,9 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                           disabled={isRemoving}
                           onClick={() =>
                             void handleQuantityChange(
-                              item.productId.toString(),
+                              productId,
                               suggested,
-                              item.variantId?.toString(),
+                              variantId,
                             )
                           }
                           className="font-medium text-foreground underline underline-offset-2 hover:no-underline disabled:opacity-40"
@@ -389,176 +406,180 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        showCloseButton={false}
-        className="flex w-[min(92vw,420px)] flex-col gap-0 p-0 sm:max-w-[420px]"
-      >
-        {/* Header */}
-        <SheetHeader className="px-6 py-5 border-b">
-          <div className="flex items-center justify-between">
-            <SheetTitle className="text-xl font-semibold">
-              {t("cart.title")}
-            </SheetTitle>
-            <SheetClose className="rounded-full p-1 hover:bg-muted transition-colors -mr-1">
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close</span>
-            </SheetClose>
-          </div>
-        </SheetHeader>
-
-
-        {/* Cart Items */}
-        <div className="flex-1 overflow-y-auto overscroll-contain">
-          {isLoading ? (
-            <div className="flex items-center justify-center h-48">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-          ) : items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-64 px-6">
-              <ShoppingBag className="h-16 w-16 text-muted-foreground mb-4" />
-              <p className="text-lg font-medium mb-2">
-                {t("cart.empty")}
-              </p>
-              <p className="text-sm text-muted-foreground text-center mb-4">
-                {t("cart.emptyDescription")}
-              </p>
-              <Button asChild onClick={() => onOpenChange(false)}>
-                <Link href="/products">
-                  {t("cart.startShopping")}
-                </Link>
-              </Button>
-            </div>
-          ) : (
-            <div className="divide-y">
-              {sellerGroups.length > 1
-                ? sellerGroups.map((group) => (
-                    // Labelled as a region so the grouping is not purely
-                    // visual — a screen reader announces whose items these are
-                    // rather than reading one undifferentiated list.
-                    <section
-                      key={group.vendorId ?? "unknown-seller"}
-                      aria-label={
-                        t.has("cart.soldBy")
-                          ? t("cart.soldBy", { seller: group.vendorName })
-                          : `Sold by ${group.vendorName}`
-                      }
-                    >
-                      <p className="bg-muted/40 px-6 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        {t.has("cart.soldBy")
-                          ? t("cart.soldBy", { seller: group.vendorName })
-                          : `Sold by ${group.vendorName}`}
-                      </p>
-                      <div className="divide-y">
-                        {group.items.map(renderLine)}
-                      </div>
-                    </section>
-                  ))
-                : items.map(renderLine)}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        {items.length > 0 && (
-          <div className="border-t px-6 py-5 space-y-4">
-            {/* Subtotal */}
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          className="flex w-[min(92vw,420px)] flex-col gap-0 p-0 sm:max-w-[420px]"
+        >
+          {/* Header */}
+          <SheetHeader className="px-6 py-5 border-b">
             <div className="flex items-center justify-between">
-              <span className="text-base font-medium">
-                {t("cart.subtotal")}
-              </span>
-              <span className="text-lg font-semibold">
-                <AnimatedPrice amount={subtotal} />
-              </span>
+              <SheetTitle className="text-xl font-semibold">
+                {t("cart.title")}
+              </SheetTitle>
+              <SheetClose className="rounded-full p-1 hover:bg-muted transition-colors -mr-1">
+                <X className="h-5 w-5" />
+                <span className="sr-only">Close</span>
+              </SheetClose>
             </div>
+          </SheetHeader>
 
-            <EarnPointsNote variant="order" amount={subtotal} />
-
-            <FreeShippingProgress
-              subtotal={subtotal}
-              threshold={orderConfig.freeShippingThreshold}
-              zoneShippingEnabled={orderConfig.zoneShippingEnabled}
-              hasShippableItems={hasShippableItems}
-              formatPrice={formatPrice}
-            />
-
-            {/* Shipping Notice */}
-            <p className="text-sm text-muted-foreground">
-              {t("cart.shippingNotice")}
-            </p>
-            {/* The store's service fee (lib/checkout/service-fee.ts). */}
-            {drawerFee && drawerFee.amount > 0 ? (
-              <div className="space-y-1">
-                <p className="text-sm text-muted-foreground">
-                  {t.has("cart.serviceFeeNotice")
-                    ? t("cart.serviceFeeNotice", {
-                        name: drawerFeeName,
-                        amount: formatPrice(drawerFee.amount),
-                      })
-                    : `${drawerFeeName}: ${formatPrice(drawerFee.amount)}, added once at checkout.`}
-                </p>
-                <ServiceFeeNudge
-                  gap={serviceFeeWaiverGap(orderConfig.serviceFee, subtotal, currency.code)}
-                  name={drawerFeeName}
-                  formatPrice={formatPrice}
-                />
+          {/* Cart Items */}
+          <div className="flex-1 overflow-y-auto overscroll-contain">
+            {isLoading ? (
+              <div className="flex items-center justify-center h-48">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
               </div>
-            ) : null}
-
-            {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-3">
-              <Button
-                variant="outline"
-                className="rounded-full"
-                asChild
-                onClick={() => onOpenChange(false)}
-              >
-                <Link href="/cart">
-                  {t("cart.viewCart")}
-                </Link>
-              </Button>
-              {quantityBlocked ? (
-                <Button className="rounded-full" disabled>
-                  {t("cart.checkout")}
+            ) : items.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-64 px-6">
+                <ShoppingBag className="h-16 w-16 text-muted-foreground mb-4" />
+                <p className="text-lg font-medium mb-2">
+                  {t("cart.empty")}
+                </p>
+                <p className="text-sm text-muted-foreground text-center mb-4">
+                  {t("cart.emptyDescription")}
+                </p>
+                <Button asChild onClick={() => onOpenChange(false)}>
+                  <Link href="/products">
+                    {t("cart.startShopping")}
+                  </Link>
                 </Button>
-              ) : (
+              </div>
+            ) : (
+              <div className="divide-y">
+                {sellerGroups.length > 1
+                  ? sellerGroups.map((group) => (
+                      <section
+                        key={group.vendorId ?? "unknown-seller"}
+                        aria-label={
+                          t.has("cart.soldBy")
+                            ? t("cart.soldBy", { seller: group.vendorName })
+                            : `Sold by ${group.vendorName}`
+                        }
+                      >
+                        <p className="bg-muted/40 px-6 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          {t.has("cart.soldBy")
+                            ? t("cart.soldBy", { seller: group.vendorName })
+                            : `Sold by ${group.vendorName}`}
+                        </p>
+                        <div className="divide-y">
+                          {group.items.map(renderLine)}
+                        </div>
+                      </section>
+                    ))
+                  : items.map(renderLine)}
+              </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          {items.length > 0 && (
+            <div className="border-t px-6 py-5 space-y-4">
+              {/* Subtotal */}
+              <div className="flex items-center justify-between">
+                <span className="text-base font-medium">
+                  {t("cart.subtotal")}
+                </span>
+                <span className="text-lg font-semibold">
+                  <AnimatedPrice amount={subtotal} />
+                </span>
+              </div>
+
+              <EarnPointsNote variant="order" amount={subtotal} />
+
+              <FreeShippingProgress
+                subtotal={subtotal}
+                threshold={orderConfig.freeShippingThreshold}
+                zoneShippingEnabled={orderConfig.zoneShippingEnabled}
+                hasShippableItems={hasShippableItems}
+                formatPrice={formatPrice}
+              />
+
+              {/* Shipping Notice */}
+              <p className="text-sm text-muted-foreground">
+                {t("cart.shippingNotice")}
+              </p>
+              {/* The store's service fee (lib/checkout/service-fee.ts). */}
+              {drawerFee && drawerFee.amount > 0 ? (
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">
+                    {t.has("cart.serviceFeeNotice")
+                      ? t("cart.serviceFeeNotice", {
+                          name: drawerFeeName,
+                          amount: formatPrice(drawerFee.amount),
+                        })
+                      : `${drawerFeeName}: ${formatPrice(drawerFee.amount)}, added once at checkout.`}
+                  </p>
+                  <ServiceFeeNudge
+                    gap={serviceFeeWaiverGap(orderConfig.serviceFee, subtotal, currency.code)}
+                    name={drawerFeeName}
+                    formatPrice={formatPrice}
+                  />
+                </div>
+              ) : null}
+
+              {/* Action Buttons */}
+              <div className="grid grid-cols-2 gap-3">
                 <Button
+                  variant="outline"
                   className="rounded-full"
                   asChild
                   onClick={() => onOpenChange(false)}
                 >
-                  <Link href="/checkout">
-                    {t("cart.checkout")}
+                  <Link href="/cart">
+                    {t("cart.viewCart")}
                   </Link>
                 </Button>
-              )}
-            </div>
-            {quantityBlocked ? (
-              <p className="text-center text-xs text-destructive">
-                {cartQuantityBlockedText(t)}
-              </p>
-            ) : null}
-            {/* The logos alone: the cart page and checkout carry the rest. */}
-            <CartProtection allFinalSale={false} compact />
+                {quantityBlocked ? (
+                  <Button className="rounded-full" disabled>
+                    {t("cart.checkout")}
+                  </Button>
+                ) : (
+                  <Button
+                    className="rounded-full"
+                    asChild
+                    onClick={() => onOpenChange(false)}
+                  >
+                    <Link href="/checkout">
+                      {t("cart.checkout")}
+                    </Link>
+                  </Button>
+                )}
+              </div>
+              {quantityBlocked ? (
+                <p className="text-center text-xs text-destructive">
+                  {cartQuantityBlockedText(t)}
+                </p>
+              ) : null}
+              {/* The logos alone: the cart page and checkout carry the rest. */}
+              <CartProtection allFinalSale={false} compact />
 
-            {/* Continue Shopping */}
-            <button
-              onClick={() => onOpenChange(false)}
-              className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center gap-1"
-            >
-              <span>{t("common.or")}</span>
-              <Link
-                href="/products"
-                className="uppercase font-medium tracking-wide hover:underline"
+              {/* Continue Shopping */}
+              <button
+                onClick={() => onOpenChange(false)}
+                className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center gap-1"
               >
-                {t("cart.continueShopping")}
-              </Link>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+                <span>{t("common.or")}</span>
+                <Link
+                  href="/products"
+                  className="uppercase font-medium tracking-wide hover:underline"
+                >
+                  {t("cart.continueShopping")}
+                </Link>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <TossOutConfirmDialog
+        item={pendingTossItem}
+        onCancel={() => setPendingTossItem(null)}
+        onConfirm={executeConfirmedToss}
+      />
+    </>
   );
 }

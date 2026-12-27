@@ -44,7 +44,7 @@ export function EarnPointsNote({
       data-slot="earn-points-note"
       className={cn("flex items-center gap-1.5 text-sm text-muted-foreground", className)}
     >
-      <Coins className="size-4 shrink-0 text-store-link" aria-hidden="true" />
+      <Coins className="size-4 shrink-0 text-amber-500 dark:text-amber-400" aria-hidden="true" />
       <span>
         {variant === "item"
           ? tr("common.earnPointsItem", "Earn about {points} points with this item", { points })

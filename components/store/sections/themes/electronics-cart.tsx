@@ -9,6 +9,8 @@
  * shipping) renders here too, so switching theme loses nothing.
  */
 
+import { useState } from "react";
+import { motion } from "motion/react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useStoreDefaultLocale } from "@/hooks/use-locale-navigation";
 import Link from "@/components/language/link";
@@ -20,6 +22,10 @@ import { CouponInput } from "@/components/checkout/coupon-input";
 import { FreeShippingProgress } from "@/components/cart/free-shipping-progress";
 import { ServiceFeeNudge } from "@/components/cart/service-fee-nudge";
 import { CartShippingEstimator } from "@/components/cart/cart-shipping-estimator";
+import {
+  TossOutConfirmDialog,
+  type TossOutPendingItem,
+} from "@/components/cart/toss-out-confirm-dialog";
 import { EarnPointsNote } from "@/components/loyalty/earn-points-note";
 import { StoreBreadcrumb } from "@/components/store/store-breadcrumb";
 import { WishlistButton } from "@/components/products/wishlist-button";
@@ -34,8 +40,8 @@ import {
   Plus,
   ShoppingBag,
   Store,
+  Trash2,
   Truck,
-  X,
 } from "lucide-react";
 import {
   formatPreorderDate,
@@ -47,10 +53,10 @@ import { CartProtection } from "@/components/checkout/payment-protection";
 
 /**
  * One template string, used by the header row and every line, so the columns
- * can never drift apart: tile / name / price / qty / subtotal / remove.
+ * can never drift apart: tile / name / price / qty / subtotal / toss-out.
  */
 const LINE_GRID =
-  "md:grid-cols-[104px_minmax(0,1fr)_112px_128px_120px_44px]";
+  "md:grid-cols-[112px_minmax(0,1fr)_108px_124px_116px_104px]";
 
 function SummaryRow({
   label,
@@ -77,18 +83,11 @@ function QtyStepper({
 }: {
   quantity: number;
   stock?: number | null;
-  /** The product's quantity rule, when it has one (lib/products/order-quantity-policy.ts). */
   rule?: { min: number; increment: number; max: number | null };
-  /** The most the line may hold now — rule, shelf and cap (`CartItem.maxQuantity`). */
   max?: number;
   isUpdating: boolean;
   onChange: (quantity: number) => void;
 }) {
-  // The select this replaces capped at max(10, quantity) regardless of
-  // stock; the stepper can do better — stop at the shelf when we know
-  // where it is, and let the store's own clamp handle it when we don't.
-  // Under a quantity rule it moves a pack at a time, between the minimum and
-  // the merchant's most.
   const min = rule?.min ?? 1;
   const step = rule?.increment ?? 1;
   const atMax =
@@ -132,6 +131,8 @@ function QtyStepper({
 
 export function ElectronicsCart() {
   const storeDefault = useStoreDefaultLocale();
+  const [tossingItems, setTossingItems] = useState<Record<string, 1 | -1>>({});
+  const [pendingTossItem, setPendingTossItem] = useState<TossOutPendingItem | null>(null);
   const {
     t,
     locale,
@@ -178,6 +179,23 @@ export function ElectronicsCart() {
     serviceFee,
   } = useCartPageState();
 
+  const executeConfirmedToss = (target: TossOutPendingItem) => {
+    const key = target.variantId ? `${target.productId}-${target.variantId}` : target.productId;
+    setPendingTossItem(null);
+    if (tossingItems[key]) return;
+    const dir = target.direction ?? -1;
+    setTossingItems((prev) => ({ ...prev, [key]: dir }));
+    window.setTimeout(() => {
+      void Promise.resolve(handleRemoveItem(target.productId, target.variantId)).finally(() => {
+        setTossingItems((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      });
+    }, 260);
+  };
+
   if (isLoading) {
     return <ElectronicsCartSkeleton />;
   }
@@ -217,23 +235,16 @@ export function ElectronicsCart() {
     ? t("cart.productColumn")
     : "Product";
   const orLabel = t.has("common.or") ? t("common.or") : "or";
-  /**
-   * One cart line — the desktop columns and the phone card are the same
-   * article rearranged by breakpoint, so the list renders once whether it
-   * is flat or under per-seller headers.
-   */
-  // Said before they pay: a final-sale line cannot be sent back.
   const finalSaleLabel = t("cart.finalSale");
 
   const renderCartLine = (item: CartItem) => {
-    // Same heading arithmetic as Classic: a product name sits one level
-    // below whatever introduces it — the page's <h1> on a single-seller
-    // bag, the seller's <h2> once the list is grouped.
     const NameHeading = sellerGroups.length > 1 ? "h3" : "h2";
     const productId = String(item.productId);
     const variantId = item.variantId?.toString();
     const itemKey = variantId ? `${productId}-${variantId}` : productId;
     const isUpdating = updatingItems.has(itemKey);
+    const tossDir = tossingItems[itemKey];
+    const variantLines = formatVariantOptionLines(item);
     const metadata = item as CartLineMetadata;
     const comparePrice = metadata.comparePrice;
     const hasComparePrice =
@@ -245,153 +256,206 @@ export function ElectronicsCart() {
     const isLowStock = typeof stock === "number" && stock > 0 && stock <= 5;
     const preorderPayment = getPreorderPaymentLabel(item);
 
-    const removeButton = (extraClasses: string) => (
+    const requestTossConfirm = (dir: 1 | -1 = -1) => {
+      if (isUpdating || tossDir) return;
+      setPendingTossItem({
+        productId,
+        variantId,
+        name: item.name,
+        image: item.image,
+        quantity: item.quantity,
+        variantText: variantLines.join(" · "),
+        direction: dir,
+      });
+    };
+
+    const tossOutButton = (extraClasses: string) => (
       <button
         type="button"
-        aria-label={`${t("common.remove")} — ${item.name}`}
-        onClick={() => handleRemoveItem(productId, variantId)}
-        className={`h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${extraClasses}`}
+        aria-label={`Toss out — ${item.name}`}
+        onClick={() => requestTossConfirm(-1)}
+        className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-destructive/25 bg-destructive/8 px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/15 active:scale-95 ${extraClasses}`}
       >
-        <X className="h-4 w-4" aria-hidden />
+        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+        <span>Toss out</span>
       </button>
     );
 
     return (
-      <article
-        key={itemKey}
-        className={`grid grid-cols-[88px_minmax(0,1fr)] items-start gap-x-4 gap-y-3 border-b border-border py-4 md:items-center md:gap-x-0 ${LINE_GRID}`}
-      >
-        <div className="relative h-[72px] w-[88px] overflow-hidden rounded-xl bg-muted md:w-[104px]">
-          {item.image ? (
-            <AppImage
-              src={item.image}
-              alt={item.name}
-              fill
-              className="object-cover"
-              sizes="104px"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-muted-foreground">
-              No Image
-            </div>
-          )}
-          <WishlistButton
-            productId={productId}
-            size="sm"
-            className="absolute right-1.5 top-1.5 h-6 w-6 border-0 bg-background/90 text-foreground shadow-sm hover:bg-background"
-          />
-        </div>
-
-        <div className="min-w-0 md:pr-6">
-          <div className="flex items-start justify-between gap-3 md:block">
-            <div className="min-w-0">
-              <NameHeading
-                className="line-clamp-2 text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground"
-                title={item.name}
-              >
-                {item.name}
-              </NameHeading>
-              {/* Captions from lib/cart/variant-options.ts, not the stored label. */}
-              {formatVariantOptionLines(item).length > 0 ? (
-                <p className="mt-1 truncate text-[12.5px] leading-4 text-muted-foreground">
-                  {formatVariantOptionLines(item).join(" · ")}
-                </p>
-              ) : null}
-              {item.purchaseType === "preorder" && (
-                <div className="mt-1.5 space-y-0.5 text-[12.5px] leading-4">
-                  <p className="flex items-center gap-1.5 font-medium text-status-on-info">
-                    <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    {formatPreorderDate(item.preorderReleaseDate)
-                      ? `Pre-order · ships around ${formatPreorderDate(
-                          item.preorderReleaseDate,
-                        )}`
-                      : "Pre-order"}
-                  </p>
-                  {preorderPayment ? (
-                    <p className="text-muted-foreground">
-                      Due now {formatCartPrice(preorderPayment.dueNow)} / later{" "}
-                      {formatCartPrice(preorderPayment.dueLater)}
-                    </p>
-                  ) : null}
-                </div>
-              )}
-              {isLowStock && (
-                <p className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium leading-4 text-status-on-warning">
-                  <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  Only {stock} left
-                </p>
-              )}
-              {item.finalSale ? (
-                <p className="mt-1.5 text-[12.5px] leading-4 text-muted-foreground">
-                  {finalSaleLabel}
-                </p>
-              ) : null}
-              {/* The line breaks its product's quantity rule: said, with the
-                  quantity that would be taken; checkout waits for it. */}
-              {lineIssueText(item) ? (
-                <div className="mt-1.5 space-y-0.5 text-[12.5px] leading-4">
-                  <p className="font-medium text-destructive">{lineIssueText(item)}</p>
-                  {item.quantityIssue?.suggestedQuantity != null &&
-                  item.quantityIssue.suggestedQuantity !== item.quantity ? (
-                    <button
-                      type="button"
-                      disabled={isUpdating}
-                      onClick={() =>
-                        handleUpdateQuantity(
-                          productId,
-                          item.quantityIssue!.suggestedQuantity!,
-                          variantId,
-                        )
-                      }
-                      className="font-medium text-store-link underline underline-offset-2 hover:no-underline disabled:opacity-60"
-                    >
-                      {lineFixText(item.quantityIssue.suggestedQuantity)}
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-            {removeButton("grid md:hidden")}
-          </div>
-        </div>
-
-        <div className="hidden md:block">
-          {hasComparePrice && (
-            <span className="block text-[12px] leading-4 text-muted-foreground line-through">
-              {formatCartPrice(comparePrice)}
-            </span>
-          )}
-          <span
-            className={`text-[15px] font-semibold leading-5 tabular-nums ${
-              hasComparePrice ? "text-store-sale-text" : "text-foreground"
-            }`}
-          >
-            {formatCartPrice(item.price)}
+      <div key={itemKey} className="relative overflow-hidden border-b border-border">
+        {/* Revealed Toss-Out backdrop when swiping sideways */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 my-1 flex items-center justify-between rounded-2xl bg-destructive/10 px-6 text-xs font-bold text-destructive"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Trash2 className="h-4 w-4" />
+            <span>Toss out</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span>Toss out</span>
+            <Trash2 className="h-4 w-4" />
           </span>
         </div>
 
-        <div className="col-span-2 flex items-center justify-between gap-3 md:col-span-1 md:block">
-          <QtyStepper
-            quantity={item.quantity}
-            stock={stock}
-            rule={item.quantityRule}
-            max={item.maxQuantity}
-            isUpdating={isUpdating}
-            onChange={(quantity) =>
-              handleUpdateQuantity(productId, quantity, variantId)
+        <motion.article
+          drag={isUpdating || Boolean(tossDir) ? false : "x"}
+          dragConstraints={{ left: -140, right: 140 }}
+          dragElastic={0.22}
+          dragSnapToOrigin={!tossDir}
+          onDragEnd={(_, info) => {
+            if (Math.abs(info.offset.x) >= 90 || Math.abs(info.velocity.x) >= 480) {
+              requestTossConfirm(info.offset.x >= 0 ? 1 : -1);
             }
-          />
-          <span className="text-[15px] font-bold leading-5 tabular-nums text-foreground md:hidden">
+          }}
+          animate={
+            tossDir
+              ? {
+                  x: tossDir * 240,
+                  y: 64,
+                  rotate: tossDir * 14,
+                  opacity: 0,
+                  scale: 0.88,
+                }
+              : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
+          }
+          transition={{ type: "spring", stiffness: 360, damping: 28 }}
+          className={`relative z-10 grid grid-cols-[100px_minmax(0,1fr)] items-start gap-x-4 gap-y-3 bg-background/95 py-4 md:items-center md:gap-x-0 ${LINE_GRID}`}
+        >
+          {/* Full uncut square product image box */}
+          <div className="relative h-[100px] w-[100px] overflow-hidden rounded-2xl border border-border/50 bg-muted/30 p-1.5 md:h-[96px] md:w-[96px]">
+            {item.image ? (
+              <AppImage
+                src={item.image}
+                alt={item.name}
+                fill
+                className="object-contain p-1"
+                sizes="104px"
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-muted-foreground">
+                No Image
+              </div>
+            )}
+            <WishlistButton
+              productId={productId}
+              size="sm"
+              className="absolute right-1.5 top-1.5 h-6 w-6 border-0 bg-background/90 text-foreground shadow-sm hover:bg-background"
+            />
+          </div>
+
+          <div className="min-w-0 md:pr-6">
+            <div className="flex items-start justify-between gap-2 md:block">
+              <div className="min-w-0">
+                <NameHeading
+                  className="line-clamp-2 text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground"
+                  title={item.name}
+                >
+                  {item.name}
+                </NameHeading>
+                {variantLines.length > 0 ? (
+                  <p className="mt-1 truncate text-[12.5px] leading-4 text-muted-foreground">
+                    {variantLines.join(" · ")}
+                  </p>
+                ) : null}
+                {item.purchaseType === "preorder" && (
+                  <div className="mt-1.5 space-y-0.5 text-[12.5px] leading-4">
+                    <p className="flex items-center gap-1.5 font-medium text-status-on-info">
+                      <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {formatPreorderDate(item.preorderReleaseDate)
+                        ? `Pre-order · ships around ${formatPreorderDate(
+                            item.preorderReleaseDate,
+                          )}`
+                        : "Pre-order"}
+                    </p>
+                    {preorderPayment ? (
+                      <p className="text-muted-foreground">
+                        Due now {formatCartPrice(preorderPayment.dueNow)} / later{" "}
+                        {formatCartPrice(preorderPayment.dueLater)}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+                {isLowStock && (
+                  <p className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium leading-4 text-status-on-warning">
+                    <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    Only {stock} left
+                  </p>
+                )}
+                {item.finalSale ? (
+                  <p className="mt-1.5 text-[12.5px] leading-4 text-muted-foreground">
+                    {finalSaleLabel}
+                  </p>
+                ) : null}
+                {lineIssueText(item) ? (
+                  <div className="mt-1.5 space-y-0.5 text-[12.5px] leading-4">
+                    <p className="font-medium text-destructive">{lineIssueText(item)}</p>
+                    {item.quantityIssue?.suggestedQuantity != null &&
+                    item.quantityIssue.suggestedQuantity !== item.quantity ? (
+                      <button
+                        type="button"
+                        disabled={isUpdating}
+                        onClick={() =>
+                          handleUpdateQuantity(
+                            productId,
+                            item.quantityIssue!.suggestedQuantity!,
+                            variantId,
+                          )
+                        }
+                        className="font-medium text-store-link underline underline-offset-2 hover:no-underline disabled:opacity-60"
+                      >
+                        {lineFixText(item.quantityIssue.suggestedQuantity)}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden md:block">
+            {hasComparePrice && (
+              <span className="block text-[12px] leading-4 text-muted-foreground line-through">
+                {formatCartPrice(comparePrice)}
+              </span>
+            )}
+            <span
+              className={`text-[15px] font-semibold leading-5 tabular-nums ${
+                hasComparePrice ? "text-store-sale-text" : "text-foreground"
+              }`}
+            >
+              {formatCartPrice(item.price)}
+            </span>
+          </div>
+
+          <div className="col-span-2 flex flex-wrap items-center justify-between gap-2.5 md:col-span-1 md:block">
+            <div className="flex items-center gap-2.5">
+              <QtyStepper
+                quantity={item.quantity}
+                stock={stock}
+                rule={item.quantityRule}
+                max={item.maxQuantity}
+                isUpdating={isUpdating}
+                onChange={(quantity) =>
+                  handleUpdateQuantity(productId, quantity, variantId)
+                }
+              />
+              {tossOutButton("md:hidden")}
+            </div>
+            <span className="text-[15px] font-bold leading-5 tabular-nums text-foreground md:hidden">
+              {formatCartPrice(item.price * item.quantity)}
+            </span>
+          </div>
+
+          <div className="hidden text-[15px] font-bold leading-5 tabular-nums text-foreground md:block">
             {formatCartPrice(item.price * item.quantity)}
-          </span>
-        </div>
+          </div>
 
-        <div className="hidden text-[15px] font-bold leading-5 tabular-nums text-foreground md:block">
-          {formatCartPrice(item.price * item.quantity)}
-        </div>
-
-        {removeButton("hidden md:grid")}
-      </article>
+          <div className="hidden md:flex md:justify-end">
+            {tossOutButton("")}
+          </div>
+        </motion.article>
+      </div>
     );
   };
 
@@ -399,8 +463,6 @@ export function ElectronicsCart() {
 
   return (
     <div className="mx-auto max-w-[1298px] px-4 pb-16 pt-6 sm:px-6 sm:pt-10 lg:px-8 lg:pt-[42px] xl:px-0">
-      {/* No structured data: the bag is never indexed, and a BreadcrumbList
-          pointing at it would only confuse the crawler. */}
       <StoreBreadcrumb
         className="mb-5 sm:mb-7"
         locale={locale}
@@ -428,11 +490,6 @@ export function ElectronicsCart() {
             {subtitleLabel}
           </p>
 
-          {/* Stated where the shopper can still act on it — moving an item to
-              a wishlist here is cheap, discovering the same fact after filling
-              in an address is not. Only when collection was genuinely on the
-              table: with COD off the store has no pickup option at all, so
-              nothing was lost by the mix. */}
           {showMixedCartNotice ? (
             <p className="mt-6 rounded-[10px] border bg-muted/40 p-3 text-[13px] leading-5 text-muted-foreground">
               {t.has("cart.mixedCartDeliveryOnly")
@@ -448,7 +505,7 @@ export function ElectronicsCart() {
             <span>{t("common.price")}</span>
             <span>{t("common.quantity")}</span>
             <span>{t("common.subtotal")}</span>
-            <span />
+            <span className="text-right">Action</span>
           </div>
 
           <div className="mt-4 md:mt-0">
@@ -624,7 +681,6 @@ export function ElectronicsCart() {
             </span>
           </div>
 
-          {/* The goods after the coupon, which is all that earns points. */}
           <EarnPointsNote
             variant="order"
             amount={Math.max(0, subtotal - discount)}
@@ -643,8 +699,6 @@ export function ElectronicsCart() {
             </div>
           ) : null}
 
-          {/* data-slot="button": the Theme-settings Button-style hook, so
-              these raw CTAs reshape with the merchant's choice too. */}
           <button
             type="button"
             data-slot="button"
@@ -679,11 +733,11 @@ export function ElectronicsCart() {
         </aside>
       </div>
 
-      {/* No sticky checkout bar on phones, deliberately: the store chrome
-          already pins its bottom nav (`StoreBottomNav`, fixed z-40 up to xl)
-          to that edge, and a second bar stacked above it would spend ~120px
-          of a phone viewport on chrome. The summary card — checkout button
-          included — stacks directly under the lines instead. */}
+      <TossOutConfirmDialog
+        item={pendingTossItem}
+        onCancel={() => setPendingTossItem(null)}
+        onConfirm={executeConfirmedToss}
+      />
     </div>
   );
 }
@@ -702,7 +756,7 @@ function ElectronicsCartSkeleton() {
               key={index}
               className="flex items-center gap-4 border-b border-border py-4"
             >
-              <Skeleton className="h-[72px] w-[104px] shrink-0 rounded-xl" />
+              <Skeleton className="h-[100px] w-[100px] shrink-0 rounded-2xl" />
               <div className="min-w-0 flex-1">
                 <Skeleton className="h-5 w-full max-w-48" />
                 <Skeleton className="mt-2 h-4 w-20" />
@@ -710,7 +764,7 @@ function ElectronicsCartSkeleton() {
               <Skeleton className="hidden h-5 w-16 md:block" />
               <Skeleton className="h-9 w-[100px] rounded-[9px]" />
               <Skeleton className="hidden h-5 w-16 md:block" />
-              <Skeleton className="hidden h-8 w-8 rounded-full md:block" />
+              <Skeleton className="hidden h-8 w-20 rounded-full md:block" />
             </div>
           ))}
         </section>
