@@ -1,8 +1,11 @@
 import Link from "@/components/language/link";
-import { getTranslations } from "next-intl/server";
-import { ShieldCheck, ShoppingBag, Store } from "lucide-react";
+import { ShieldCheck, Store } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { CheckoutFooterTrustBar } from "@/components/checkout/checkout-footer-trust-bar";
+import {
+  CheckoutBackButton,
+  CheckoutProfileMenu,
+} from "@/components/checkout/checkout-header-controls";
 import { appConfig } from "@/config/app.config";
 import type { CheckoutSettings } from "@/lib/checkout/checkout-config";
 
@@ -19,11 +22,10 @@ interface CheckoutChromeProps {
 
 /**
  * Focused, mobile-friendly Checkout Chrome (Storify v3.4.5):
- * - Always hides the main storefront header, footer, and floating extras so
- *   checkout stays clean and distraction-free.
- * - Unpinned simple logo header with breathing room above the form.
- * - Trusted footer showing "100% protected checkout", followed by payment
- *   gateways + social media icons, then the legal policy links below them.
+ * - Header: Back button on the left, store logo in the center, and Account /
+ *   Profile / Preferences menu on the right (cart icon removed).
+ * - Trusted footer: "100% protected checkout", followed by payment gateways +
+ *   social media icons, then the legal policy links below them.
  */
 export async function CheckoutChrome({
   locale,
@@ -31,7 +33,6 @@ export async function CheckoutChrome({
   brand,
   children,
 }: CheckoutChromeProps) {
-  const t = await getTranslations({ locale });
   const storeName = brand.storeName.trim() || appConfig.name;
   const logoUrl = brand.logoUrl.trim();
   const darkLogoUrl = brand.darkModeLogoUrl.trim();
@@ -43,10 +44,11 @@ export async function CheckoutChrome({
     <>
       <style>{`[data-store-chrome]{display:none !important}`}</style>
 
-      {/* Unpinned minimal checkout header with clean top spacing */}
-      <header className="relative z-10 w-full bg-transparent pt-5 pb-3">
+      {/* Unpinned minimal checkout header: Back (left) | Logo (center) | Profile & Preferences (right) */}
+      <header className="relative z-20 w-full bg-transparent pt-5 pb-3">
         <div className="container mx-auto flex items-center justify-between gap-4 px-4">
-          <div className="w-9 shrink-0" aria-hidden="true" />
+          <CheckoutBackButton />
+
           <Link
             href="/"
             className="flex min-w-0 items-center justify-center gap-2"
@@ -85,14 +87,7 @@ export async function CheckoutChrome({
             )}
           </Link>
 
-          <Link
-            href="/cart"
-            aria-label={t("checkout.editCart")}
-            title={t("checkout.editCart")}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-95"
-          >
-            <ShoppingBag className="h-5 w-5" />
-          </Link>
+          <CheckoutProfileMenu locale={locale} />
         </div>
       </header>
 

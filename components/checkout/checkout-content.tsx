@@ -48,6 +48,7 @@ import {
   Truck,
   Wallet,
   Smartphone,
+  ChevronDown,
   LocateFixed,
   MapPin,
   Pencil,
@@ -153,7 +154,6 @@ import {
 import { marketingBoxDefaultChecked } from "@/lib/checkout/marketing-preselect";
 import { contactChannelOf } from "@/lib/checkout/contact-channel";
 import { isCashOnlyCheckout } from "@/lib/checkout/payment-protection";
-import { CheckoutProtectionLine } from "@/components/checkout/payment-protection";
 import {
   CHECKOUT_NOTE_MAX,
   activeCheckoutCustomFields,
@@ -472,6 +472,7 @@ function CheckoutForm({
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [manualAddressSheetOpen, setManualAddressSheetOpen] = useState(false);
   const [locatingAddress, setLocatingAddress] = useState(false);
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
   // The shopper's store credit (R8): what it can pay at this checkout, and
   // whether they use it — on unless they untick it.
   const [storeCreditFetched, setStoreCreditFetched] = useState(0);
@@ -4520,7 +4521,7 @@ function CheckoutForm({
               });
             }}
           />
-          <div className="mx-auto  lg:grid lg:grid-cols-2">
+          <div className="mx-auto flex flex-col lg:grid lg:grid-cols-2">
             {/* Left column - Form */}
             <div className="px-4 py-8 lg:px-10 lg:py-12 lg:pr-16">
               <div className="max-w-[480px] mx-auto lg:mx-0 lg:ml-auto">
@@ -6178,7 +6179,6 @@ function CheckoutForm({
                     )}
                   </Button>
 
-                  <CheckoutProtectionLine allFinalSale={noReturnableLine} />
 
                   {checkoutSettings.trust.supportText.trim() ? (
                     <p className="pt-1 text-center text-xs text-muted-foreground">
@@ -6193,14 +6193,40 @@ function CheckoutForm({
                 down only: pr-2 covers the remove button's -mr-2, and
                 overflow-x-hidden keeps anything wider from adding a
                 sideways scrollbar under the items. */}
-            <aside className="px-4 py-6 lg:px-10 lg:py-12">
+            <aside className="order-first px-4 pt-2 pb-3 lg:order-last lg:px-10 lg:py-12">
               <div
-                className="mx-auto max-w-[440px] rounded-3xl border border-border/50 bg-muted/40 p-5 sm:p-6 lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain dark:bg-card/40"
+                className="mx-auto max-w-[480px] rounded-3xl border border-border/50 bg-muted/40 lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-w-[440px] lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain dark:bg-card/40"
                 style={checkoutSummaryStyle}
               >
-                <div className="space-y-6">
-                  {/* Order summary header */}
-                  <div className="flex items-center justify-between">
+                {/* Mobile collapsible top Order Summary bar (right below Checkout Logo) */}
+                <button
+                  type="button"
+                  onClick={() => setSummaryExpanded((prev) => !prev)}
+                  aria-expanded={summaryExpanded}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left lg:hidden"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                    <span>{t("checkout.orderSummary")}</span>
+                    <ChevronDown
+                      className={cn(
+                        "h-4 w-4 text-muted-foreground transition-transform duration-200",
+                        summaryExpanded && "rotate-180",
+                      )}
+                    />
+                  </span>
+                  <span className="text-base font-bold tabular-nums text-foreground">
+                    {formatPrice(amountToPay)}
+                  </span>
+                </button>
+
+                <div
+                  className={cn(
+                    "space-y-6 px-5 pb-5 sm:px-6 sm:pb-6 lg:block lg:p-6",
+                    summaryExpanded ? "block border-t border-border/40 pt-4 lg:border-t-0 lg:pt-6" : "hidden",
+                  )}
+                >
+                  {/* Order summary header (desktop) */}
+                  <div className="hidden items-center justify-between lg:flex">
                     <h3 className="text-lg font-semibold">
                       {t("checkout.orderSummary")}
                     </h3>
