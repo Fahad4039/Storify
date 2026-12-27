@@ -9,7 +9,7 @@
  * shipping) renders here too, so switching theme loses nothing.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "motion/react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useStoreDefaultLocale } from "@/hooks/use-locale-navigation";
@@ -133,6 +133,7 @@ export function ElectronicsCart() {
   const storeDefault = useStoreDefaultLocale();
   const [tossingItems, setTossingItems] = useState<Record<string, 1 | -1>>({});
   const [pendingTossItem, setPendingTossItem] = useState<TossOutPendingItem | null>(null);
+  const lastTossCancelAtRef = useRef(0);
   const {
     t,
     locale,
@@ -257,7 +258,14 @@ export function ElectronicsCart() {
     const preorderPayment = getPreorderPaymentLabel(item);
 
     const requestTossConfirm = (dir: 1 | -1 = -1) => {
-      if (isUpdating || tossDir) return;
+      if (
+        isUpdating ||
+        tossDir ||
+        pendingTossItem ||
+        Date.now() - lastTossCancelAtRef.current < 350
+      ) {
+        return;
+      }
       setPendingTossItem({
         productId,
         variantId,
@@ -735,7 +743,10 @@ export function ElectronicsCart() {
 
       <TossOutConfirmDialog
         item={pendingTossItem}
-        onCancel={() => setPendingTossItem(null)}
+        onCancel={() => {
+          lastTossCancelAtRef.current = Date.now();
+          setPendingTossItem(null);
+        }}
         onConfirm={executeConfirmedToss}
       />
     </div>

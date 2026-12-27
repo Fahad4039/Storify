@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { ShoppingBag, Trash2 } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
@@ -23,14 +24,25 @@ interface TossOutConfirmDialogProps {
 
 /**
  * Confirmation popup shown before tossing an item out of the Cart Drawer or
- * full Cart page. Uses z-[150]/z-[155] so it always renders cleanly above the
- * slide-over CartDrawer (z-[90]).
+ * full Cart page. Keeps the last item cached during the brief close transition
+ * so the product name never disappears before the popup closes, and stops
+ * click/pointer propagation so closing never re-triggers elements underneath.
  */
 export function TossOutConfirmDialog({
   item,
   onCancel,
   onConfirm,
 }: TossOutConfirmDialogProps) {
+  const [cachedItem, setCachedItem] = useState<TossOutPendingItem | null>(item);
+
+  useEffect(() => {
+    if (item) {
+      setCachedItem(item);
+    }
+  }, [item]);
+
+  const displayItem = item ?? cachedItem;
+
   return (
     <AlertDialogPrimitive.Root
       open={Boolean(item)}
@@ -39,13 +51,20 @@ export function TossOutConfirmDialog({
       }}
     >
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-[150] bg-black/55 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <AlertDialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[155] grid w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border border-border/60 bg-background/95 p-5 shadow-2xl backdrop-blur-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 dark:border-white/12 dark:bg-zinc-950/95">
+        <AlertDialogPrimitive.Overlay
+          onClick={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-[150] bg-black/55 backdrop-blur-sm"
+        />
+        <AlertDialogPrimitive.Content
+          onClick={(e) => e.stopPropagation()}
+          onPointerDownOutside={(e) => e.preventDefault()}
+          className="fixed left-1/2 top-1/2 z-[155] grid w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 gap-3.5 rounded-3xl border border-border/60 bg-background/95 p-5 shadow-2xl backdrop-blur-2xl dark:border-white/12 dark:bg-zinc-950/95"
+        >
           <div className="flex flex-col items-center text-center">
-            <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-destructive/12 text-destructive ring-1 ring-destructive/20">
+            <span className="mb-2.5 grid h-11 w-11 place-items-center rounded-2xl bg-destructive/12 text-destructive ring-1 ring-destructive/20">
               <Trash2 className="h-5 w-5" aria-hidden="true" />
             </span>
-            <AlertDialogPrimitive.Title className="text-base font-bold tracking-tight text-foreground">
+            <AlertDialogPrimitive.Title className="text-[15px] font-bold tracking-tight text-foreground">
               Want to sure to toss out this item?
             </AlertDialogPrimitive.Title>
             <AlertDialogPrimitive.Description className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -53,13 +72,13 @@ export function TossOutConfirmDialog({
             </AlertDialogPrimitive.Description>
           </div>
 
-          {item ? (
+          {displayItem ? (
             <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/35 p-2.5">
               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-background p-1">
-                {item.image ? (
+                {displayItem.image ? (
                   <AppImage
-                    src={item.image}
-                    alt={item.name}
+                    src={displayItem.image}
+                    alt={displayItem.name}
                     fill
                     sizes="56px"
                     className="object-contain p-0.5"
@@ -72,16 +91,17 @@ export function TossOutConfirmDialog({
               </div>
               <div className="min-w-0 flex-1 text-left">
                 <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
-                  {item.name}
+                  {displayItem.name}
                 </p>
-                {item.variantText ? (
+                {displayItem.variantText ? (
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {item.variantText}
+                    {displayItem.variantText}
                   </p>
                 ) : null}
-                {typeof item.quantity === "number" && item.quantity > 0 ? (
+                {typeof displayItem.quantity === "number" &&
+                displayItem.quantity > 0 ? (
                   <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
-                    Qty: {item.quantity}
+                    Qty: {displayItem.quantity}
                   </p>
                 ) : null}
               </div>
@@ -89,29 +109,29 @@ export function TossOutConfirmDialog({
           ) : null}
 
           <div className="grid grid-cols-2 gap-2.5 pt-1">
-            <AlertDialogPrimitive.Cancel asChild>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onCancel}
-                className="h-11 rounded-2xl font-semibold"
-              >
-                Keep item
-              </Button>
-            </AlertDialogPrimitive.Cancel>
-            <AlertDialogPrimitive.Action asChild>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => {
-                  if (item) onConfirm(item);
-                }}
-                className="h-11 gap-1.5 rounded-2xl font-semibold"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                <span>Toss out</span>
-              </Button>
-            </AlertDialogPrimitive.Action>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCancel();
+              }}
+              className="h-10 rounded-2xl text-sm font-semibold"
+            >
+              Keep item
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (item) onConfirm(item);
+              }}
+              className="h-10 gap-1.5 rounded-2xl text-sm font-semibold"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span>Toss out</span>
+            </Button>
           </div>
         </AlertDialogPrimitive.Content>
       </AlertDialogPrimitive.Portal>

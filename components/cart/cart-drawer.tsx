@@ -1,7 +1,7 @@
 "use client";
 
 import { priceServiceFee, serviceFeeWaiverGap } from "@/lib/checkout/service-fee";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/language/link";
 import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
@@ -85,6 +85,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
   const [removingItems, setRemovingItems] = useState<Set<string>>(new Set());
   const [tossingItems, setTossingItems] = useState<Record<string, 1 | -1>>({});
   const [pendingTossItem, setPendingTossItem] = useState<TossOutPendingItem | null>(null);
+  const lastTossCancelAtRef = useRef(0);
   const cartViewSignature = useMemo(
     () =>
       items
@@ -198,7 +199,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
 
         const tossDir = tossingItems[key];
         const requestTossConfirm = (dir: 1 | -1 = -1) => {
-          if (isRemoving || tossDir) return;
+          if (isRemoving || tossDir || pendingTossItem || Date.now() - lastTossCancelAtRef.current < 350) return;
           setPendingTossItem({
             productId,
             variantId,
@@ -577,7 +578,10 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
 
       <TossOutConfirmDialog
         item={pendingTossItem}
-        onCancel={() => setPendingTossItem(null)}
+        onCancel={() => {
+          lastTossCancelAtRef.current = Date.now();
+          setPendingTossItem(null);
+        }}
         onConfirm={executeConfirmedToss}
       />
     </>

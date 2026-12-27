@@ -52,13 +52,13 @@ import {
   LocateFixed,
   MapPin,
   Pencil,
-  ArrowLeft,
   ArrowRight,
   Check,
   ShoppingBag,
   ShieldCheck,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import {
   Sheet,
   SheetContent,
@@ -4640,53 +4640,46 @@ function CheckoutForm({
                   </Alert>
                 ) : null}
 
-                {/* Eye-catching 2-Step Bar (1 on Left, 2 on Right) right below Order Summary */}
+                {/* Transparent, compact 2-Step Bar (1 on Left, 2 on Right) right below Order Summary */}
                 {!isDigitalOnly ? (
-                  <div className="mb-5 rounded-3xl border border-border/60 bg-background/85 p-3.5 shadow-[0_8px_28px_rgb(0,0,0,0.05)] backdrop-blur-xl dark:bg-card/85 dark:shadow-[0_8px_28px_rgb(0,0,0,0.28)]">
+                  <div className="mb-4 rounded-2xl border border-border/40 bg-transparent px-3 py-2.5">
                     <div className="flex items-center justify-between gap-2">
                       {/* Step 1 — Left */}
                       <button
                         type="button"
                         onClick={() => setCheckoutStep(1)}
                         className={cn(
-                          "group flex min-w-0 items-center gap-2.5 rounded-2xl px-2.5 py-1.5 text-left transition-all",
+                          "flex min-w-0 items-center gap-2 rounded-xl px-2 py-1 text-left transition-colors",
                           checkoutStep === 1
-                            ? "bg-primary/10 ring-1 ring-primary/30"
-                            : "hover:bg-muted/60",
+                            ? "text-foreground"
+                            : "text-muted-foreground hover:text-foreground",
                         )}
                       >
                         <span
                           className={cn(
-                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all shadow-sm",
+                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all",
                             checkoutStep === 2
                               ? "bg-emerald-500 text-white"
-                              : "bg-primary text-primary-foreground ring-4 ring-primary/15",
+                              : "bg-primary text-primary-foreground ring-2 ring-primary/20",
                           )}
                         >
                           {checkoutStep === 2 ? (
-                            <Check className="h-4 w-4 stroke-[2.75]" />
+                            <Check className="h-3.5 w-3.5 stroke-[2.75]" />
                           ) : (
                             "1"
                           )}
                         </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-xs font-bold tracking-tight text-foreground sm:text-sm">
-                            {fulfillmentMethod === "pickup"
-                              ? t("checkout.pickup.localPickup")
-                              : t("checkout.delivery")}
-                          </span>
-                          <span className="block truncate text-[11px] text-muted-foreground">
-                            {checkoutStep === 2
-                              ? tr("checkout.stepDone", "Completed")
-                              : tr("checkout.stepAddress", "Address & shipping")}
-                          </span>
+                        <span className="truncate text-xs font-semibold sm:text-sm">
+                          {fulfillmentMethod === "pickup"
+                            ? t("checkout.pickup.localPickup")
+                            : t("checkout.delivery")}
                         </span>
                       </button>
 
-                      {/* Animated Progress Connector */}
-                      <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                      {/* Progress Line */}
+                      <div className="relative h-1 flex-1 overflow-hidden rounded-full bg-border/60">
                         <motion.div
-                          className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-primary to-emerald-500"
+                          className="absolute inset-y-0 left-0 rounded-full bg-primary"
                           initial={false}
                           animate={{ width: checkoutStep === 2 ? "100%" : "45%" }}
                           transition={{ type: "spring", stiffness: 280, damping: 28 }}
@@ -4702,26 +4695,21 @@ function CheckoutForm({
                           }
                         }}
                         className={cn(
-                          "group flex min-w-0 items-center gap-2.5 rounded-2xl px-2.5 py-1.5 text-right transition-all",
+                          "flex min-w-0 items-center gap-2 rounded-xl px-2 py-1 text-right transition-colors",
                           checkoutStep === 2
-                            ? "bg-primary/10 ring-1 ring-primary/30"
-                            : "hover:bg-muted/60",
+                            ? "text-foreground"
+                            : "text-muted-foreground hover:text-foreground",
                         )}
                       >
-                        <span className="min-w-0">
-                          <span className="block truncate text-xs font-bold tracking-tight text-foreground sm:text-sm">
-                            {tr("checkout.paymentStep", "Payment")}
-                          </span>
-                          <span className="block truncate text-[11px] text-muted-foreground">
-                            {tr("checkout.stepConfirm", "Pay & confirm")}
-                          </span>
+                        <span className="truncate text-xs font-semibold sm:text-sm">
+                          {tr("checkout.paymentStep", "Payment")}
                         </span>
                         <span
                           className={cn(
-                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all shadow-sm",
+                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all",
                             checkoutStep === 2
-                              ? "bg-primary text-primary-foreground ring-4 ring-primary/15"
-                              : "bg-muted text-muted-foreground",
+                              ? "bg-primary text-primary-foreground ring-2 ring-primary/20"
+                              : "border border-border/70 bg-transparent text-muted-foreground",
                           )}
                         >
                           2
@@ -4735,11 +4723,11 @@ function CheckoutForm({
                   {checkoutStep === 1 && !isDigitalOnly ? (
                     <motion.div
                       key="checkout-step-1"
-                      initial={{ opacity: 0, x: -16 }}
+                      initial={{ opacity: 0, x: -12 }}
                       animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -16 }}
-                      transition={{ duration: 0.22, ease: "easeOut" }}
-                      className="space-y-6 rounded-3xl border border-border/60 bg-background/85 p-5 shadow-[0_10px_34px_rgb(0,0,0,0.06)] backdrop-blur-xl sm:p-6 dark:bg-card/85 dark:shadow-[0_10px_34px_rgb(0,0,0,0.3)]"
+                      exit={{ opacity: 0, x: -12 }}
+                      transition={{ duration: 0.18, ease: "easeOut" }}
+                      className="space-y-6 bg-transparent"
                     >
                   {/* Contact Section — skipped for authenticated shoppers because their real DP & account menu live in the checkout header.
                       Only render contact phone / store custom contact fields if required by store settings. */}
@@ -4973,11 +4961,15 @@ function CheckoutForm({
                     className="scroll-mt-24 space-y-3"
                   >
                     <div className="flex items-center gap-1.5">
-                      <h2 className="text-lg font-semibold">
-                        {fulfillmentMethod === "pickup"
-                          ? t("checkout.contactBilling")
-                          : t("checkout.delivery")}
-                      </h2>
+                      <ElectronicsSectionHeading
+                        title={
+                          fulfillmentMethod === "pickup"
+                            ? t("checkout.contactBilling")
+                            : t("checkout.delivery")
+                        }
+                        as="h2"
+                        className="text-left text-[17px] leading-snug sm:text-[19px]"
+                      />
                       <InfoTip
                         text={tr(
                           "checkout.deliveryHint",
@@ -5164,6 +5156,7 @@ function CheckoutForm({
                                 )}
                                 placeholder=" "
                                 searchPlaceholder={t("checkout.searchCountry")}
+                                modal
                                 triggerClassName="h-14 rounded-lg pt-6 pb-2 items-end [&>span]:text-base"
                               />
                               <span className="pointer-events-none absolute left-3 top-2 text-xs text-muted-foreground z-10">
@@ -5278,6 +5271,7 @@ function CheckoutForm({
                                 label={addressFieldLabel("state", t("checkout.state"))}
                                 searchPlaceholder={t("checkout.searchState")}
                                 autoComplete="shipping address-level1"
+                                modal
                               />
                             </FormControl>
                             <FormMessage />
@@ -5354,9 +5348,11 @@ function CheckoutForm({
                     <section className="space-y-3">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <div className="flex items-center gap-1.5">
-                        <h2 className="text-lg font-semibold">
-                          {t("checkout.shippingMethod")}
-                        </h2>
+                        <ElectronicsSectionHeading
+                          title={t("checkout.shippingMethod")}
+                          as="h2"
+                          className="text-left text-[17px] leading-snug sm:text-[19px]"
+                        />
                         <InfoTip
                           text={tr(
                             "checkout.shippingMethodHint",
@@ -5572,9 +5568,11 @@ function CheckoutForm({
                   {checkoutSettings.orderNote.visibility !== "hidden" ||
                   customFieldsAt("additional").length > 0 ? (
                     <section className="space-y-3">
-                      <h2 className="text-lg font-semibold">
-                        {tr("checkout.additionalInformation", "Additional information")}
-                      </h2>
+                      <ElectronicsSectionHeading
+                        title={tr("checkout.additionalInformation", "Additional information")}
+                        as="h2"
+                        className="text-left text-[17px] leading-snug sm:text-[19px]"
+                      />
                       {customFieldsAt("additional").map(renderCustomField)}
                       {checkoutSettings.orderNote.visibility !== "hidden" ? (
                         <FormField
@@ -5614,13 +5612,11 @@ function CheckoutForm({
 
 
                   {/* Step 1 Points Preview + Continue to Payment CTA */}
-                  <div className="space-y-3 pt-2">
-                    <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-2.5">
-                      <EarnPointsNote
-                        variant="order"
-                        amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
-                      />
-                    </div>
+                  <div className="space-y-3 pt-1">
+                    <EarnPointsNote
+                      variant="order"
+                      amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
+                    />
                     <Button
                       type="button"
                       size="lg"
@@ -5633,7 +5629,7 @@ function CheckoutForm({
                         shippingQuotePending ||
                         pickupSelectionRequired
                       }
-                      className="h-13 w-full gap-2 rounded-2xl text-base font-semibold shadow-lg shadow-primary/20 transition-transform active:scale-[0.99]"
+                      className="h-11 w-full gap-2 rounded-2xl text-sm font-semibold"
                     >
                       <span>{tr("checkout.continueToPayment", "Continue to Payment")}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -5643,15 +5639,15 @@ function CheckoutForm({
                   ) : (
                     <motion.div
                       key="checkout-step-2"
-                      initial={{ opacity: 0, x: 16 }}
+                      initial={{ opacity: 0, x: 12 }}
                       animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 16 }}
-                      transition={{ duration: 0.22, ease: "easeOut" }}
-                      className="space-y-6 rounded-3xl border border-border/60 bg-background/85 p-5 shadow-[0_10px_34px_rgb(0,0,0,0.06)] backdrop-blur-xl sm:p-6 dark:bg-card/85 dark:shadow-[0_10px_34px_rgb(0,0,0,0.3)]"
+                      exit={{ opacity: 0, x: 12 }}
+                      transition={{ duration: 0.18, ease: "easeOut" }}
+                      className="space-y-6 bg-transparent"
                     >
                       {/* Compact Step 1 Recap Bar with quick Edit */}
                       {!isDigitalOnly ? (
-                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/35 px-3.5 py-3">
+                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/40 bg-transparent px-3.5 py-2.5">
                           <div className="flex min-w-0 items-center gap-2.5">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                               <MapPin className="h-4 w-4" />
@@ -5694,9 +5690,11 @@ function CheckoutForm({
                   <section className="space-y-4">
                     <div className="space-y-2">
                       <div className="flex items-center gap-1.5">
-                        <h2 className="text-lg font-semibold">
-                          {t("checkout.paymentMethod")}
-                        </h2>
+                        <ElectronicsSectionHeading
+                          title={t("checkout.paymentMethod")}
+                          as="h2"
+                          className="text-left text-[17px] leading-snug sm:text-[19px]"
+                        />
                         <InfoTip
                           text={tr(
                             "checkout.paymentMethodHint",
@@ -6122,9 +6120,11 @@ function CheckoutForm({
 
                   {/* Billing Address */}
                   <section className="space-y-3">
-                    <h2 className="text-lg font-semibold">
-                      {t("checkout.billingAddress")}
-                    </h2>
+                    <ElectronicsSectionHeading
+                      title={t("checkout.billingAddress")}
+                      as="h2"
+                      className="text-left text-[17px] leading-snug sm:text-[19px]"
+                    />
                     <FormField
                       control={form.control}
                       name="billingSameAsShipping"
@@ -6387,30 +6387,27 @@ function CheckoutForm({
                   ) : null}
 
                   {/* Golden-coin Points Preview before placing order */}
-                  <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-2.5">
-                    <EarnPointsNote
-                      variant="order"
-                      amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
-                    />
-                  </div>
+                  <EarnPointsNote
+                    variant="order"
+                    amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
+                  />
 
-                  {/* Step 2 Action Row: Back + Complete Order */}
-                  <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center">
+                  {/* Step 2 Action Row: Back (text only, no arrow) + Complete Order */}
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
                     {!isDigitalOnly ? (
                       <Button
                         type="button"
                         variant="outline"
                         size="lg"
                         onClick={() => setCheckoutStep(1)}
-                        className="h-13 gap-1.5 rounded-2xl px-4 text-sm font-semibold sm:w-auto"
+                        className="h-11 rounded-2xl bg-transparent px-4 text-sm font-semibold sm:w-auto"
                       >
-                        <ArrowLeft className="h-4 w-4" />
                         <span>{t("common.back")}</span>
                       </Button>
                     ) : null}
                     <Button
                       type="submit"
-                      className="h-13 w-full flex-1 gap-2 rounded-2xl text-base font-semibold shadow-lg shadow-primary/20 transition-transform active:scale-[0.99]"
+                      className="h-11 w-full flex-1 gap-2 rounded-2xl text-sm font-semibold"
                       size="lg"
                       disabled={
                         isSubmitting ||
@@ -6463,25 +6460,25 @@ function CheckoutForm({
                 down only: pr-2 covers the remove button's -mr-2, and
                 overflow-x-hidden keeps anything wider from adding a
                 sideways scrollbar under the items. */}
-            <aside className="order-first px-4 pt-2 pb-3 lg:order-last lg:px-10 lg:py-12">
+            <aside className="order-first px-4 pt-1 pb-2 lg:order-last lg:px-10 lg:py-12">
               <div
-                className="mx-auto max-w-[500px] rounded-3xl border border-border/60 bg-background/85 shadow-[0_10px_34px_rgb(0,0,0,0.06)] backdrop-blur-xl lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-w-[440px] lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain dark:bg-card/85 dark:shadow-[0_10px_34px_rgb(0,0,0,0.3)]"
+                className="mx-auto max-w-[480px] rounded-2xl border border-border/40 bg-transparent lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-w-[440px] lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain"
                 style={checkoutSummaryStyle}
               >
                 {/* Mobile top Order Summary bar with item count + View Cart popup trigger */}
-                <div className="flex items-center justify-between gap-2 px-4 py-3.5 lg:hidden">
+                <div className="flex items-center justify-between gap-2 px-3.5 py-3 lg:hidden">
                   <button
                     type="button"
                     onClick={() => setSummaryExpanded((prev) => !prev)}
                     aria-expanded={summaryExpanded}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
+                    className="flex min-w-0 items-center gap-1 text-left"
                   >
-                    <span className="truncate text-sm font-bold text-foreground">
+                    <span className="truncate text-xs font-semibold text-foreground">
                       {t("checkout.orderSummary")}
                     </span>
                     <ChevronDown
                       className={cn(
-                        "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                        "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200",
                         summaryExpanded && "rotate-180",
                       )}
                     />
@@ -6489,15 +6486,15 @@ function CheckoutForm({
                   <button
                     type="button"
                     onClick={() => setCartOverviewOpen(true)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-transparent px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted/40"
                   >
-                    <ShoppingBag className="h-3.5 w-3.5" />
+                    <ShoppingBag className="h-3 w-3 text-primary" />
                     <span>
                       {tr("cart.viewCart", "View Cart")} · {totalCartUnits}{" "}
                       {totalCartUnits === 1 ? "item" : "items"}
                     </span>
                   </button>
-                  <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
                     {formatPrice(amountToPay)}
                   </span>
                 </div>

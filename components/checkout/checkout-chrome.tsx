@@ -2,10 +2,8 @@ import Link from "@/components/language/link";
 import { ShieldCheck, Store } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { CheckoutFooterTrustBar } from "@/components/checkout/checkout-footer-trust-bar";
-import {
-  CheckoutBackButton,
-  CheckoutProfileMenu,
-} from "@/components/checkout/checkout-header-controls";
+import { CheckoutProfileMenu } from "@/components/checkout/checkout-header-controls";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { appConfig } from "@/config/app.config";
 import type { CheckoutSettings } from "@/lib/checkout/checkout-config";
 
@@ -21,11 +19,12 @@ interface CheckoutChromeProps {
 }
 
 /**
- * Focused, mobile-friendly Checkout Chrome (Storify v3.4.5):
- * - Header: Back button on the left, store logo in the center, and Account /
- *   Profile / Preferences menu on the right (cart icon removed).
- * - Trusted footer: "100% protected checkout", followed by payment gateways +
- *   social media icons, then the legal policy links below them.
+ * Focused, transparent, mobile-friendly Checkout Chrome (Storify v3.4.6):
+ * - Header: Store logo on the left followed by "Checkout" in the Product page
+ *   ElectronicsSectionHeading style (back arrow removed), and real DP account
+ *   menu on the right.
+ * - Trusted footer: "100% protected checkout", payment & social icons, and
+ *   legal policy links.
  */
 export async function CheckoutChrome({
   locale,
@@ -44,48 +43,59 @@ export async function CheckoutChrome({
     <>
       <style>{`[data-store-chrome]{display:none !important}`}</style>
 
-      {/* Unpinned minimal checkout header: Back (left) | Logo (center) | Profile & Preferences (right) */}
-      <header className="relative z-20 w-full bg-transparent pt-5 pb-3">
-        <div className="container mx-auto flex items-center justify-between gap-4 px-4">
-          <CheckoutBackButton />
-
-          <Link
-            href="/"
-            className="flex min-w-0 items-center justify-center gap-2"
-            aria-label={storeName}
-          >
-            {logoUrl ? (
-              <>
-                <AppImage
-                  src={logoUrl}
-                  alt={storeName}
-                  className={
-                    darkLogoUrl
-                      ? "h-8 w-auto max-w-[165px] object-contain dark:hidden"
-                      : "h-8 w-auto max-w-[165px] object-contain"
-                  }
-                  width={150}
-                  height={32}
-                  priority
-                />
-                {darkLogoUrl ? (
+      {/* Transparent minimal checkout header: Logo + Checkout heading (left) | Real DP menu (right) */}
+      <header className="relative z-20 w-full bg-transparent pt-4 pb-2.5">
+        <div className="container mx-auto flex items-center justify-between gap-3 px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link
+              href="/"
+              className="flex shrink-0 items-center gap-2"
+              aria-label={storeName}
+            >
+              {logoUrl ? (
+                <>
                   <AppImage
-                    src={darkLogoUrl}
+                    src={logoUrl}
                     alt={storeName}
-                    className="hidden h-8 w-auto max-w-[165px] object-contain dark:block"
-                    width={150}
-                    height={32}
+                    className={
+                      darkLogoUrl
+                        ? "h-7 w-auto max-w-[130px] object-contain dark:hidden"
+                        : "h-7 w-auto max-w-[130px] object-contain"
+                    }
+                    width={130}
+                    height={28}
                     priority
                   />
-                ) : null}
-              </>
-            ) : (
-              <>
-                <Store className="h-6 w-6 shrink-0 text-store-link" />
-                <span className="truncate text-xl font-bold">{storeName}</span>
-              </>
-            )}
-          </Link>
+                  {darkLogoUrl ? (
+                    <AppImage
+                      src={darkLogoUrl}
+                      alt={storeName}
+                      className="hidden h-7 w-auto max-w-[130px] object-contain dark:block"
+                      width={130}
+                      height={28}
+                      priority
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <Store className="h-5 w-5 shrink-0 text-store-link" />
+                  <span className="truncate text-base font-bold">{storeName}</span>
+                </>
+              )}
+            </Link>
+
+            <span
+              aria-hidden="true"
+              className="h-4 w-px shrink-0 bg-border/70"
+            />
+
+            <ElectronicsSectionHeading
+              title="Checkout"
+              as="h1"
+              className="truncate text-left text-[17px] leading-snug sm:text-[19px]"
+            />
+          </div>
 
           <CheckoutProfileMenu locale={locale} />
         </div>
