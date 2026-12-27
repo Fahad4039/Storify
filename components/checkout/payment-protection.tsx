@@ -108,7 +108,7 @@ export function PaymentMarks({
     <div
       role="region"
       aria-label={label}
-      className={cn("w-full min-w-0", className)}
+      className={cn("w-full min-w-0 max-w-full overflow-hidden", className)}
     >
       <PaymentIconsRow size={22} />
     </div>
@@ -127,7 +127,7 @@ function ProtectionBody({
   const { say, locale } = usePaymentProtection();
   const points = protectionPoints(facts, scope, say, locale);
   return (
-    <div className="grid gap-4">
+    <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-4 overflow-x-hidden">
       <div className="flex items-center gap-2.5 pr-6">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-emerald-600/10 text-emerald-600 dark:text-emerald-400">
           <ShieldCheck className="h-5 w-5" aria-hidden />
@@ -159,7 +159,7 @@ function ProtectionBody({
           );
         })}
       </ul>
-      <div className="space-y-2.5 border-t border-border/50 pt-3">
+      <div className="min-w-0 max-w-full space-y-2.5 overflow-hidden border-t border-border/50 pt-3">
         <PaymentMarks facts={facts} />
         {facts.policyPage ? (
           <div className="flex justify-end">
@@ -209,7 +209,7 @@ export function ProtectionDetails({
         <SheetTrigger asChild>{children}</SheetTrigger>
         <SheetContent
           side="bottom"
-          className="max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5"
+          className="max-h-[85dvh] w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-2xl px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5"
         >
           <ProtectionBody facts={facts} scope={scope} Title={SheetHeading} />
         </SheetContent>
@@ -219,7 +219,7 @@ export function ProtectionDetails({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="w-[340px] rounded-2xl p-[18px]">
+      <PopoverContent align="start" className="w-[340px] max-w-[calc(100vw-2rem)] overflow-x-hidden rounded-2xl p-[18px]">
         <ProtectionBody facts={facts} scope={scope} Title={PopoverTitle} />
       </PopoverContent>
     </Popover>

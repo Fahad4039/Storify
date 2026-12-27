@@ -287,29 +287,24 @@ function VendorCard({
 
   const salesLabel = formatPrice(vendor.totalSalesRevenue ?? 0);
 
-  const cardShadeStyle = {
-    "--spotlight-card-border":
-      resolvedTheme === "dark"
-        ? "color-mix(in srgb, var(--primary) 28%, rgba(255, 255, 255, 0.08))"
-        : "color-mix(in srgb, var(--primary) 24%, rgba(24, 24, 27, 0.08))",
-    "--spotlight-card-shadow":
-      resolvedTheme === "dark"
-        ? "0 24px 52px -16px color-mix(in srgb, var(--primary) 38%, rgba(0, 0, 0, 0.78)), 0 8px 24px -10px color-mix(in srgb, var(--primary) 24%, transparent)"
-        : "0 2px 6px color-mix(in srgb, var(--primary) 12%, rgba(24, 24, 27, 0.05)), 0 22px 48px -16px color-mix(in srgb, var(--primary) 32%, rgba(24, 24, 27, 0.16))",
-  } as CSSProperties;
+  const isDark = resolvedTheme === "dark";
 
   return (
     <>
       <SpotlightCard
-        theme={resolvedTheme}
-        spotlightColor="var(--primary)"
-        intensity={0.28}
-        softness={0.82}
-        borderGlow={0.55}
-        proximity={90}
-        flare={false}
-        style={cardShadeStyle}
-        className="group flex h-full flex-col bg-[radial-gradient(120%_85%_at_50%_0%,color-mix(in_srgb,var(--primary)_12%,transparent)_0%,transparent_72%)] !p-3 sm:!p-3.5"
+        theme={isDark ? "dark" : "light"}
+        spotlightColor={isDark ? "rgba(255, 255, 255, 0.28)" : "#18181b"}
+        intensity={1}
+        spotlightSize={570}
+        softness={0.7}
+        shape="circle"
+        borderGlow={1}
+        proximity={240}
+        smoothing={1}
+        grain={0}
+        ambient={false}
+        flare
+        className="group flex h-full flex-col !p-3 sm:!p-3.5"
       >
         {/* 1. Store Banner */}
         <Link
@@ -359,7 +354,7 @@ function VendorCard({
             type="button"
             onClick={() => setShareOpen(true)}
             aria-label={`Share ${vendor.storeName}`}
-            className="absolute right-0.5 top-2 grid h-9 w-9 place-items-center rounded-full border border-primary/25 bg-primary/10 text-primary shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--primary)_45%,transparent)] backdrop-blur-sm transition-all hover:border-primary/45 hover:bg-primary/18 active:scale-95"
+            className="absolute right-0.5 top-2 grid h-9 w-9 place-items-center rounded-full border border-border/70 bg-background/80 text-foreground/80 backdrop-blur-sm transition-all hover:bg-muted hover:text-foreground active:scale-95"
           >
             <Share2 className="h-4 w-4" />
           </button>
@@ -392,7 +387,7 @@ function VendorCard({
             {displayTags.map((tag) => (
               <span
                 key={tag}
-                className="inline-flex max-w-[130px] truncate rounded-full border border-primary/20 bg-primary/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-foreground/85 dark:border-primary/25 dark:bg-primary/[0.12]"
+                className="inline-flex max-w-[130px] truncate rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground/85"
               >
                 {tag}
               </span>
@@ -400,7 +395,7 @@ function VendorCard({
           </div>
 
           {/* 5. Three Real-Time Metrics: Rating | Sales (Earned) | Items Sold */}
-          <div className="mt-3.5 grid grid-cols-3 divide-x divide-primary/15 rounded-2xl border border-primary/20 bg-primary/[0.06] py-2.5 text-center shadow-[inset_0_1px_0_color-mix(in_srgb,var(--primary)_14%,transparent)] dark:border-primary/24 dark:bg-primary/[0.09]">
+          <div className="mt-3.5 grid grid-cols-3 divide-x divide-border/60 rounded-2xl border border-border/60 bg-muted/40 py-2.5 text-center">
             <Stat
               label={labels.rating || "Rating"}
               value={
@@ -440,8 +435,8 @@ function VendorCard({
               className={cn(
                 "grid h-10 w-10 shrink-0 place-items-center rounded-full border transition-all active:scale-95",
                 saved
-                  ? "border-primary/50 bg-primary/20 text-primary shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--primary)_45%,transparent)]"
-                  : "border-primary/25 bg-primary/10 text-primary shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--primary)_35%,transparent)] hover:border-primary/45 hover:bg-primary/18",
+                  ? "border-foreground/30 bg-foreground text-background"
+                  : "border-border/70 bg-background/80 text-foreground/80 hover:bg-muted hover:text-foreground",
               )}
             >
               <Bookmark

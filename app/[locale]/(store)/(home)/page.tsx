@@ -3,6 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 import { type Locale } from "@/config/i18n.config";
 import { CampaignBannerHost } from "@/components/store/campaign-banners/campaign-banner-host";
 import { StoreSections } from "@/components/store/store-sections";
+import { HomeAdventGift } from "@/components/store/home-advent-gift";
 import { getStorefrontCampaignBanners } from "@/lib/campaign-banners/storefront";
 import { getHomePageRender } from "@/lib/storefront/pages/get-home-page";
 import { storefrontPageMetadata } from "@/lib/storefront/storefront-metadata";
@@ -71,6 +72,7 @@ export default async function HomePage({ params }: PageProps) {
     <>
       <CampaignBannerHost banners={campaignBanners} />
       <StoreSections sections={sections} ctx={ctx} />
+      <HomeAdventGift locale={locale} />
     </>
   );
 }

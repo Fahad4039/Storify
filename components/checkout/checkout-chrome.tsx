@@ -2,6 +2,7 @@ import Link from "@/components/language/link";
 import { getTranslations } from "next-intl/server";
 import { ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
+import { CheckoutFooterTrustBar } from "@/components/checkout/checkout-footer-trust-bar";
 import { appConfig } from "@/config/app.config";
 import type { CheckoutSettings } from "@/lib/checkout/checkout-config";
 
@@ -17,15 +18,16 @@ interface CheckoutChromeProps {
 }
 
 /**
- * Focused, mobile-friendly Checkout Chrome (Storify v3.4.1):
+ * Focused, mobile-friendly Checkout Chrome (Storify v3.4.5):
  * - Always hides the main storefront header, footer, and floating extras so
  *   checkout stays clean and distraction-free.
  * - Unpinned simple logo header with breathing room above the form.
- * - Separate unpinned trusted footer showing "100% protected checkout" with
- *   a light-intensity watermark of the store's main logo behind it.
+ * - Trusted footer showing "100% protected checkout", followed by payment
+ *   gateways + social media icons, then the legal policy links below them.
  */
 export async function CheckoutChrome({
   locale,
+  settings,
   brand,
   children,
 }: CheckoutChromeProps) {
@@ -33,6 +35,9 @@ export async function CheckoutChrome({
   const storeName = brand.storeName.trim() || appConfig.name;
   const logoUrl = brand.logoUrl.trim();
   const darkLogoUrl = brand.darkModeLogoUrl.trim();
+  const visiblePolicyLinks = (settings.policyLinks ?? []).filter(
+    (link) => link.visible,
+  );
 
   return (
     <>
@@ -123,11 +128,42 @@ export async function CheckoutChrome({
           </div>
         ) : null}
 
-        <div className="container relative z-10 mx-auto flex flex-col items-center justify-center gap-2 px-4 text-center">
+        <div className="container relative z-10 mx-auto flex flex-col items-center justify-center gap-3 px-4 text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>100% protected checkout</span>
           </span>
+
+          {/* Payment icons & Social media icons (same as StoreFooter) */}
+          <CheckoutFooterTrustBar />
+
+          {/* Policy links moved below Payment & Social icons */}
+          {visiblePolicyLinks.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1">
+              {visiblePolicyLinks.map((link, index) =>
+                link.href.startsWith("/") ? (
+                  <Link
+                    key={`${link.href}-${index}`}
+                    href={`${link.href}`}
+                    className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                  >
+                    {link.label}
+                  </Link>
+                ) : (
+                  <a
+                    key={`${link.href}-${index}`}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                  >
+                    {link.label}
+                  </a>
+                ),
+              )}
+            </div>
+          ) : null}
+
           <p className="text-xs text-muted-foreground">
             © {new Date().getFullYear()} {storeName}
           </p>

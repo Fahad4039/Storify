@@ -226,7 +226,7 @@ export function PaymentIconsRow({
   return (
     <div
       className={cn(
-        "relative overflow-hidden bg-transparent [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]",
+        "relative w-full min-w-0 max-w-full overflow-hidden bg-transparent [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]",
         className,
       )}
     >

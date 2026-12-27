@@ -1130,14 +1130,13 @@ html::-webkit-scrollbar-thumb:hover {
   border-width: var(--store-border-card);
   box-shadow: var(--store-shadow-card);
 }
-/* Auth pages float a lone card on an empty page, so it keeps its lift even
-   when the theme's cards are flat — without one the form melts into the
-   page. Only the page's own card(s); cards nested inside a form stay themed. */
+/* Auth pages (Login & Register) are borderless and transparent with no box line. */
 :is(.store-surface, body[data-store-theme]) .auth-stage > [data-slot="card"],
 :is(.store-surface, body[data-store-theme]) .auth-stage > .auth-wide > [data-slot="card"] {
-  box-shadow:
-    0 10px 15px -3px rgb(0 0 0 / 0.08),
-    0 4px 6px -4px rgb(0 0 0 / 0.08);
+  border: 0 !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
 }
 :is(.store-surface, body[data-store-theme]) [data-slot="badge"] {
   border-radius: var(--store-radius-badge);

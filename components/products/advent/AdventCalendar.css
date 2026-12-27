@@ -1444,3 +1444,54 @@ html.adv-locked {
 .adv-reward-cta:active {
   transform: scale(0.96);
 }
+
+/* Home-only transparent floating Advent Gift pinned bottom-right above bottom navigation bar */
+.adv-gift.adv-gift--home {
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--storify-bottom-nav-offset, 4.75rem) + 14px);
+  z-index: 45;
+  width: 68px;
+  height: 68px;
+  transform: none;
+  --adv-gift-scale: 1;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  pointer-events: none;
+}
+
+.adv-gift.adv-gift--home .adv-gift-hit {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  pointer-events: auto;
+}
+
+.adv-gift.adv-gift--home .adv-gift-media {
+  left: -23px;
+  top: -24px;
+  width: 114px;
+  height: 114px;
+}
+
+.adv-gift.adv-gift--home .adv-gift-label {
+  right: calc(100% + 12px);
+  scale: 1;
+}
+
+@media (min-width: 1280px) {
+  .adv-gift.adv-gift--home {
+    right: 22px;
+    bottom: 24px;
+    width: 76px;
+    height: 76px;
+  }
+
+  .adv-gift.adv-gift--home .adv-gift-media {
+    left: -26px;
+    top: -27px;
+    width: 128px;
+    height: 128px;
+  }
+}

@@ -48,8 +48,17 @@ import {
   Truck,
   Wallet,
   Smartphone,
-  Trash2,
+  LocateFixed,
+  MapPin,
+  Pencil,
 } from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Form,
   FormControl,
@@ -447,7 +456,6 @@ function CheckoutForm({
     shippableSubtotal,
     totalWeight,
     refreshCart,
-    removeItem,
     isLoading,
     hasShippableItems,
   } = useCart();
@@ -462,23 +470,8 @@ function CheckoutForm({
 
   const { formatPrice, currency } = useCurrency();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
-  const [checkoutStep, setCheckoutStep] = useState<1 | 2 | 3>(1);
-  const authSheetPromptedRef = useRef(false);
-
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated && !authSheetPromptedRef.current) {
-      authSheetPromptedRef.current = true;
-      window.dispatchEvent(
-        new CustomEvent("storify:open-auth-sheet", {
-          detail: {
-            mode: "choose",
-            redirectTo: `/${locale}/checkout`,
-            reason: "checkout",
-          },
-        }),
-      );
-    }
-  }, [authLoading, isAuthenticated, locale]);
+  const [manualAddressSheetOpen, setManualAddressSheetOpen] = useState(false);
+  const [locatingAddress, setLocatingAddress] = useState(false);
   // The shopper's store credit (R8): what it can pay at this checkout, and
   // whether they use it — on unless they untick it.
   const [storeCreditFetched, setStoreCreditFetched] = useState(0);
@@ -961,7 +954,6 @@ function CheckoutForm({
   const [checkoutStickyOffset, setCheckoutStickyOffset] = useState(112);
   // Keyed by `productId-variantId` so only the line being removed shows a
   // spinner — the rest of the summary stays interactive.
-  const [removingLineKey, setRemovingLineKey] = useState<string | null>(null);
   const hasPreorderItems = useMemo(
     () => items.some((item) => item.purchaseType === "preorder"),
     [items],
@@ -1845,32 +1837,111 @@ function CheckoutForm({
     setDeliveryAddressMode("saved");
   };
 
-  // Removing a line from the summary must not tear the page down: `removeItem`
-  // ends in a non-silent `refreshCart`, which flips the cart's isLoading and
-  // would swap the whole checkout for the skeleton, wiping the form the shopper
-  // has already filled in. So drop the line locally, then reconcile quietly.
-  const handleRemoveLine = async (
-    lineKey: string,
-    productId: string,
-    variantId?: string,
-  ) => {
-    if (removingLineKey) return;
-    setRemovingLineKey(lineKey);
-    try {
-      await removeItem(productId, variantId, { silent: true });
-      // A coupon qualified against the old basket may no longer apply once a
-      // line is gone, and the total must never quote a discount the order
-      // would not get. Clearing it makes the shopper re-apply against the new
-      // subtotal, which is the only basket the server will honour.
-      setAppliedCoupon(null);
-      toast.success(t("cart.itemRemoved"));
-    } catch (error) {
-      console.error("Failed to remove checkout line:", error);
-      toast.error(refusalMessage(error) ?? t("common.error"));
-    } finally {
-      setRemovingLineKey(null);
+  // One-tap "Get My Location": fills delivery address fields from browser GPS
+  const handleDetectMyLocation = useCallback(async () => {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      toast.error("Location is not supported on this device. Please enter manually.");
+      setManualAddressSheetOpen(true);
+      return;
     }
-  };
+    setLocatingAddress(true);
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 60000,
+        });
+      });
+
+      const { latitude, longitude } = position.coords;
+      let streetLine = "";
+      let detectedCity = "";
+      let detectedState = "";
+      let detectedPostal = "";
+      let detectedCountry = "";
+
+      // Try Storify's own reverse geocode endpoint first
+      try {
+        const res = await fetch(
+          `/api/locations/reverse?lat=${latitude}&lng=${longitude}&lang=${encodeURIComponent(locale)}`,
+          { signal: AbortSignal.timeout(7000) },
+        );
+        if (res.ok) {
+          const payload = await res.json();
+          const place = payload?.data?.place;
+          if (place && typeof place === "object") {
+            if (typeof place.label === "string" && place.label.trim()) {
+              streetLine = place.label.trim();
+            }
+            if (typeof place.city === "string" && place.city.trim()) {
+              detectedCity = place.city.trim();
+            }
+          }
+        }
+      } catch {
+        // Fallback below
+      }
+
+      // Enrich with structured state/postal/country if missing
+      try {
+        const bdcRes = await fetch(
+          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=${encodeURIComponent(locale || "en")}`,
+          { signal: AbortSignal.timeout(7000) },
+        );
+        if (bdcRes.ok) {
+          const bdc = await bdcRes.json();
+          if (!detectedCity) {
+            detectedCity = String(bdc.city || bdc.locality || "").trim();
+          }
+          if (!detectedState) {
+            detectedState = String(bdc.principalSubdivision || "").trim();
+          }
+          if (!detectedPostal) {
+            detectedPostal = String(bdc.postcode || "").trim();
+          }
+          if (!detectedCountry) {
+            detectedCountry = String(bdc.countryName || "").trim();
+          }
+          if (!streetLine) {
+            streetLine = [bdc.locality, bdc.city, bdc.principalSubdivision]
+              .filter(Boolean)
+              .join(", ");
+          }
+        }
+      } catch {
+        // Keep whatever we already got
+      }
+
+      setSelectedSavedAddressIndex(null);
+      if (streetLine) {
+        form.setValue("address", streetLine, { shouldValidate: true, shouldDirty: true });
+      }
+      if (detectedCity) {
+        form.setValue("city", detectedCity, { shouldValidate: true, shouldDirty: true });
+      }
+      if (detectedState) {
+        form.setValue("state", detectedState, { shouldValidate: true, shouldDirty: true });
+      }
+      if (detectedPostal) {
+        form.setValue("postalCode", detectedPostal, { shouldValidate: true, shouldDirty: true });
+      }
+      if (detectedCountry && isCountryAllowed(detectedCountry, countryAvailability)) {
+        form.setValue("country", detectedCountry, { shouldValidate: true, shouldDirty: true });
+      }
+
+      if (streetLine || detectedCity) {
+        toast.success("Location detected and address filled!");
+      } else {
+        toast.info("Location found — please confirm your street details.");
+        setManualAddressSheetOpen(true);
+      }
+    } catch {
+      toast.error("Could not access location. Please tap Enter Manually.");
+    } finally {
+      setLocatingAddress(false);
+    }
+  }, [countryAvailability, form, locale]);
 
   const couponCartItems = useMemo(
     () =>
@@ -4470,42 +4541,7 @@ function CheckoutForm({
                   </Alert>
                 ) : null}
 
-                {/* Mobile-Friendly Step-by-Step Progress Bar (Storify v3.4.1) */}
-                <nav
-                  aria-label="Checkout steps"
-                  className="mb-6 flex items-center justify-between gap-2 rounded-2xl border border-border/50 bg-foreground/[0.03] p-1.5"
-                >
-                  {(
-                    [
-                      { id: 1 as const, label: "1. Details" },
-                      { id: 2 as const, label: "2. Shipping" },
-                      { id: 3 as const, label: "3. Payment" },
-                    ]
-                  ).map((step) => {
-                    const active = checkoutStep === step.id;
-                    const done = checkoutStep > step.id;
-                    return (
-                      <button
-                        key={step.id}
-                        type="button"
-                        onClick={() => setCheckoutStep(step.id)}
-                        className={cn(
-                          "flex-1 rounded-xl px-2.5 py-2 text-xs font-semibold transition-all active:scale-[0.97]",
-                          active
-                            ? "bg-primary text-primary-foreground shadow-sm"
-                            : done
-                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                              : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {step.label}
-                      </button>
-                    );
-                  })}
-                </nav>
-
                 <div className="space-y-8">
-                  <div className={cn("space-y-8", checkoutStep !== 1 && "hidden")}>
                   {/* Contact Section — what it asks for is the checkout
                       settings' contact mode; see evaluateCheckoutSubmission. */}
                   <section className="space-y-4 border-b pb-6">
@@ -4533,9 +4569,17 @@ function CheckoutForm({
                     )}
 
                     <div className="space-y-3">
-                      <h3 className="text-lg font-semibold">
-                        {tr("checkout.contactDetails", "Contact details")}
-                      </h3>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="text-lg font-semibold">
+                          {tr("checkout.contactDetails", "Contact details")}
+                        </h3>
+                        <InfoTip
+                          text={tr(
+                            "checkout.contactDetailsHint",
+                            "We use your email or phone to send your order confirmation and delivery updates.",
+                          )}
+                        />
+                      </div>
                       {isAuthenticated && contactLabel ? (
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
@@ -4760,11 +4804,19 @@ function CheckoutForm({
                     id="checkout-delivery-section"
                     className="scroll-mt-24 space-y-3"
                   >
-                    <h2 className="text-lg font-semibold">
-                      {fulfillmentMethod === "pickup"
-                        ? t("checkout.contactBilling")
-                        : t("checkout.delivery")}
-                    </h2>
+                    <div className="flex items-center gap-1.5">
+                      <h2 className="text-lg font-semibold">
+                        {fulfillmentMethod === "pickup"
+                          ? t("checkout.contactBilling")
+                          : t("checkout.delivery")}
+                      </h2>
+                      <InfoTip
+                        text={tr(
+                          "checkout.deliveryHint",
+                          "Tap Get My Location for one-tap GPS fill, or tap Enter Manually to type your address.",
+                        )}
+                      />
+                    </div>
 
                     {isAuthenticated && savedAddressesLoaded && savedAddresses.length > 0 ? (
                       deliveryAddressMode === "saved" ? (
@@ -4790,7 +4842,117 @@ function CheckoutForm({
                       )
                     ) : null}
 
-                    {showManualDeliveryAddressForm ? <div className="space-y-3">
+                    {showManualDeliveryAddressForm ? (
+                      <div className="space-y-3">
+                        {/* Two-option Location Bar: 1) Get My Location (one tap)  2) Enter Manually (bottom sheet) */}
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <Button
+                            type="button"
+                            variant="default"
+                            disabled={locatingAddress}
+                            onClick={() => void handleDetectMyLocation()}
+                            className="h-11 rounded-2xl gap-2 text-xs font-semibold sm:text-sm"
+                          >
+                            {locatingAddress ? (
+                              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                            ) : (
+                              <LocateFixed className="h-4 w-4 shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {locatingAddress ? "Locating..." : "Get My Location"}
+                            </span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setManualAddressSheetOpen(true)}
+                            className="h-11 rounded-2xl gap-2 text-xs font-semibold sm:text-sm"
+                          >
+                            <Pencil className="h-4 w-4 shrink-0" />
+                            <span className="truncate">Enter Manually</span>
+                          </Button>
+                        </div>
+
+                        {/* Single-line address display bar */}
+                        {(() => {
+                          const oneLineAddress = [
+                            watchedAddress,
+                            watchedApartment,
+                            watchedCity,
+                            watchedState,
+                            watchedPostalCode,
+                            watchedCountry,
+                          ]
+                            .map((part) => (typeof part === "string" ? part.trim() : ""))
+                            .filter(Boolean)
+                            .join(", ");
+                          const hasAddressError = Boolean(
+                            form.formState.errors.address ||
+                              form.formState.errors.city ||
+                              form.formState.errors.country ||
+                              form.formState.errors.firstName ||
+                              form.formState.errors.lastName ||
+                              form.formState.errors.postalCode ||
+                              form.formState.errors.state ||
+                              form.formState.errors.phone,
+                          );
+                          return (
+                            <div className="space-y-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setManualAddressSheetOpen(true)}
+                                className={cn(
+                                  "flex w-full items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-colors hover:bg-muted/50",
+                                  hasAddressError
+                                    ? "border-destructive/60 bg-destructive/5"
+                                    : "border-border/60 bg-muted/30",
+                                )}
+                              >
+                                <MapPin className="h-4 w-4 shrink-0 text-primary" />
+                                <span
+                                  className={cn(
+                                    "min-w-0 flex-1 truncate text-sm",
+                                    oneLineAddress
+                                      ? "font-medium text-foreground"
+                                      : "text-muted-foreground",
+                                  )}
+                                >
+                                  {oneLineAddress ||
+                                    "No address added yet — tap Get My Location or Enter Manually"}
+                                </span>
+                                <span className="shrink-0 text-xs font-semibold text-primary">
+                                  {oneLineAddress ? "Edit" : "Add"}
+                                </span>
+                              </button>
+                              {hasAddressError ? (
+                                <p className="px-1 text-xs font-medium text-destructive">
+                                  Please complete your required delivery address details.
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
+
+                        {/* Bottom-sheet popup for manual address entry */}
+                        <Sheet
+                          open={manualAddressSheetOpen}
+                          onOpenChange={setManualAddressSheetOpen}
+                        >
+                          <SheetContent
+                            side="bottom"
+                            className="max-h-[88dvh] w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5"
+                          >
+                            <SheetHeader className="mb-4 text-left">
+                              <SheetTitle className="text-lg font-semibold">
+                                {fulfillmentMethod === "pickup"
+                                  ? t("checkout.contactBilling")
+                                  : "Delivery address"}
+                              </SheetTitle>
+                              <SheetDescription className="text-xs text-muted-foreground">
+                                Enter your shipping details below and tap Save Address.
+                              </SheetDescription>
+                            </SheetHeader>
+                            <div className="space-y-3">
                       {/* Country Select */}
                       <FormField
                         control={form.control}
@@ -4990,7 +5152,21 @@ function CheckoutForm({
                           </Label>
                         </div>
                       ) : null}
-                    </div> : null}
+                              <div className="pt-2">
+                                <Button
+                                  type="button"
+                                  size="lg"
+                                  className="h-12 w-full rounded-2xl font-semibold"
+                                  onClick={() => setManualAddressSheetOpen(false)}
+                                >
+                                  Save Address
+                                </Button>
+                              </div>
+                            </div>
+                          </SheetContent>
+                        </Sheet>
+                      </div>
+                    ) : null}
 
                     {customFieldsAt("delivery").length > 0 ? (
                       <div className="space-y-3">
@@ -5002,30 +5178,23 @@ function CheckoutForm({
 
                   {!isDigitalOnly && <Separator />}
 
-                    <div className="pt-2">
-                      <Button
-                        type="button"
-                        size="lg"
-                        className="h-12 w-full rounded-xl font-bold"
-                        onClick={() => {
-                          setCheckoutStep(2);
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }}
-                      >
-                        Continue to Shipping
-                      </Button>
-                    </div>
-                  </div>
 
-                  <div className={cn("space-y-8", checkoutStep !== 2 && "hidden")}>
                   {/* Shipping Method — meaningless for digital-only carts,
                       and for pickup there is nothing to ship. */}
                   {fulfillmentMethod === "delivery" && !isDigitalOnly ? (
                     <section className="space-y-3">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <h2 className="text-lg font-semibold">
-                        {t("checkout.shippingMethod")}
-                      </h2>
+                      <div className="flex items-center gap-1.5">
+                        <h2 className="text-lg font-semibold">
+                          {t("checkout.shippingMethod")}
+                        </h2>
+                        <InfoTip
+                          text={tr(
+                            "checkout.shippingMethodHint",
+                            "Shipping options and delivery fees update automatically based on your delivery address.",
+                          )}
+                        />
+                      </div>
                       {/* Re-quote in progress with the previous rates still on
                           screen: announced up here beside the heading so the
                           list below keeps its height instead of swapping for a
@@ -5273,54 +5442,21 @@ function CheckoutForm({
                     </section>
                   ) : null}
 
-                    <div className="flex items-center gap-3 pt-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="lg"
-                        className="h-12 rounded-xl bg-transparent px-5"
-                        onClick={() => {
-                          setCheckoutStep(1);
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }}
-                      >
-                        Back
-                      </Button>
-                      <Button
-                        type="button"
-                        size="lg"
-                        className="h-12 flex-1 rounded-xl font-bold"
-                        onClick={() => {
-                          setCheckoutStep(3);
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }}
-                      >
-                        Continue to Payment
-                      </Button>
-                    </div>
-                  </div>
 
-                  <div className={cn("space-y-8", checkoutStep !== 3 && "hidden")}>
-                    <div className="flex items-center justify-between">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="rounded-xl px-2 text-xs text-muted-foreground"
-                        onClick={() => {
-                          setCheckoutStep(2);
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }}
-                      >
-                        ← Back to Shipping
-                      </Button>
-                    </div>
                   {/* Payment */}
                   <section className="space-y-4">
                     <div className="space-y-2">
-                      <h2 className="text-lg font-semibold">
-                        {t("checkout.paymentMethod")}
-                      </h2>
+                      <div className="flex items-center gap-1.5">
+                        <h2 className="text-lg font-semibold">
+                          {t("checkout.paymentMethod")}
+                        </h2>
+                        <InfoTip
+                          text={tr(
+                            "checkout.paymentMethodHint",
+                            "Choose how you want to pay. Every payment option is encrypted and protected.",
+                          )}
+                        />
+                      </div>
                       {/* Cash on delivery alone takes no money online, so the
                           built-in "secure and encrypted" line has nothing
                           true to say there; the merchant's own line still
@@ -6042,44 +6178,11 @@ function CheckoutForm({
 
                   <CheckoutProtectionLine allFinalSale={noReturnableLine} />
 
-                  {/* Admin-configured policy links + support line (checkout
-                      appearance settings). Relative hrefs get the locale
-                      prefix; absolute URLs open in a new tab. */}
-                  {checkoutSettings.policyLinks.some(
-                    (link) => link.visible,
-                  ) ? (
-                    <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-1">
-                      {checkoutSettings.policyLinks
-                        .filter((link) => link.visible)
-                        .map((link, index) =>
-                          link.href.startsWith("/") ? (
-                            <Link
-                              key={`${link.href}-${index}`}
-                              href={`${link.href}`}
-                              className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                            >
-                              {link.label}
-                            </Link>
-                          ) : (
-                            <a
-                              key={`${link.href}-${index}`}
-                              href={link.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                            >
-                              {link.label}
-                            </a>
-                          ),
-                        )}
-                    </div>
-                  ) : null}
                   {checkoutSettings.trust.supportText.trim() ? (
                     <p className="pt-1 text-center text-xs text-muted-foreground">
                       {checkoutSettings.trust.supportText}
                     </p>
                   ) : null}
-                  </div>
                 </div>
               </div>
             </div>
@@ -6088,9 +6191,9 @@ function CheckoutForm({
                 down only: pr-2 covers the remove button's -mr-2, and
                 overflow-x-hidden keeps anything wider from adding a
                 sideways scrollbar under the items. */}
-            <aside className="border-t bg-muted/50 px-4 py-8 lg:border-t-0 lg:px-12 lg:py-12 dark:bg-background">
+            <aside className="px-4 py-6 lg:px-10 lg:py-12">
               <div
-                className="mx-auto max-w-[440px] lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain lg:pr-2"
+                className="mx-auto max-w-[440px] rounded-3xl border border-border/50 bg-muted/40 p-5 sm:p-6 lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain dark:bg-card/40"
                 style={checkoutSummaryStyle}
               >
                 <div className="space-y-6">
@@ -6323,15 +6426,11 @@ function CheckoutForm({
                           : null;
 
                       const lineKey = `${item.productId}-${item.variantId || ""}`;
-                      const isRemovingLine = removingLineKey === lineKey;
 
                       return (
                         <div
                           key={lineKey}
-                          className={cn(
-                            "flex items-start gap-3 transition-opacity",
-                            isRemovingLine && "opacity-50",
-                          )}
+                          className="flex items-start gap-3"
                         >
                           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
                             {item.image ? (
@@ -6421,28 +6520,7 @@ function CheckoutForm({
                             </div>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleRemoveLine(
-                                lineKey,
-                                String(item.productId),
-                                item.variantId
-                                  ? String(item.variantId)
-                                  : undefined,
-                              )
-                            }
-                            disabled={Boolean(removingLineKey)}
-                            aria-label={`${t("common.remove")} ${item.name}`}
-                            title={t("common.remove")}
-                            className="-mr-2 -mt-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-zinc-200 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-muted"
-                          >
-                            {isRemovingLine ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
-                            )}
-                          </button>
+
                         </div>
                       );
                     })}
