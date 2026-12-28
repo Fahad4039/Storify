@@ -20,6 +20,7 @@ export default async function CheckoutPage({ params }: PageProps) {
     storeName,
     logoUrl,
     darkModeLogoUrl,
+    faviconUrl,
     addressCheckAtCheckout,
     serviceFeeTaxRate,
   } = await getStorefrontSettings();
@@ -28,7 +29,7 @@ export default async function CheckoutPage({ params }: PageProps) {
     <CheckoutChrome
       locale={locale}
       settings={checkoutSettings}
-      brand={{ storeName, logoUrl, darkModeLogoUrl }}
+      brand={{ storeName, logoUrl, darkModeLogoUrl, faviconUrl }}
     >
       <Suspense fallback={<CheckoutSkeleton />}>
         <CheckoutContent

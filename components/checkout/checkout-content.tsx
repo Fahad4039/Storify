@@ -10,7 +10,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  type CSSProperties,
 } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -52,13 +51,32 @@ import {
   LocateFixed,
   MapPin,
   Pencil,
+  ArrowLeft,
   ArrowRight,
+  Bookmark,
   Check,
+  Mail,
+  Phone,
   ShoppingBag,
   ShieldCheck,
+  User,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  CheckoutMapCanvas,
+  SavedAddressesMapSheet,
+  reverseGeocodePoint,
+  type ResolvedMapAddress,
+} from "@/components/checkout/checkout-map-picker";
+import type { MapFocus, Position } from "@/components/maps/map-canvas";
+import {
+  CheckoutProfileIntroOverlay,
+  CheckoutShippingVisual,
+  CheckoutPaymentHero,
+  AnimatedCompleteOrderButton,
+} from "@/components/checkout/checkout-step-visuals";
 import {
   Sheet,
   SheetContent,
@@ -90,7 +108,6 @@ import {
   PickupFulfillmentSelector,
   type CheckoutPickupLocation,
 } from "@/components/checkout/pickup-fulfillment-selector";
-import { SavedAddressSelector } from "@/components/checkout/saved-address-selector";
 import { TurnstileCheck } from "@/components/checkout/turnstile-check";
 import {
   FAILURE_MESSAGE_FALLBACK,
@@ -477,12 +494,17 @@ function CheckoutForm({
   const { formatPrice, currency } = useCurrency();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [manualAddressSheetOpen, setManualAddressSheetOpen] = useState(false);
+  const [savedAddressesSheetOpen, setSavedAddressesSheetOpen] = useState(false);
   const [locatingAddress, setLocatingAddress] = useState(false);
-  const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [cartOverviewOpen, setCartOverviewOpen] = useState(false);
-  const [checkoutStep, setCheckoutStep] = useState<1 | 2>(() =>
-    isDigitalOnly ? 2 : 1,
-  );
+  const [showProfileIntro, setShowProfileIntro] = useState(true);
+  const [deliveryMapPin, setDeliveryMapPin] = useState<Position | null>(null);
+  const [deliveryMapFocus, setDeliveryMapFocus] = useState<MapFocus | undefined>(undefined);
+  const [resolvingMapPin, setResolvingMapPin] = useState(false);
+  const [pendingSaveMapAddress, setPendingSaveMapAddress] = useState<ResolvedMapAddress | null>(null);
+  const [savingPromptAddress, setSavingPromptAddress] = useState(false);
+  // 4-step guided flow: 0 = Contact Confirm, 1 = Delivery & Map, 2 = Shipping, 3 = Payment
+  const [checkoutStep, setCheckoutStep] = useState<0 | 1 | 2 | 3>(0);
   const totalCartUnits = useMemo(
     () =>
       items.reduce(
@@ -492,10 +514,17 @@ function CheckoutForm({
     [items],
   );
   useEffect(() => {
-    if (isDigitalOnly && checkoutStep === 1) {
-      setCheckoutStep(2);
+    if (isDigitalOnly && (checkoutStep === 1 || checkoutStep === 2)) {
+      setCheckoutStep(3);
     }
   }, [isDigitalOnly, checkoutStep]);
+  useEffect(() => {
+    if (authLoading || isLoading) return;
+    const timer = window.setTimeout(() => {
+      setShowProfileIntro(false);
+    }, 1250);
+    return () => window.clearTimeout(timer);
+  }, [authLoading, isLoading]);
   // The shopper's store credit (R8): what it can pay at this checkout, and
   // whether they use it — on unless they untick it.
   const [storeCreditFetched, setStoreCreditFetched] = useState(0);
@@ -1861,7 +1890,102 @@ function CheckoutForm({
     setDeliveryAddressMode("saved");
   };
 
-  // One-tap "Get My Location": fills delivery address fields from browser GPS
+  const applyResolvedMapAddress = useCallback(
+    (resolved: ResolvedMapAddress) => {
+      setSelectedSavedAddressIndex(null);
+      setDeliveryAddressMode("manual");
+      if (resolved.street) {
+        form.setValue("address", resolved.street, { shouldValidate: true, shouldDirty: true });
+      }
+      if (resolved.city) {
+        form.setValue("city", resolved.city, { shouldValidate: true, shouldDirty: true });
+      }
+      if (resolved.state) {
+        form.setValue("state", resolved.state, { shouldValidate: true, shouldDirty: true });
+      }
+      if (resolved.postalCode) {
+        form.setValue("postalCode", resolved.postalCode, { shouldValidate: true, shouldDirty: true });
+      }
+      if (resolved.country && isCountryAllowed(resolved.country, countryAvailability)) {
+        form.setValue("country", resolved.country, { shouldValidate: true, shouldDirty: true });
+      }
+    },
+    [countryAvailability, form],
+  );
+
+  const saveResolvedAddressToAccount = useCallback(
+    async (resolved: ResolvedMapAddress) => {
+      applyResolvedMapAddress(resolved);
+      if (!isAuthenticated) {
+        toast.success("Location applied to your delivery address.");
+        return;
+      }
+      const { firstName, lastName } = accountRecipientName(user?.name);
+      const targetCountry =
+        resolved.country && isCountryAllowed(resolved.country, countryAvailability)
+          ? resolved.country
+          : form.getValues("country") || defaultCountry;
+      const payload = {
+        address: {
+          firstName: form.getValues("firstName") || firstName || undefined,
+          lastName: form.getValues("lastName") || lastName || undefined,
+          street: resolved.street || resolved.fullLabel || "Pinned location",
+          city: resolved.city || resolved.state || "City",
+          state: resolved.state || undefined,
+          postalCode: resolved.postalCode || "",
+          country: targetCountry,
+          phone: form.getValues("phone") || form.getValues("contactPhone") || user?.phone || undefined,
+          label: "other" as const,
+          pin: { lat: resolved.lat, lng: resolved.lng },
+        },
+      };
+      try {
+        const res = await fetch("/api/user/addresses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const refreshed = filterUsableSavedCheckoutAddresses(
+            (json?.data?.addresses || []) as SavedCheckoutAddress[],
+            countryAvailability,
+          );
+          if (refreshed.length > 0) {
+            setSavedAddresses(refreshed);
+            setSelectedSavedAddressIndex(refreshed.length - 1);
+          }
+          toast.success("Address saved to your account!");
+          return;
+        }
+      } catch {
+        // Fallback notice below
+      }
+      toast.info("Address applied for this order.");
+    },
+    [applyResolvedMapAddress, countryAvailability, defaultCountry, form, isAuthenticated, user?.name, user?.phone],
+  );
+
+  const handleDeliveryMapPinChange = useCallback(
+    async (pos: Position) => {
+      setDeliveryMapPin(pos);
+      setResolvingMapPin(true);
+      try {
+        const resolved = await reverseGeocodePoint(pos[1], pos[0], locale);
+        applyResolvedMapAddress(resolved);
+        if (isAuthenticated) {
+          setPendingSaveMapAddress(resolved);
+        }
+      } catch {
+        toast.error("Could not fetch address for this pin. You can edit it manually.");
+      } finally {
+        setResolvingMapPin(false);
+      }
+    },
+    [applyResolvedMapAddress, isAuthenticated, locale],
+  );
+
+  // One-tap "Get Current Location": pins live map and fills full address details
   const handleDetectMyLocation = useCallback(async () => {
     if (typeof window === "undefined" || !("geolocation" in navigator)) {
       toast.error("Location is not supported on this device. Please enter manually.");
@@ -1879,93 +2003,23 @@ function CheckoutForm({
       });
 
       const { latitude, longitude } = position.coords;
-      let streetLine = "";
-      let detectedCity = "";
-      let detectedState = "";
-      let detectedPostal = "";
-      let detectedCountry = "";
-
-      // Try Storify's own reverse geocode endpoint first
-      try {
-        const res = await fetch(
-          `/api/locations/reverse?lat=${latitude}&lng=${longitude}&lang=${encodeURIComponent(locale)}`,
-          { signal: AbortSignal.timeout(7000) },
-        );
-        if (res.ok) {
-          const payload = await res.json();
-          const place = payload?.data?.place;
-          if (place && typeof place === "object") {
-            if (typeof place.label === "string" && place.label.trim()) {
-              streetLine = place.label.trim();
-            }
-            if (typeof place.city === "string" && place.city.trim()) {
-              detectedCity = place.city.trim();
-            }
-          }
-        }
-      } catch {
-        // Fallback below
+      const pos: Position = [longitude, latitude];
+      setDeliveryMapPin(pos);
+      setDeliveryMapFocus({ position: pos, zoom: 16 });
+      setResolvingMapPin(true);
+      const resolved = await reverseGeocodePoint(latitude, longitude, locale);
+      applyResolvedMapAddress(resolved);
+      if (isAuthenticated) {
+        setPendingSaveMapAddress(resolved);
       }
-
-      // Enrich with structured state/postal/country if missing
-      try {
-        const bdcRes = await fetch(
-          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=${encodeURIComponent(locale || "en")}`,
-          { signal: AbortSignal.timeout(7000) },
-        );
-        if (bdcRes.ok) {
-          const bdc = await bdcRes.json();
-          if (!detectedCity) {
-            detectedCity = String(bdc.city || bdc.locality || "").trim();
-          }
-          if (!detectedState) {
-            detectedState = String(bdc.principalSubdivision || "").trim();
-          }
-          if (!detectedPostal) {
-            detectedPostal = String(bdc.postcode || "").trim();
-          }
-          if (!detectedCountry) {
-            detectedCountry = String(bdc.countryName || "").trim();
-          }
-          if (!streetLine) {
-            streetLine = [bdc.locality, bdc.city, bdc.principalSubdivision]
-              .filter(Boolean)
-              .join(", ");
-          }
-        }
-      } catch {
-        // Keep whatever we already got
-      }
-
-      setSelectedSavedAddressIndex(null);
-      if (streetLine) {
-        form.setValue("address", streetLine, { shouldValidate: true, shouldDirty: true });
-      }
-      if (detectedCity) {
-        form.setValue("city", detectedCity, { shouldValidate: true, shouldDirty: true });
-      }
-      if (detectedState) {
-        form.setValue("state", detectedState, { shouldValidate: true, shouldDirty: true });
-      }
-      if (detectedPostal) {
-        form.setValue("postalCode", detectedPostal, { shouldValidate: true, shouldDirty: true });
-      }
-      if (detectedCountry && isCountryAllowed(detectedCountry, countryAvailability)) {
-        form.setValue("country", detectedCountry, { shouldValidate: true, shouldDirty: true });
-      }
-
-      if (streetLine || detectedCity) {
-        toast.success("Location detected and address filled!");
-      } else {
-        toast.info("Location found — please confirm your street details.");
-        setManualAddressSheetOpen(true);
-      }
+      toast.success("Current location pinned and address filled!");
     } catch {
-      toast.error("Could not access location. Please tap Enter Manually.");
+      toast.error("Unable to access location. Pin your spot on the map or enter manually.");
     } finally {
       setLocatingAddress(false);
+      setResolvingMapPin(false);
     }
-  }, [countryAvailability, form, locale]);
+  }, [applyResolvedMapAddress, isAuthenticated, locale]);
 
   const couponCartItems = useMemo(
     () =>
@@ -2927,9 +2981,6 @@ function CheckoutForm({
     ? paymentMethods.find((method) => method.value === redirectPaymentProvider)
         ?.label || redirectPaymentProvider
     : "";
-  const checkoutSummaryStyle = {
-    "--checkout-summary-offset": `${checkoutStickyOffset}px`,
-  } as CSSProperties;
 
   // "Did you mean…": the review on screen, and the address the shopper chose
   // to keep as typed — that one is not checked again on the next submit.
@@ -3759,6 +3810,10 @@ function CheckoutForm({
   // schema rejects left "Complete order" doing nothing at all. Reopen the
   // fields, still filled in, and focus the one that failed.
   const onInvalid = (errors: FieldErrors<CheckoutFormData>) => {
+    if ((contactPhoneFieldShown && errors.contactPhone) || errors.email) {
+      setCheckoutStep(0);
+      return;
+    }
     const field = MANUAL_DELIVERY_ADDRESS_FIELDS.find((name) => errors[name]);
     if (field) {
       if (!isDigitalOnly && checkoutStep !== 1) {
@@ -3770,16 +3825,38 @@ function CheckoutForm({
       } else {
         setManualAddressSheetOpen(true);
       }
-      return;
-    }
-    if (contactPhoneFieldShown && errors.contactPhone && !isDigitalOnly) {
-      setCheckoutStep(1);
     }
   };
 
-  const handleContinueToPayment = async () => {
+  const scrollCheckoutTop = () => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleContinueFromContact = async () => {
+    const fieldsToCheck: Array<keyof CheckoutFormData> = [];
+    if (!isAuthenticated && collects.email) {
+      fieldsToCheck.push("email");
+    }
+    if (contactPhoneFieldShown) {
+      fieldsToCheck.push("contactPhone");
+    }
+    if (fieldsToCheck.length > 0) {
+      const valid = await form.trigger(fieldsToCheck);
+      if (!valid) {
+        toast.error("Please verify your contact details before continuing.");
+        return;
+      }
+    }
+    setCheckoutStep(isDigitalOnly ? 3 : 1);
+    scrollCheckoutTop();
+  };
+
+  const handleContinueFromDelivery = async () => {
     if (isDigitalOnly) {
-      setCheckoutStep(2);
+      setCheckoutStep(3);
+      scrollCheckoutTop();
       return;
     }
     if (fulfillmentBlocked) {
@@ -3795,6 +3872,28 @@ function CheckoutForm({
       toast.error(
         tr("checkout.pickup.chooseLocation", "Please choose a pickup location."),
       );
+      return;
+    }
+    const valid = await form.trigger([...MANUAL_DELIVERY_ADDRESS_FIELDS]);
+    if (!valid) {
+      setManualAddressSheetOpen(true);
+      toast.error(
+        tr(
+          "checkout.completeDeliveryFirst",
+          "Please complete your delivery address before continuing.",
+        ),
+      );
+      return;
+    }
+    setPendingSaveMapAddress(null);
+    setCheckoutStep(fulfillmentMethod === "pickup" ? 3 : 2);
+    scrollCheckoutTop();
+  };
+
+  const handleContinueToPayment = async () => {
+    if (isDigitalOnly) {
+      setCheckoutStep(3);
+      scrollCheckoutTop();
       return;
     }
     if (shippingQuotePending) {
@@ -3815,29 +3914,8 @@ function CheckoutForm({
       );
       return;
     }
-    const stepOneFields: Array<keyof CheckoutFormData> = [
-      ...MANUAL_DELIVERY_ADDRESS_FIELDS,
-    ];
-    if (contactPhoneFieldShown) {
-      stepOneFields.push("contactPhone");
-    }
-    const valid = await form.trigger(stepOneFields);
-    if (!valid) {
-      if (showManualDeliveryAddressForm) {
-        setManualAddressSheetOpen(true);
-      }
-      toast.error(
-        tr(
-          "checkout.completeDeliveryFirst",
-          "Please complete your delivery address before continuing to payment.",
-        ),
-      );
-      return;
-    }
-    setCheckoutStep(2);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    setCheckoutStep(3);
+    scrollCheckoutTop();
   };
   useEffect(() => {
     const field = deliveryFieldToFocus.current;
@@ -4581,7 +4659,14 @@ function CheckoutForm({
   };
 
   return (
-    <div className="min-h-screen bg-transparent">
+    <div className="bg-transparent">
+      <CheckoutProfileIntroOverlay
+        visible={showProfileIntro}
+        name={user?.name}
+        email={user?.email || watchedEmail}
+        phone={user?.phone || form.getValues("contactPhone")}
+        image={user?.image}
+      />
       <Form {...form}>
         <form
           onSubmit={(event) =>
@@ -4619,116 +4704,177 @@ function CheckoutForm({
               });
             }}
           />
-          <div className="mx-auto flex flex-col lg:grid lg:grid-cols-2">
-            {/* Left column - Step-by-Step Frosted Glass Checkout */}
-            <div className="px-4 pt-2 pb-10 lg:px-10 lg:py-12 lg:pr-14">
-              <div className="mx-auto max-w-[500px] lg:mx-0 lg:ml-auto">
-                {error ? (
-                  <Alert variant="destructive" className="mb-5 rounded-2xl">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                      {error}
-                      {errorNeedsCart ? (
-                        <>
-                          {" "}
-                          <Link href="/cart" className="font-medium underline underline-offset-2">
-                            {orderQuantityFixInCartText(t)}
-                          </Link>
-                        </>
-                      ) : null}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
+          <div className="mx-auto w-full max-w-[540px] px-4 pt-1 pb-4">
+            {/* Transparent, borderless Order Summary bar (NO dropdown; opens View Cart popup with all real-time data) */}
+            <div className="mb-3 flex items-center justify-between gap-3 bg-transparent py-1.5">
+              <button
+                type="button"
+                onClick={() => setCartOverviewOpen(true)}
+                className="group flex flex-col items-start text-left focus-visible:outline-none"
+              >
+                <span className="text-sm font-semibold tracking-tight text-foreground">
+                  {t("checkout.orderSummary")}
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                  <span>
+                    {tr("cart.viewCart", "View Cart")} ({totalCartUnits})
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </span>
+              </button>
 
-                {/* Transparent, compact 2-Step Bar (1 on Left, 2 on Right) right below Order Summary */}
-                {!isDigitalOnly ? (
-                  <div className="mb-4 rounded-2xl border border-border/40 bg-transparent px-3 py-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      {/* Step 1 — Left */}
+              <button
+                type="button"
+                onClick={() => setCartOverviewOpen(true)}
+                className="text-right text-base font-bold tabular-nums text-foreground transition-opacity hover:opacity-80"
+                aria-label="View order summary total"
+              >
+                {formatPrice(amountToPay)}
+              </button>
+            </div>
+
+            {error ? (
+              <Alert variant="destructive" className="mb-4 rounded-2xl">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  {error}
+                  {errorNeedsCart ? (
+                    <>
+                      {" "}
+                      <Link href="/cart" className="font-medium underline underline-offset-2">
+                        {orderQuantityFixInCartText(t)}
+                      </Link>
+                    </>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {/* Clean Step Indicator Strip */}
+            {(() => {
+              const steps: Array<{ id: 0 | 1 | 2 | 3; label: string }> = isDigitalOnly
+                ? [
+                    { id: 0, label: "Contact" },
+                    { id: 3, label: tr("checkout.paymentStep", "Payment") },
+                  ]
+                : fulfillmentMethod === "pickup"
+                  ? [
+                      { id: 0, label: "Contact" },
+                      { id: 1, label: t("checkout.pickup.localPickup") },
+                      { id: 3, label: tr("checkout.paymentStep", "Payment") },
+                    ]
+                  : [
+                      { id: 0, label: "Contact" },
+                      { id: 1, label: t("checkout.delivery") },
+                      { id: 2, label: t("common.shipping") },
+                      { id: 3, label: tr("checkout.paymentStep", "Payment") },
+                    ];
+              const activeIdx = Math.max(0, steps.findIndex((s) => s.id === checkoutStep));
+              return (
+                <div className="mb-4 flex items-center gap-1.5">
+                  {steps.map((step, idx) => {
+                    const done = idx < activeIdx;
+                    const active = idx === activeIdx;
+                    return (
                       <button
+                        key={step.id}
                         type="button"
-                        onClick={() => setCheckoutStep(1)}
-                        className={cn(
-                          "flex min-w-0 items-center gap-2 rounded-xl px-2 py-1 text-left transition-colors",
-                          checkoutStep === 1
-                            ? "text-foreground"
-                            : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all",
-                            checkoutStep === 2
-                              ? "bg-emerald-500 text-white"
-                              : "bg-primary text-primary-foreground ring-2 ring-primary/20",
-                          )}
-                        >
-                          {checkoutStep === 2 ? (
-                            <Check className="h-3.5 w-3.5 stroke-[2.75]" />
-                          ) : (
-                            "1"
-                          )}
-                        </span>
-                        <span className="truncate text-xs font-semibold sm:text-sm">
-                          {fulfillmentMethod === "pickup"
-                            ? t("checkout.pickup.localPickup")
-                            : t("checkout.delivery")}
-                        </span>
-                      </button>
-
-                      {/* Progress Line */}
-                      <div className="relative h-1 flex-1 overflow-hidden rounded-full bg-border/60">
-                        <motion.div
-                          className="absolute inset-y-0 left-0 rounded-full bg-primary"
-                          initial={false}
-                          animate={{ width: checkoutStep === 2 ? "100%" : "45%" }}
-                          transition={{ type: "spring", stiffness: 280, damping: 28 }}
-                        />
-                      </div>
-
-                      {/* Step 2 — Right */}
-                      <button
-                        type="button"
+                        disabled={!done}
                         onClick={() => {
-                          if (checkoutStep === 1) {
-                            void handleContinueToPayment();
+                          if (done) {
+                            setCheckoutStep(step.id);
+                            scrollCheckoutTop();
                           }
                         }}
                         className={cn(
-                          "flex min-w-0 items-center gap-2 rounded-xl px-2 py-1 text-right transition-colors",
-                          checkoutStep === 2
-                            ? "text-foreground"
-                            : "text-muted-foreground hover:text-foreground",
+                          "flex flex-1 flex-col items-start gap-1 text-left transition-opacity",
+                          done ? "cursor-pointer" : "cursor-default",
                         )}
                       >
-                        <span className="truncate text-xs font-semibold sm:text-sm">
-                          {tr("checkout.paymentStep", "Payment")}
-                        </span>
+                        <div className="h-1 w-full overflow-hidden rounded-full bg-border/50">
+                          <div
+                            className={cn(
+                              "h-full rounded-full transition-all duration-300",
+                              done
+                                ? "w-full bg-emerald-500"
+                                : active
+                                  ? "w-full bg-foreground"
+                                  : "w-0 bg-transparent",
+                            )}
+                          />
+                        </div>
                         <span
                           className={cn(
-                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all",
-                            checkoutStep === 2
-                              ? "bg-primary text-primary-foreground ring-2 ring-primary/20"
-                              : "border border-border/70 bg-transparent text-muted-foreground",
+                            "truncate text-[11px] font-medium",
+                            active
+                              ? "font-semibold text-foreground"
+                              : done
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-muted-foreground/75",
                           )}
                         >
-                          2
+                          {step.label}
                         </span>
                       </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+
+            <AnimatePresence mode="wait" initial={false}>
+              {/* STEP 0: Contact Details Confirmation */}
+              {checkoutStep === 0 ? (
+                <motion.div
+                  key="checkout-step-0"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  className="space-y-5 bg-transparent"
+                >
+                  <div className="rounded-3xl border border-border/60 bg-background/75 p-5 shadow-sm backdrop-blur-xl">
+                    <div className="flex flex-col items-center text-center">
+                      <Avatar className="h-16 w-16 ring-1 ring-border/70 shadow-sm">
+                        <AvatarImage
+                          src={user?.image || undefined}
+                          alt={user?.name || user?.email || "Account"}
+                          className="object-cover"
+                        />
+                        <AvatarFallback className="bg-muted text-lg font-bold text-foreground">
+                          {contactInitial}
+                        </AvatarFallback>
+                      </Avatar>
+                      <h2 className="mt-3 text-lg font-bold tracking-tight text-foreground">
+                        {user?.name || tr("checkout.contactDetails", "Contact Details")}
+                      </h2>
+                      <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                        These contact details will be used for your order updates and delivery confirmation. Are you sure you want to continue?
+                      </p>
+                    </div>
+
+                    <div className="mt-4 space-y-2 rounded-2xl border border-border/50 bg-muted/25 p-3.5 text-sm">
+                      <div className="flex items-center gap-2.5">
+                        <User className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate font-medium text-foreground">
+                          {user?.name || "Customer"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate text-muted-foreground">
+                          {user?.email || watchedEmail || "No email on file"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate text-muted-foreground">
+                          {user?.phone || form.getValues("contactPhone") || "No phone added yet"}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                ) : null}
 
-                <AnimatePresence mode="wait" initial={false}>
-                  {checkoutStep === 1 && !isDigitalOnly ? (
-                    <motion.div
-                      key="checkout-step-1"
-                      initial={{ opacity: 0, x: -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -12 }}
-                      transition={{ duration: 0.18, ease: "easeOut" }}
-                      className="space-y-6 bg-transparent"
-                    >
                   {/* Contact Section — skipped for authenticated shoppers because their real DP & account menu live in the checkout header.
                       Only render contact phone / store custom contact fields if required by store settings. */}
                   {!isAuthenticated || contactPhoneFieldShown || customFieldsAt("contact").length > 0 ? (
@@ -4913,6 +5059,27 @@ function CheckoutForm({
                   </section>
                   ) : null}
 
+                  <div className="pt-1">
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={() => void handleContinueFromContact()}
+                      className="h-12 w-full gap-2 rounded-2xl text-sm font-semibold"
+                    >
+                      <span>{tr("common.next", "Next")}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </motion.div>
+              ) : checkoutStep === 1 && !isDigitalOnly ? (
+                <motion.div
+                  key="checkout-step-1"
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -14 }}
+                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  className="space-y-5 bg-transparent"
+                >
                   {showFulfillmentSelector ? <PickupFulfillmentSelector
                     method={fulfillmentMethod}
                     pickupAvailable={pickupAvailable}
@@ -4978,121 +5145,174 @@ function CheckoutForm({
                       />
                     </div>
 
-                    {isAuthenticated && savedAddressesLoaded && savedAddresses.length > 0 ? (
-                      deliveryAddressMode === "saved" ? (
-                      <SavedAddressSelector
-                        addresses={savedAddresses}
-                        selectedIndex={selectedSavedAddressIndex}
-                        onSelect={applySavedAddress}
-                        onChangeAddress={chooseSavedAddress}
-                        onUseOneTimeAddress={useOneTimeAddress}
-                        title={savedAddressesTitle}
-                        defaultLabel={defaultAddressLabel}
-                        changeAddressLabel={t("checkout.changeAddress")}
-                        oneTimeAddressLabel={oneTimeAddressLabel}
+                    <div className="space-y-3.5">
+                      {/* 1. Real-Time Interactive Map */}
+                      <CheckoutMapCanvas
+                        pin={deliveryMapPin}
+                        onPinChange={(pos) => void handleDeliveryMapPinChange(pos)}
+                        focus={deliveryMapFocus}
+                        loading={resolvingMapPin || locatingAddress}
+                        heightClass="h-52 sm:h-56"
+                        hintText={
+                          deliveryMapPin
+                            ? "Pin placed — drag to fine-tune your location"
+                            : "Tap on map or drag pin to choose delivery location"
+                        }
                       />
-                      ) : (
+
+                      {/* 2. Get Current Location (NO primary color) + "or" + View Saved Address */}
+                      <div className="space-y-2">
                         <Button
                           type="button"
                           variant="outline"
-                          className="rounded-xl"
-                          onClick={chooseSavedAddress}
+                          disabled={locatingAddress || resolvingMapPin}
+                          onClick={() => void handleDetectMyLocation()}
+                          className="h-11 w-full gap-2 rounded-2xl border-border/70 bg-background/75 text-sm font-semibold text-foreground shadow-sm backdrop-blur-md hover:bg-muted/60"
                         >
-                          {t("checkout.useSavedAddress")}
+                          {locatingAddress ? (
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                          ) : (
+                            <LocateFixed className="h-4 w-4 shrink-0" />
+                          )}
+                          <span>{locatingAddress ? "Locating..." : "Get Current Location"}</span>
                         </Button>
-                      )
-                    ) : null}
 
-                    {showManualDeliveryAddressForm ? (
-                      <div className="space-y-3">
-                        {/* Two-option Location Bar: 1) Get My Location (one tap)  2) Enter Manually (bottom sheet) */}
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <Button
-                            type="button"
-                            variant="default"
-                            disabled={locatingAddress}
-                            onClick={() => void handleDetectMyLocation()}
-                            className="h-11 rounded-2xl gap-2 text-xs font-semibold sm:text-sm"
-                          >
-                            {locatingAddress ? (
-                              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                            ) : (
-                              <LocateFixed className="h-4 w-4 shrink-0" />
-                            )}
-                            <span className="truncate">
-                              {locatingAddress ? "Locating..." : "Get My Location"}
-                            </span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setManualAddressSheetOpen(true)}
-                            className="h-11 rounded-2xl gap-2 text-xs font-semibold sm:text-sm"
-                          >
-                            <Pencil className="h-4 w-4 shrink-0" />
-                            <span className="truncate">Enter Manually</span>
-                          </Button>
+                        <div className="flex items-center gap-3 px-2">
+                          <span className="h-px flex-1 bg-border/60" />
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                            or
+                          </span>
+                          <span className="h-px flex-1 bg-border/60" />
                         </div>
 
-                        {/* Single-line address display bar */}
-                        {(() => {
-                          const oneLineAddress = [
-                            watchedAddress,
-                            watchedApartment,
-                            watchedCity,
-                            watchedState,
-                            watchedPostalCode,
-                            watchedCountry,
-                          ]
-                            .map((part) => (typeof part === "string" ? part.trim() : ""))
-                            .filter(Boolean)
-                            .join(", ");
-                          const hasAddressError = Boolean(
-                            form.formState.errors.address ||
-                              form.formState.errors.city ||
-                              form.formState.errors.country ||
-                              form.formState.errors.firstName ||
-                              form.formState.errors.lastName ||
-                              form.formState.errors.postalCode ||
-                              form.formState.errors.state ||
-                              form.formState.errors.phone,
-                          );
-                          return (
-                            <div className="space-y-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setManualAddressSheetOpen(true)}
-                                className={cn(
-                                  "flex w-full items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-colors hover:bg-muted/50",
-                                  hasAddressError
-                                    ? "border-destructive/60 bg-destructive/5"
-                                    : "border-border/60 bg-muted/30",
-                                )}
-                              >
-                                <MapPin className="h-4 w-4 shrink-0 text-primary" />
-                                <span
-                                  className={cn(
-                                    "min-w-0 flex-1 truncate text-sm",
-                                    oneLineAddress
-                                      ? "font-medium text-foreground"
-                                      : "text-muted-foreground",
-                                  )}
-                                >
-                                  {oneLineAddress ||
-                                    "No address added yet — tap Get My Location or Enter Manually"}
-                                </span>
-                                <span className="shrink-0 text-xs font-semibold text-primary">
-                                  {oneLineAddress ? "Edit" : "Add"}
-                                </span>
-                              </button>
-                              {hasAddressError ? (
-                                <p className="px-1 text-xs font-medium text-destructive">
-                                  Please complete your required delivery address details.
-                                </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setSavedAddressesSheetOpen(true)}
+                          className="h-11 w-full gap-2 rounded-2xl border-border/70 bg-background/75 text-sm font-semibold text-foreground shadow-sm backdrop-blur-md hover:bg-muted/60"
+                        >
+                          <Bookmark className="h-4 w-4 shrink-0" />
+                          <span>
+                            View Saved Address
+                            {savedAddresses.length > 0 ? ` (${savedAddresses.length})` : ""}
+                          </span>
+                        </Button>
+                      </div>
+
+                      {/* 3. Prompt to save newly selected map address */}
+                      {pendingSaveMapAddress && isAuthenticated ? (
+                        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs">
+                          <p className="font-semibold text-foreground">
+                            Save this location to your saved addresses?
+                          </p>
+                          <p className="mt-0.5 line-clamp-1 text-muted-foreground">
+                            {pendingSaveMapAddress.fullLabel}
+                          </p>
+                          <div className="mt-2.5 flex items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={savingPromptAddress}
+                              onClick={async () => {
+                                setSavingPromptAddress(true);
+                                try {
+                                  await saveResolvedAddressToAccount(pendingSaveMapAddress);
+                                  setPendingSaveMapAddress(null);
+                                } finally {
+                                  setSavingPromptAddress(false);
+                                }
+                              }}
+                              className="h-8 rounded-xl px-3 text-xs font-semibold"
+                            >
+                              {savingPromptAddress ? (
+                                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                               ) : null}
+                              Save Address
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setPendingSaveMapAddress(null)}
+                              className="h-8 rounded-xl px-3 text-xs text-muted-foreground"
+                            >
+                              Not now
+                            </Button>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {/* 4. Fetched Location Details Card (Street, City, State, ZIP, Country + Edit) */}
+                      {(() => {
+                        const hasAnyDetail = Boolean(
+                          watchedAddress || watchedCity || watchedState || watchedPostalCode || watchedCountry,
+                        );
+                        const hasAddressError = Boolean(
+                          form.formState.errors.address ||
+                            form.formState.errors.city ||
+                            form.formState.errors.country ||
+                            form.formState.errors.firstName ||
+                            form.formState.errors.lastName ||
+                            form.formState.errors.postalCode ||
+                            form.formState.errors.state ||
+                            form.formState.errors.phone,
+                        );
+                        return (
+                          <div className="space-y-1.5">
+                            <div
+                              className={cn(
+                                "rounded-2xl border p-3.5 backdrop-blur-md",
+                                hasAddressError
+                                  ? "border-destructive/60 bg-destructive/5"
+                                  : "border-border/60 bg-background/75",
+                              )}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex min-w-0 items-start gap-2.5">
+                                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                  <div className="min-w-0 space-y-1">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                      Selected Location Details
+                                    </p>
+                                    {hasAnyDetail ? (
+                                      <>
+                                        <p className="text-sm font-semibold text-foreground">
+                                          {[watchedAddress, watchedApartment].filter(Boolean).join(", ") || "Street not set"}
+                                        </p>
+                                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                                          {watchedCity ? <span>City: {watchedCity}</span> : null}
+                                          {watchedState ? <span>Region: {watchedState}</span> : null}
+                                          {watchedPostalCode ? <span>ZIP: {watchedPostalCode}</span> : null}
+                                          {watchedCountry ? <span>Country: {watchedCountry}</span> : null}
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <p className="text-xs text-muted-foreground">
+                                        Pin a spot on the map, tap Get Current Location, or edit manually.
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setManualAddressSheetOpen(true)}
+                                  className="h-8 shrink-0 rounded-xl px-2.5 text-xs font-semibold"
+                                >
+                                  <Pencil className="mr-1 h-3.5 w-3.5" />
+                                  {hasAnyDetail ? "Edit" : "Enter"}
+                                </Button>
+                              </div>
                             </div>
-                          );
-                        })()}
+                            {hasAddressError ? (
+                              <p className="px-1 text-xs font-medium text-destructive">
+                                Please complete your required delivery address details.
+                              </p>
+                            ) : null}
+                          </div>
+                        );
+                      })()}
 
                         {/* Bottom-sheet popup for manual address entry */}
                         <Sheet
@@ -5328,8 +5548,7 @@ function CheckoutForm({
                             </div>
                           </SheetContent>
                         </Sheet>
-                      </div>
-                    ) : null}
+                    </div>
 
                     {customFieldsAt("delivery").length > 0 ? (
                       <div className="space-y-3">
@@ -5339,11 +5558,62 @@ function CheckoutForm({
                   </section>
                   )}
 
-                  {!isDigitalOnly && <Separator />}
+                  {/* Step 1 Navigation: Back (left) + Next (right) */}
+                  <div className="flex items-center gap-2.5 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      onClick={() => {
+                        setCheckoutStep(0);
+                        scrollCheckoutTop();
+                      }}
+                      className="h-12 shrink-0 gap-1.5 rounded-2xl border-border/70 bg-background/70 px-4 text-sm font-semibold backdrop-blur-md"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      <span>{t("common.back")}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={() => void handleContinueFromDelivery()}
+                      disabled={
+                        fulfillmentBlocked ||
+                        pickupAvailability.loading ||
+                        pickupSelectionRequired
+                      }
+                      className="h-12 flex-1 gap-2 rounded-2xl text-sm font-semibold"
+                    >
+                      <span>{tr("common.next", "Next")}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </motion.div>
+              ) : checkoutStep === 2 && !isDigitalOnly && fulfillmentMethod === "delivery" ? (
+                <motion.div
+                  key="checkout-step-2"
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -14 }}
+                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  className="space-y-5 bg-transparent"
+                >
+                  {/* Visual Object FIRST on Shipping Step */}
+                  <CheckoutShippingVisual
+                    estimatedDaysText={
+                      deliveryEstimate
+                        ? `${deliveryEstimate.min}-${deliveryEstimate.max} ${t("checkout.days")}`
+                        : null
+                    }
+                    destinationSummary={
+                      [watchedCity, watchedState, watchedCountry]
+                        .map((p) => (typeof p === "string" ? p.trim() : ""))
+                        .filter(Boolean)
+                        .join(", ") || null
+                    }
+                  />
 
-
-                  {/* Shipping Method — meaningless for digital-only carts,
-                      and for pickup there is nothing to ship. */}
+                  {/* Shipping Method */}
                   {fulfillmentMethod === "delivery" && !isDigitalOnly ? (
                     <section className="space-y-3">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -5611,80 +5881,58 @@ function CheckoutForm({
                   ) : null}
 
 
-                  {/* Step 1 Points Preview + Continue to Payment CTA */}
+                  {/* Step 2 Navigation: Back (left) + Next (right) */}
                   <div className="space-y-3 pt-1">
                     <EarnPointsNote
                       variant="order"
                       amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
                     />
-                    <Button
-                      type="button"
-                      size="lg"
-                      onClick={() => void handleContinueToPayment()}
-                      disabled={
-                        fulfillmentBlocked ||
-                        pickupAvailability.loading ||
-                        shippingUnavailable ||
-                        shippingRateFailed ||
-                        shippingQuotePending ||
-                        pickupSelectionRequired
-                      }
-                      className="h-11 w-full gap-2 rounded-2xl text-sm font-semibold"
-                    >
-                      <span>{tr("checkout.continueToPayment", "Continue to Payment")}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-2.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        onClick={() => {
+                          setCheckoutStep(1);
+                          scrollCheckoutTop();
+                        }}
+                        className="h-12 shrink-0 gap-1.5 rounded-2xl border-border/70 bg-background/70 px-4 text-sm font-semibold backdrop-blur-md"
+                      >
+                        <ArrowLeft className="h-4 w-4" />
+                        <span>{t("common.back")}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="lg"
+                        onClick={() => void handleContinueToPayment()}
+                        disabled={
+                          fulfillmentBlocked ||
+                          shippingUnavailable ||
+                          shippingRateFailed ||
+                          shippingQuotePending
+                        }
+                        className="h-12 flex-1 gap-2 rounded-2xl text-sm font-semibold"
+                      >
+                        <span>{tr("common.next", "Next")}</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="checkout-step-2"
-                      initial={{ opacity: 0, x: 12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 12 }}
-                      transition={{ duration: 0.18, ease: "easeOut" }}
-                      className="space-y-6 bg-transparent"
-                    >
-                      {/* Compact Step 1 Recap Bar with quick Edit */}
-                      {!isDigitalOnly ? (
-                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/40 bg-transparent px-3.5 py-2.5">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                              <MapPin className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                {fulfillmentMethod === "pickup"
-                                  ? t("checkout.pickup.localPickup")
-                                  : tr("checkout.deliveringTo", "Delivering to")}
-                              </p>
-                              <p className="truncate text-xs font-medium text-foreground sm:text-sm">
-                                {[
-                                  watchedAddress,
-                                  watchedCity,
-                                  watchedState,
-                                  watchedCountry,
-                                ]
-                                  .map((p) => (typeof p === "string" ? p.trim() : ""))
-                                  .filter(Boolean)
-                                  .join(", ") ||
-                                  (fulfillmentMethod === "pickup"
-                                    ? t("checkout.pickup.localPickup")
-                                    : t("checkout.delivery"))}
-                              </p>
-                            </div>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setCheckoutStep(1)}
-                            className="h-8 shrink-0 rounded-xl px-2.5 text-xs font-semibold text-primary hover:bg-primary/10"
-                          >
-                            {t("common.edit")}
-                          </Button>
-                        </div>
-                      ) : null}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="checkout-step-3"
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 14 }}
+                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  className="space-y-5 bg-transparent"
+                >
+                  {/* Prominent Payment Visual Header */}
+                  <CheckoutPaymentHero
+                    formattedTotal={formatPrice(amountToPay)}
+                    itemCount={totalCartUnits}
+                  />
 
                   {/* Payment */}
                   <section className="space-y-4">
@@ -6392,23 +6640,25 @@ function CheckoutForm({
                     amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
                   />
 
-                  {/* Step 2 Action Row: Back (text only, no arrow) + Complete Order */}
-                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-                    {!isDigitalOnly ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="lg"
-                        onClick={() => setCheckoutStep(1)}
-                        className="h-11 rounded-2xl bg-transparent px-4 text-sm font-semibold sm:w-auto"
-                      >
-                        <span>{t("common.back")}</span>
-                      </Button>
-                    ) : null}
+                  {/* Step 3 Action Row: Back (left) + Animated Complete Order (right) */}
+                  <div className="flex items-center gap-2.5">
                     <Button
-                      type="submit"
-                      className="h-11 w-full flex-1 gap-2 rounded-2xl text-sm font-semibold"
+                      type="button"
+                      variant="outline"
                       size="lg"
+                      onClick={() => {
+                        setCheckoutStep(
+                          isDigitalOnly ? 0 : fulfillmentMethod === "pickup" ? 1 : 2,
+                        );
+                        scrollCheckoutTop();
+                      }}
+                      className="h-12 shrink-0 gap-1.5 rounded-2xl border-border/70 bg-background/70 px-4 text-sm font-semibold backdrop-blur-md"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      <span>{t("common.back")}</span>
+                    </Button>
+                    <AnimatedCompleteOrderButton
+                      isSubmitting={isSubmitting}
                       disabled={
                         isSubmitting ||
                         fulfillmentBlocked ||
@@ -6421,28 +6671,22 @@ function CheckoutForm({
                       }
                     >
                       {isSubmitting ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          {t("common.loading")}
-                        </>
+                        <span>{t("common.loading")}</span>
                       ) : codAdvancePaying && codAdvanceOffered ? (
-                        tr("checkout.codAdvance.placeOrderPaying", "Pay {amount} and place order", {
-                          amount: formatPrice(codAdvanceOffered.quote.online),
-                        })
+                        <span>
+                          {tr("checkout.codAdvance.placeOrderPaying", "Pay {amount} and place order", {
+                            amount: formatPrice(codAdvanceOffered.quote.online),
+                          })}
+                        </span>
                       ) : redirectPaymentProvider ? (
                         <>
-                          <PaymentProviderLogo
-                            provider={redirectPaymentProvider}
-                          />
+                          <PaymentProviderLogo provider={redirectPaymentProvider} />
                           <span>Continue with {redirectPaymentProviderName}</span>
                         </>
                       ) : (
-                        <>
-                          <ShieldCheck className="h-4.5 w-4.5" />
-                          <span>{t("checkout.completeOrder")}</span>
-                        </>
+                        <span>{t("checkout.completeOrder")}</span>
                       )}
-                    </Button>
+                    </AnimatedCompleteOrderButton>
                   </div>
 
                   {checkoutSettings.trust.supportText.trim() ? (
@@ -6452,86 +6696,163 @@ function CheckoutForm({
                   ) : null}
                     </motion.div>
                   )}
-                </AnimatePresence>
-              </div>
-            </div>
+            </AnimatePresence>
+          </div>
 
-            {/* Right column - Order Summary. On desktop it scrolls up and
-                down only: pr-2 covers the remove button's -mr-2, and
-                overflow-x-hidden keeps anything wider from adding a
-                sideways scrollbar under the items. */}
-            <aside className="order-first px-4 pt-1 pb-2 lg:order-last lg:px-10 lg:py-12">
-              <div
-                className="mx-auto max-w-[480px] rounded-2xl border border-border/40 bg-transparent lg:sticky lg:top-[var(--checkout-summary-offset)] lg:mx-0 lg:max-w-[440px] lg:max-h-[calc(100dvh-var(--checkout-summary-offset)-1rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain"
-                style={checkoutSummaryStyle}
-              >
-                {/* Mobile top Order Summary bar with item count + View Cart popup trigger */}
-                <div className="flex items-center justify-between gap-2 px-3.5 py-3 lg:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setSummaryExpanded((prev) => !prev)}
-                    aria-expanded={summaryExpanded}
-                    className="flex min-w-0 items-center gap-1 text-left"
-                  >
-                    <span className="truncate text-xs font-semibold text-foreground">
-                      {t("checkout.orderSummary")}
-                    </span>
-                    <ChevronDown
-                      className={cn(
-                        "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200",
-                        summaryExpanded && "rotate-180",
-                      )}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCartOverviewOpen(true)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-transparent px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted/40"
-                  >
-                    <ShoppingBag className="h-3 w-3 text-primary" />
-                    <span>
-                      {tr("cart.viewCart", "View Cart")} · {totalCartUnits}{" "}
-                      {totalCartUnits === 1 ? "item" : "items"}
-                    </span>
-                  </button>
-                  <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
-                    {formatPrice(amountToPay)}
-                  </span>
-                </div>
-
-                <div
-                  className={cn(
-                    "space-y-6 px-5 pb-5 sm:px-6 sm:pb-6 lg:block lg:p-6",
-                    summaryExpanded ? "block border-t border-border/40 pt-4 lg:border-t-0 lg:pt-6" : "hidden",
-                  )}
-                >
-                  {/* Order summary header (desktop) */}
-                  <div className="hidden items-center justify-between gap-2 lg:flex">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-lg font-bold tracking-tight">
-                        {t("checkout.orderSummary")}
-                      </h3>
-                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                        {totalCartUnits} {totalCartUnits === 1 ? "item" : "items"}
+          {/* View Cart & Full Real-Time Order Summary Popup */}
+          <Sheet open={cartOverviewOpen} onOpenChange={setCartOverviewOpen}>
+            <SheetContent
+              side="bottom"
+              className="mx-auto max-h-[88dvh] w-full max-w-xl overflow-hidden rounded-t-3xl border-t border-border/60 bg-background/95 p-0 backdrop-blur-xl"
+            >
+              <div className="flex max-h-[88dvh] flex-col">
+                <SheetHeader className="border-b border-border/50 px-5 pb-3.5 pt-5 text-left">
+                  <div className="flex items-center justify-between gap-3 pr-8">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-muted text-foreground">
+                        <ShoppingBag className="h-4.5 w-4.5" />
                       </span>
+                      <div>
+                        <SheetTitle className="text-base font-bold">
+                          {t("checkout.orderSummary")} · {tr("cart.viewCart", "View Cart")}
+                        </SheetTitle>
+                        <SheetDescription className="text-xs text-muted-foreground">
+                          {totalCartUnits}{" "}
+                          {totalCartUnits === 1 ? "item" : "items"} in your order
+                        </SheetDescription>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setCartOverviewOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
-                    >
-                      <ShoppingBag className="h-3.5 w-3.5" />
-                      <span>{tr("cart.viewCart", "View Cart")}</span>
-                    </button>
+                    <span className="text-base font-bold tabular-nums text-foreground">
+                      {formatPrice(amountToPay)}
+                    </span>
+                  </div>
+                </SheetHeader>
+
+                <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+                  {/* Cart items */}
+                  <div className="space-y-3">
+                    {items.map((item, lineIndex) => {
+                      const checkoutItem = item as CheckoutCartItem;
+                      const variantParts = formatVariantOptionLines(checkoutItem);
+                      const compareAtPrice =
+                        typeof checkoutItem.compareAtPrice === "number"
+                          ? checkoutItem.compareAtPrice
+                          : null;
+                      const hasDiscount =
+                        compareAtPrice !== null && compareAtPrice > item.price;
+                      const lineKey = `overview-${item.productId}-${item.variantId || ""}`;
+
+                      return (
+                        <div
+                          key={lineKey}
+                          className="flex items-center gap-3.5 rounded-2xl border border-border/50 bg-muted/25 p-3"
+                        >
+                          <div className="relative h-18 w-18 shrink-0 overflow-hidden rounded-2xl border border-border/50 bg-background p-1.5">
+                            {item.image ? (
+                              <AppImage
+                                src={item.image}
+                                alt={item.name}
+                                fill
+                                sizes="72px"
+                                className="object-contain p-1"
+                              />
+                            ) : null}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
+                              {item.name}
+                            </p>
+                            {checkoutItem.purchaseType === "preorder" ? (
+                              <p className="mt-0.5 text-xs font-medium text-status-on-info">
+                                {formatPreorderDate(checkoutItem.preorderReleaseDate)
+                                  ? `Pre-order - ships around ${formatPreorderDate(
+                                      checkoutItem.preorderReleaseDate,
+                                    )}`
+                                  : "Pre-order"}
+                              </p>
+                            ) : null}
+                            {variantParts.length > 0 ? (
+                              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                {variantParts.join(" · ")}
+                              </p>
+                            ) : null}
+                            {item.finalSale ? (
+                              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                {tr("cart.finalSale", "Final sale — can't be returned")}
+                              </p>
+                            ) : null}
+                            <div className="mt-1.5 flex items-center justify-between gap-2">
+                              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                Qty: {item.quantity}
+                              </span>
+                              <div className="text-right">
+                                {hasDiscount && compareAtPrice !== null ? (
+                                  <span className="mr-1.5 text-xs text-muted-foreground line-through">
+                                    {formatPrice(compareAtPrice * item.quantity)}
+                                  </span>
+                                ) : null}
+                                <span className="text-sm font-bold tabular-nums text-foreground">
+                                  {formatPrice(item.price * item.quantity)}
+                                </span>
+                              </div>
+                            </div>
+                            {checkoutItem.purchaseType === "preorder" &&
+                            Number(checkoutItem.preorderOutstandingAmount || 0) > 0 ? (
+                              <p className="mt-1 text-[11px] text-muted-foreground">
+                                Due now{" "}
+                                {formatPrice(
+                                  Number(checkoutItem.preorderDepositAmount || 0) *
+                                    (Number(
+                                      preorderOutstandingByLine[lineIndex] ??
+                                        checkoutItem.preorderOutstandingAmount ??
+                                        0,
+                                    ) /
+                                      Number(checkoutItem.preorderOutstandingAmount || 1)),
+                                )}{" "}
+                                / later{" "}
+                                {formatPrice(
+                                  Number(
+                                    preorderOutstandingByLine[lineIndex] ??
+                                      checkoutItem.preorderOutstandingAmount ??
+                                      0,
+                                  ),
+                                )}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
 
-                  {/* Summary rows */}
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">
-                        {t("common.subtotal")}
+                  {/* Coupon Code Input (real-time inside View Cart popup) */}
+                  <div className="space-y-2 rounded-2xl border border-border/50 bg-muted/15 p-3.5">
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className="font-semibold text-foreground">
+                        {t("checkout.promoCode")}
                       </span>
-                      <span>{formatPrice(subtotal)}</span>
+                      {!appliedCoupon ? (
+                        <span className="text-muted-foreground">
+                          {t("checkout.enterCode")}
+                        </span>
+                      ) : null}
+                    </div>
+                    <CouponInput
+                      cartItems={couponCartItems}
+                      subtotal={subtotal}
+                      shippingCost={shippingCost}
+                      shippingByVendor={shippingByVendor}
+                      appliedCoupon={appliedCouponForDisplay}
+                      onApply={(coupon) => setAppliedCoupon(coupon)}
+                      onRemove={() => setAppliedCoupon(null)}
+                    />
+                  </div>
+
+                  {/* Complete Real-Time Cost Breakdown */}
+                  <div className="space-y-2 rounded-2xl border border-border/50 bg-muted/20 p-4 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">{t("common.subtotal")}</span>
+                      <span className="font-medium tabular-nums">{formatPrice(subtotal)}</span>
                     </div>
                     {discount > 0 ? (
                       <div className="flex items-center justify-between text-status-on-positive">
@@ -6539,14 +6860,12 @@ function CheckoutForm({
                           {t("checkout.discount")}
                           {appliedCoupon ? ` (${appliedCoupon.code})` : ""}
                         </span>
-                        <span>-{formatPrice(discount)}</span>
+                        <span className="font-medium tabular-nums">-{formatPrice(discount)}</span>
                       </div>
                     ) : null}
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">
-                        {t("common.shipping")}
-                      </span>
-                      <span>
+                      <span className="text-muted-foreground">{t("common.shipping")}</span>
+                      <span className="font-medium tabular-nums">
                         {shippingDiscount > 0 ? (
                           <span className="inline-flex items-center gap-1.5">
                             <span className="text-muted-foreground line-through">
@@ -6568,8 +6887,7 @@ function CheckoutForm({
                     {serviceFee && serviceFee.amount > 0 ? (
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1 text-muted-foreground">
-                          {serviceFee.label ||
-                            tr("checkout.serviceFee", "Service fee")}
+                          {serviceFee.label || tr("checkout.serviceFee", "Service fee")}
                           <InfoTip
                             text={
                               serviceFeeSettings.explanation ||
@@ -6585,31 +6903,26 @@ function CheckoutForm({
                             }
                           />
                         </span>
-                        <span>{formatPrice(serviceFee.amount)}</span>
+                        <span className="font-medium tabular-nums">
+                          {formatPrice(serviceFee.amount)}
+                        </span>
                       </div>
                     ) : null}
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">
-                        {t("checkout.estimatedTax")}
+                      <span className="text-muted-foreground">{t("checkout.estimatedTax")}</span>
+                      <span className="font-medium tabular-nums">
+                        {formatPrice(tax + serviceFeeTax)}
                       </span>
-                      {/* The fee's own tax is shown with the rest, so the rows
-                          above the Total add up to it. */}
-                      <span>{formatPrice(tax + serviceFeeTax)}</span>
                     </div>
-                    {/* Duties belong with the other charges, not below the
-                        basket. They are part of `total`, so printing them
-                        under the item list left the rows above the Total
-                        adding up to less than the Total itself — on an
-                        international order, by the whole duty. A duty is only
-                        ever quoted here when the store collects it at
-                        checkout (DDP); see estimateCustomsDuty. */}
                     {customsDutyAmount > 0 ? (
                       <div className="space-y-0.5">
                         <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">
                             {t("checkout.estimatedDuties")}
                           </span>
-                          <span>{formatPrice(customsDutyAmount)}</span>
+                          <span className="font-medium tabular-nums">
+                            {formatPrice(customsDutyAmount)}
+                          </span>
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {tr(
@@ -6623,75 +6936,54 @@ function CheckoutForm({
                       <>
                         <div className="flex items-center justify-between text-status-on-info">
                           <span>Pre-order due today</span>
-                          <span>{formatPrice(preorderDueNow)}</span>
+                          <span className="font-medium tabular-nums">
+                            {formatPrice(preorderDueNow)}
+                          </span>
                         </div>
                         <div className="flex items-center justify-between text-muted-foreground">
                           <span>Due before shipping</span>
-                          <span>{formatPrice(preorderOutstandingAmount)}</span>
+                          <span className="font-medium tabular-nums">
+                            {formatPrice(preorderOutstandingAmount)}
+                          </span>
                         </div>
                       </>
                     ) : null}
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {t("checkout.promoCode")}
-                      </span>
-                      {!appliedCoupon ? (
-                        <span className="text-sm text-muted-foreground">
-                          {t("checkout.enterCode")}
+                    {loyaltyAmountApplied > 0 ? (
+                      <div className="flex items-center justify-between text-status-on-positive">
+                        <span>
+                          {tr("checkout.loyaltyPointsRow", "Points ({points})", {
+                            points: loyaltyPointsApplied.toLocaleString(locale),
+                          })}
                         </span>
-                      ) : null}
-                    </div>
-                    <CouponInput
-                      cartItems={couponCartItems}
-                      subtotal={subtotal}
-                      shippingCost={shippingCost}
-                      shippingByVendor={shippingByVendor}
-                      appliedCoupon={appliedCouponForDisplay}
-                      onApply={(coupon) => setAppliedCoupon(coupon)}
-                      onRemove={() => setAppliedCoupon(null)}
-                    />
-                  </div>
-
-                  {loyaltyAmountApplied > 0 ? (
-                    <div className="flex items-center justify-between text-sm text-status-on-positive">
-                      <span>
-                        {tr("checkout.loyaltyPointsRow", "Points ({points})", {
-                          points: loyaltyPointsApplied.toLocaleString(locale),
-                        })}
-                      </span>
-                      <span>-{formatPrice(loyaltyAmountApplied)}</span>
-                    </div>
-                  ) : null}
-
-                  {storeCreditApplied > 0 ? (
-                    <div className="flex items-center justify-between text-sm text-status-on-positive">
-                      <span>{tr("checkout.storeCredit", "Store credit")}</span>
-                      <span>-{formatPrice(storeCreditApplied)}</span>
-                    </div>
-                  ) : null}
-
-                  <Separator />
-
-                  {/* Total — what is left to pay once the store credit is in */}
-                  <div className="flex items-baseline justify-between">
-                    <span className="font-semibold">
-                      {t("common.total")}
-                    </span>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-xs text-muted-foreground uppercase">
-                        {currency.code}
-                      </span>
-                      <span className="text-2xl font-bold">
-                        {formatPrice(amountToPay).replace(/[^\d.,]/g, "")}
-                      </span>
+                        <span className="font-medium tabular-nums">
+                          -{formatPrice(loyaltyAmountApplied)}
+                        </span>
+                      </div>
+                    ) : null}
+                    {storeCreditApplied > 0 ? (
+                      <div className="flex items-center justify-between text-status-on-positive">
+                        <span>{tr("checkout.storeCredit", "Store credit")}</span>
+                        <span className="font-medium tabular-nums">
+                          -{formatPrice(storeCreditApplied)}
+                        </span>
+                      </div>
+                    ) : null}
+                    <Separator className="my-2" />
+                    <div className="flex items-baseline justify-between font-bold">
+                      <span>{t("common.total")}</span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-xs uppercase text-muted-foreground">
+                          {currency.code}
+                        </span>
+                        <span className="text-xl tabular-nums">
+                          {formatPrice(amountToPay).replace(/[^\d.,]/g, "")}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Cash on delivery with part paid now: the total above is
-                      the whole order, split into what the gateway takes now
-                      and what the courier collects — never a charge on top. */}
                   {codAdvancePaying && codAdvanceOffered ? (
-                    <div className="space-y-1.5 rounded-lg border bg-background px-3 py-2.5 text-sm">
+                    <div className="space-y-1.5 rounded-2xl border bg-background px-3.5 py-3 text-sm">
                       <div className="flex items-center justify-between font-medium">
                         <span>{tr("checkout.codAdvance.payNow", "Pay now")}</span>
                         <span>{formatPrice(codAdvanceOffered.quote.online)}</span>
@@ -6709,269 +7001,19 @@ function CheckoutForm({
                     </div>
                   ) : null}
 
-                  {/* The goods after the coupon, less the part points pay for:
-                      all that earns points (see `estimateEarnedPoints`). */}
-                  <EarnPointsNote
-                    variant="order"
-                    amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
-                  />
-
-                  <Separator />
-
-                  {/* Cart items — sized like the summary rows above them
-                      (14px name, 12px details), not like the form fields */}
-                  <div className="space-y-4">
-                    {items.map((item, lineIndex) => {
-                      const checkoutItem = item as CheckoutCartItem;
-                      // One line per option, captioned with the option's own
-                      // name ("Color: White"). The cart endpoints resolve the
-                      // pairs from the product; this only formats them.
-                      const variantParts = formatVariantOptionLines(checkoutItem);
-
-                      // Check for sale price
-                      const compareAtPrice =
-                        typeof checkoutItem.compareAtPrice === "number"
-                          ? checkoutItem.compareAtPrice
-                          : null;
-                      const hasDiscount =
-                        compareAtPrice !== null && compareAtPrice > item.price;
-                      const originalLinePrice =
-                        hasDiscount && compareAtPrice !== null
-                          ? compareAtPrice * item.quantity
-                          : null;
-
-                      const lineKey = `${item.productId}-${item.variantId || ""}`;
-
-                      return (
-                        <div
-                          key={lineKey}
-                          className="flex items-start gap-3"
-                        >
-                          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-border/50 bg-muted/35 p-1">
-                            {item.image ? (
-                              <AppImage
-                                src={item.image}
-                                alt={item.name}
-                                fill
-                                sizes="64px"
-                                className="object-contain p-1"
-                              />
-                            ) : null}
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <p className="mb-0.5 text-sm font-medium leading-snug">
-                              {item.name}
-                            </p>
-                            <div className="space-y-0.5 text-xs text-muted-foreground">
-                              {checkoutItem.purchaseType === "preorder" ? (
-                                <>
-                                  <p className="font-medium text-status-on-info">
-                                    {formatPreorderDate(
-                                      checkoutItem.preorderReleaseDate,
-                                    )
-                                      ? `Pre-order - ships around ${formatPreorderDate(
-                                          checkoutItem.preorderReleaseDate,
-                                        )}`
-                                      : "Pre-order"}
-                                  </p>
-                                  {Number(
-                                    checkoutItem.preorderOutstandingAmount || 0,
-                                  ) > 0 ? (
-                                    // After the coupon, which comes off this
-                                    // line's deposit and balance in the same
-                                    // proportion — so each shrinks by the
-                                    // factor the balance did.
-                                    <p>
-                                      Due now{" "}
-                                      {formatPrice(
-                                        Number(checkoutItem.preorderDepositAmount || 0) *
-                                          (Number(
-                                            preorderOutstandingByLine[lineIndex] ??
-                                              checkoutItem.preorderOutstandingAmount ??
-                                              0,
-                                          ) /
-                                            Number(checkoutItem.preorderOutstandingAmount || 1)),
-                                      )}{" "}
-                                      / later{" "}
-                                      {formatPrice(
-                                        Number(
-                                          preorderOutstandingByLine[lineIndex] ??
-                                            checkoutItem.preorderOutstandingAmount ??
-                                            0,
-                                        ),
-                                      )}
-                                    </p>
-                                  ) : null}
-                                </>
-                              ) : null}
-                              {variantParts.map((part, idx) => (
-                                <p key={`${item.productId}-variant-${idx}`}>
-                                  {part}
-                                </p>
-                              ))}
-                              <p>Qty: {item.quantity}</p>
-                              {/* Said before they pay: it cannot be sent back. */}
-                              {item.finalSale ? (
-                                <p>
-                                  {tr("cart.finalSale", "Final sale — can't be returned")}
-                                </p>
-                              ) : null}
-                            </div>
-                            <div className="mt-1">
-                              {hasDiscount ? (
-                                <p className="text-sm">
-                                  <span className="text-muted-foreground line-through mr-1.5">
-                                    {formatPrice(originalLinePrice || 0)}
-                                  </span>
-                                  <span className="font-semibold text-store-sale-text">
-                                    {formatPrice(item.price * item.quantity)}
-                                  </span>
-                                </p>
-                              ) : (
-                                <p className="text-sm font-semibold">
-                                  {formatPrice(item.price * item.quantity)}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {deliveryEstimate ? (
-                    <div className="text-xs text-muted-foreground">
-                      {t("checkout.estimatedDelivery")}
-                      : {deliveryEstimate.min}-{deliveryEstimate.max}{" "}
-                      {t("checkout.days")}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </aside>
-          </div>
-
-          {/* Cart Overview Popup — View Cart · X items */}
-          <Sheet open={cartOverviewOpen} onOpenChange={setCartOverviewOpen}>
-            <SheetContent
-              side="bottom"
-              className="mx-auto max-h-[85dvh] w-full max-w-xl overflow-hidden rounded-t-3xl border-t border-border/60 bg-background/95 p-0 backdrop-blur-xl"
-            >
-              <div className="flex max-h-[85dvh] flex-col">
-                <SheetHeader className="border-b border-border/50 px-5 pb-3.5 pt-5 text-left">
-                  <div className="flex items-center justify-between gap-3 pr-8">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                        <ShoppingBag className="h-4.5 w-4.5" />
-                      </span>
-                      <div>
-                        <SheetTitle className="text-base font-bold">
-                          {tr("cart.viewCart", "View Cart")}
-                        </SheetTitle>
-                        <SheetDescription className="text-xs text-muted-foreground">
-                          {totalCartUnits}{" "}
-                          {totalCartUnits === 1 ? "item" : "items"} in your order
-                        </SheetDescription>
-                      </div>
-                    </div>
-                    <span className="text-base font-bold tabular-nums text-foreground">
-                      {formatPrice(amountToPay)}
-                    </span>
-                  </div>
-                </SheetHeader>
-
-                <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4">
-                  {items.map((item) => {
-                    const checkoutItem = item as CheckoutCartItem;
-                    const variantParts = formatVariantOptionLines(checkoutItem);
-                    const compareAtPrice =
-                      typeof checkoutItem.compareAtPrice === "number"
-                        ? checkoutItem.compareAtPrice
-                        : null;
-                    const hasDiscount =
-                      compareAtPrice !== null && compareAtPrice > item.price;
-                    const lineKey = `overview-${item.productId}-${item.variantId || ""}`;
-
-                    return (
-                      <div
-                        key={lineKey}
-                        className="flex items-center gap-3.5 rounded-2xl border border-border/50 bg-muted/25 p-3"
-                      >
-                        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-border/50 bg-background p-1.5">
-                          {item.image ? (
-                            <AppImage
-                              src={item.image}
-                              alt={item.name}
-                              fill
-                              sizes="80px"
-                              className="object-contain p-1"
-                            />
-                          ) : null}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
-                            {item.name}
-                          </p>
-                          {variantParts.length > 0 ? (
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                              {variantParts.join(" · ")}
-                            </p>
-                          ) : null}
-                          <div className="mt-1.5 flex items-center justify-between gap-2">
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                              Qty: {item.quantity}
-                            </span>
-                            <div className="text-right">
-                              {hasDiscount && compareAtPrice !== null ? (
-                                <span className="mr-1.5 text-xs text-muted-foreground line-through">
-                                  {formatPrice(compareAtPrice * item.quantity)}
-                                </span>
-                              ) : null}
-                              <span className="text-sm font-bold tabular-nums text-foreground">
-                                {formatPrice(item.price * item.quantity)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  <div className="space-y-1.5 rounded-2xl border border-border/50 bg-muted/20 p-3.5 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">{t("common.subtotal")}</span>
-                      <span className="font-medium tabular-nums">{formatPrice(subtotal)}</span>
-                    </div>
-                    {discount > 0 ? (
-                      <div className="flex items-center justify-between text-status-on-positive">
-                        <span>{t("checkout.discount")}</span>
-                        <span className="font-medium tabular-nums">-{formatPrice(discount)}</span>
-                      </div>
-                    ) : null}
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">{t("common.shipping")}</span>
-                      <span className="font-medium tabular-nums">
-                        {discountedShippingCost === 0
-                          ? t("common.free")
-                          : formatPrice(discountedShippingCost)}
-                      </span>
-                    </div>
-                    <Separator className="my-1.5" />
-                    <div className="flex items-center justify-between font-bold">
-                      <span>{t("common.total")}</span>
-                      <span className="text-base tabular-nums">{formatPrice(amountToPay)}</span>
-                    </div>
-                  </div>
-
                   <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-2.5">
                     <EarnPointsNote
                       variant="order"
                       amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
                     />
                   </div>
+
+                  {deliveryEstimate ? (
+                    <p className="text-center text-xs text-muted-foreground">
+                      {t("checkout.estimatedDelivery")}: {deliveryEstimate.min}-
+                      {deliveryEstimate.max} {t("checkout.days")}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="flex items-center gap-2.5 border-t border-border/50 bg-background/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5">
@@ -6995,6 +7037,21 @@ function CheckoutForm({
               </div>
             </SheetContent>
           </Sheet>
+
+          {/* Saved Addresses Popup with Real-Time Map, Save Current Location & Saved List */}
+          <SavedAddressesMapSheet
+            open={savedAddressesSheetOpen}
+            onOpenChange={setSavedAddressesSheetOpen}
+            locale={locale}
+            isAuthenticated={isAuthenticated}
+            savedAddresses={savedAddresses}
+            selectedIndex={selectedSavedAddressIndex}
+            onSelectSaved={(idx) => {
+              applySavedAddress(idx);
+              setPendingSaveMapAddress(null);
+            }}
+            onSaveAndApplyAddress={saveResolvedAddressToAccount}
+          />
         </form>
       </Form>
     </div>

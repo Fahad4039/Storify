@@ -58,21 +58,21 @@ export function CheckoutProfileMenu({ locale }: { locale: string }) {
           type="button"
           aria-label="Account & preferences"
           title={isAuthenticated ? displayName : "Account & preferences"}
-          className="relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border"
         >
           {isAuthenticated && user ? (
-            <Avatar className="h-9 w-9 ring-2 ring-primary/30 shadow-sm">
+            <Avatar className="h-9 w-9 ring-1 ring-border/70 shadow-sm">
               <AvatarImage
                 src={user.image || undefined}
                 alt={displayName}
                 className="object-cover"
               />
-              <AvatarFallback className="bg-primary/15 text-xs font-bold text-primary">
+              <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
                 {initials}
               </AvatarFallback>
             </Avatar>
           ) : (
-            <span className="grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-background/70 text-foreground/80 backdrop-blur-md">
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-border/70 bg-background/75 text-foreground/80 shadow-sm backdrop-blur-md">
               <LogIn className="h-4 w-4" />
             </span>
           )}
@@ -86,13 +86,13 @@ export function CheckoutProfileMenu({ locale }: { locale: string }) {
           <>
             <DropdownMenuLabel className="px-2.5 py-2 font-normal">
               <div className="flex items-center gap-2.5">
-                <Avatar className="h-9 w-9 shrink-0 ring-1 ring-border">
+                <Avatar className="h-9 w-9 shrink-0 ring-1 ring-border/70">
                   <AvatarImage
                     src={user.image || undefined}
                     alt={displayName}
                     className="object-cover"
                   />
-                  <AvatarFallback className="bg-primary/15 text-xs font-bold text-primary">
+                  <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
                     {initials}
                   </AvatarFallback>
                 </Avatar>
