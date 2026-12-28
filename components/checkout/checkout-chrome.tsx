@@ -3,6 +3,7 @@ import { ShieldCheck, Store } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { CheckoutLiquidEtherBackground } from "@/components/checkout/checkout-liquid-ether-background";
 import { CheckoutFooterTrustBar } from "@/components/checkout/checkout-footer-trust-bar";
+import { CheckoutPolicyLinks } from "@/components/checkout/checkout-policy-links";
 import { appConfig } from "@/config/app.config";
 import type { CheckoutSettings } from "@/lib/checkout/checkout-config";
 
@@ -19,12 +20,12 @@ interface CheckoutChromeProps {
 }
 
 /**
- * Clean, lag-free Checkout Chrome (Storify v3.4.9):
+ * Clean, lag-free Checkout Chrome (Storify v3.5.0):
  * - Background: Exclusive React Bits LiquidEther using the store's primary colors
  *   (old site-wide ambient backdrop is disabled on checkout).
- * - Header: Centered, transparent, box-free larger store logo only (no "Checkout"
- *   label, no slash, no profile icon).
- * - Footer: Compact trusted footer right below checkout actions.
+ * - Header: Centered, transparent, box-free larger store logo only.
+ * - Footer: Compact trusted footer with in-page bottom-sheet policy popups
+ *   (Refund policy, Privacy policy, Terms of service) exclusively on checkout.
  */
 export async function CheckoutChrome({
   settings,
@@ -34,9 +35,9 @@ export async function CheckoutChrome({
   const storeName = brand.storeName.trim() || appConfig.name;
   const logoUrl = brand.logoUrl.trim();
   const darkLogoUrl = brand.darkModeLogoUrl.trim();
-  const visiblePolicyLinks = (settings.policyLinks ?? []).filter(
-    (link) => link.visible,
-  );
+  const visiblePolicyLinks = (settings.policyLinks ?? [])
+    .filter((link) => link.visible)
+    .map((link) => ({ label: link.label, href: link.href }));
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
@@ -45,7 +46,7 @@ export async function CheckoutChrome({
       {/* Exclusive Checkout LiquidEther WebGL background */}
       <CheckoutLiquidEtherBackground />
 
-      {/* Centered Transparent Logo-Only Header (no box, no Checkout word, no profile icon) */}
+      {/* Centered Transparent Logo-Only Header */}
       <header className="relative z-20 w-full bg-transparent pt-5 pb-2">
         <div className="mx-auto flex w-full max-w-[540px] items-center justify-center px-4">
           <Link
@@ -130,31 +131,7 @@ export async function CheckoutChrome({
 
           <CheckoutFooterTrustBar />
 
-          {visiblePolicyLinks.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5">
-              {visiblePolicyLinks.map((link, index) =>
-                link.href.startsWith("/") ? (
-                  <Link
-                    key={`${link.href}-${index}`}
-                    href={`${link.href}`}
-                    className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                  >
-                    {link.label}
-                  </Link>
-                ) : (
-                  <a
-                    key={`${link.href}-${index}`}
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                  >
-                    {link.label}
-                  </a>
-                ),
-              )}
-            </div>
-          ) : null}
+          <CheckoutPolicyLinks links={visiblePolicyLinks} />
 
           <p className="text-xs text-muted-foreground">
             © {new Date().getFullYear()} {storeName}

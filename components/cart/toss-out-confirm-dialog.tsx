@@ -90,11 +90,11 @@ export function TossOutConfirmDialog({
                 )}
               </div>
               <div className="min-w-0 flex-1 text-left">
-                <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
+                <p className="break-words [overflow-wrap:anywhere] text-sm font-semibold leading-snug text-foreground">
                   {displayItem.name}
                 </p>
                 {displayItem.variantText ? (
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  <p className="mt-0.5 break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">
                     {displayItem.variantText}
                   </p>
                 ) : null}

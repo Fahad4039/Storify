@@ -214,44 +214,38 @@ export function CouponInput({
   }
 
   return (
-    <div className={cn("space-y-2", className)}>
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+    <div className={cn("isolate space-y-2", className)}>
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Tag
+            className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             type="text"
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             onKeyDown={(event) => {
               if (event.key !== "Enter") return;
-              // Checkout renders this box inside the order form, and Enter in
-              // a text input is that form's implicit submit — so the most
-              // natural gesture in a coupon field placed the order instead,
-              // at full price, with the code the shopper had just typed still
-              // unapplied. Enter applies the coupon and does nothing else;
-              // the order is placed by its own button.
-              //
-              // Prevented before the empty check, or an Enter on a blank box
-              // would still submit. Blank does nothing at all, matching the
-              // Apply button, which is disabled until there is a code.
               event.preventDefault();
               if (isValidating || !code.trim()) return;
               void handleApply();
             }}
             placeholder={t("coupon.placeholder")}
-            className="rounded-xl pl-10"
+            className="h-10 rounded-xl border-border/70 bg-background/80 pl-9 pr-3 text-sm shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-0"
             disabled={isValidating}
           />
         </div>
         <Button
           type="button"
           variant="outline"
-          className="rounded-xl"
+          size="sm"
+          className="h-10 shrink-0 rounded-xl border-border/70 bg-background/80 px-4 text-xs font-semibold shadow-none transition-colors hover:bg-muted/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-0"
           onClick={handleApply}
           disabled={isValidating || !code.trim()}
         >
           {isValidating ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             t("coupon.apply")
           )}

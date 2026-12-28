@@ -246,7 +246,7 @@ export function CartPageContent() {
               : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
           }
           transition={{ type: "spring", stiffness: 360, damping: 28 }}
-          className="relative z-10 grid grid-cols-[112px_minmax(0,1fr)] gap-x-4 gap-y-4 rounded-2xl bg-background/95 p-2 sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0"
+          className="relative z-10 grid grid-cols-[100px_minmax(0,1fr)] gap-x-3.5 gap-y-3 rounded-2xl bg-background/95 px-3 py-2.5 sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0 sm:p-3"
         >
           {/* Full uncut square product image box */}
           <div className="relative h-28 w-28 overflow-hidden rounded-2xl border border-border/50 bg-muted/30 p-1.5 sm:row-span-2 sm:h-34 sm:w-34">
@@ -270,10 +270,10 @@ export function CartPageContent() {
             />
           </div>
 
-          <div className="min-w-0 pt-1">
-            <div>
+          <div className="min-w-0 pr-1 pt-1">
+            <div className="min-w-0">
               <NameHeading
-                className="line-clamp-2 text-[15px] font-semibold leading-5 text-foreground sm:text-[16px]"
+                className="break-words [overflow-wrap:anywhere] text-[15px] font-semibold leading-5 text-foreground sm:text-[16px]"
                 title={item.name}
               >
                 {item.name}
@@ -384,14 +384,7 @@ export function CartPageContent() {
               </div>
             ) : null}
 
-            <button
-              type="button"
-              onClick={() => requestTossConfirm(-1)}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-destructive/25 bg-destructive/8 px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/15 active:scale-95 sm:mt-[17px]"
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Toss out</span>
-            </button>
+
           </div>
         </motion.article>
       </div>

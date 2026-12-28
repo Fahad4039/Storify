@@ -2259,18 +2259,7 @@ function StoreHeaderBar({
       );
     switch (key) {
       case "menu":
-        return (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setIsOpen(true)}
-            aria-label={t.has("common.menu") ? t("common.menu") : "Menu"}
-            className={shell}
-          >
-            {glyph(<Menu style={size} />)}
-            {caption(t.has("common.menu") ? t("common.menu") : "Menu")}
-          </button>
-        );
+        return null;
       case "theme":
         return showThemeToggle ? (
           <button
@@ -2561,26 +2550,7 @@ function StoreHeaderBar({
     setSideDrawerOpen(true);
   };
 
-  const renderMenuButton = (item: HeaderMenuButtonItem) => (
-    <button
-      type="button"
-      onClick={() => openMenuFor(item)}
-      aria-label={item.label || (t.has("common.menu") ? t("common.menu") : "Menu")}
-      className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80"
-      style={{
-        ...paddingStyle(item.padding),
-        borderRadius: item.roundness,
-        ...(hasBackground(item.background) ? { padding: 8 } : {}),
-        ...backgroundCss(item.background),
-        ...surfaceInkCss(item.background, item.foreground),
-      }}
-    >
-      <Menu style={{ width: item.size, height: item.size }} />
-      {item.showLabel ? (
-        <span className="text-sm font-semibold">{item.label}</span>
-      ) : null}
-    </button>
-  );
+  const renderMenuButton = (_item: HeaderMenuButtonItem) => null;
 
   /**
    * A placed "Deliver to" block. Inert while the store's shopper-location

@@ -135,7 +135,9 @@ export function MobileHeaderActionOrb({
 
     const merged: MobileHeaderOrbAction[] = [];
     for (const act of actions) {
-      if (act.enabled) merged.push(act);
+      // Remove legacy menu & old share entries from Header Box 3.
+      if (!act.enabled || act.type === "menu" || act.type === "share") continue;
+      merged.push(act);
     }
 
     const extras: MobileHeaderOrbAction[] = [];
@@ -167,7 +169,7 @@ export function MobileHeaderActionOrb({
       }
     }
 
-    if ((isProductPage || isVendorPage) && showShareButton) {
+    if (showShareButton) {
       return [
         { id: "__share__", type: "share", icon: "share", label: "Share", enabled: true },
         ...merged,
@@ -302,7 +304,6 @@ export function MobileHeaderActionOrb({
       return;
     }
     if (!activeAction) {
-      onOpenMenu();
       return;
     }
     runAction(activeAction);

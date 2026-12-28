@@ -60,6 +60,7 @@ import {
   ShoppingBag,
   ShieldCheck,
   User,
+  Tag,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
@@ -83,6 +84,7 @@ import {
   type CheckoutContactDraft,
 } from "@/components/checkout/checkout-contact-edit-sheet";
 import { CheckoutBillingMapSheet } from "@/components/checkout/checkout-billing-map-sheet";
+import { CheckoutSummaryCarousel } from "@/components/checkout/checkout-summary-carousel";
 import {
   Sheet,
   SheetContent,
@@ -503,7 +505,8 @@ function CheckoutForm({
   const [savedAddressesSheetOpen, setSavedAddressesSheetOpen] = useState(false);
   const [contactEditOpen, setContactEditOpen] = useState(false);
   const [billingMapSheetOpen, setBillingMapSheetOpen] = useState(false);
-  const [summaryItemsExpanded, setSummaryItemsExpanded] = useState(false);
+  const [promoCodeOpen, setPromoCodeOpen] = useState(false);
+  const [selectedBillingSavedIndex, setSelectedBillingSavedIndex] = useState<number | null>(null);
   const [locatingAddress, setLocatingAddress] = useState(false);
   const [showProfileIntro, setShowProfileIntro] = useState(true);
   const [deliveryMapPin, setDeliveryMapPin] = useState<Position | null>(null);
@@ -4817,45 +4820,42 @@ function CheckoutForm({
                     }
                     nextStepLabel={
                       isDigitalOnly
-                        ? "Summary"
+                        ? "Order Summary"
                         : fulfillmentMethod === "pickup"
                           ? t("checkout.pickup.localPickup")
                           : t("checkout.delivery")
                     }
                   />
 
-                  <div className="rounded-3xl border border-border/60 bg-background/85 p-5 shadow-sm">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <Avatar className="h-14 w-14 shrink-0 ring-1 ring-border/70 shadow-sm">
-                          <AvatarImage
-                            src={contactDraftOverride.image || user?.image || undefined}
-                            alt={contactDraftOverride.name || user?.name || user?.email || "Account"}
-                            className="object-cover"
-                          />
-                          <AvatarFallback className="bg-muted text-base font-bold text-foreground">
-                            {(contactDraftOverride.name || user?.name || contactLabel || "C").slice(0, 1).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                            Checking out with your contact details
-                          </p>
-                          <h3 className="truncate text-base font-bold tracking-tight text-foreground">
-                            {contactDraftOverride.name || user?.name || "Customer"}
-                          </h3>
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setContactEditOpen(true)}
-                        className="h-8 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/70 px-3 text-xs font-semibold"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Edit</span>
-                      </Button>
+                  <div className="relative rounded-3xl border border-border/60 bg-background/85 p-5 shadow-sm">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setContactEditOpen(true)}
+                      className="absolute right-4 top-4 h-8 gap-1.5 rounded-xl border-border/70 bg-background/80 px-3 text-xs font-semibold"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Edit</span>
+                    </Button>
+
+                    <div className="flex flex-col items-center text-center pt-1">
+                      <Avatar className="h-20 w-20 shrink-0 ring-2 ring-border/70 shadow-md">
+                        <AvatarImage
+                          src={contactDraftOverride.image || user?.image || undefined}
+                          alt={contactDraftOverride.name || user?.name || user?.email || "Account"}
+                          className="object-cover"
+                        />
+                        <AvatarFallback className="bg-muted text-2xl font-bold text-foreground">
+                          {(contactDraftOverride.name || user?.name || contactLabel || "C").slice(0, 1).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Checking out with your contact details
+                      </p>
+                      <h3 className="mt-0.5 max-w-full truncate text-lg font-bold tracking-tight text-foreground">
+                        {contactDraftOverride.name || user?.name || "Customer"}
+                      </h3>
                     </div>
 
                     <div className="mt-4 space-y-2 rounded-2xl border border-border/50 bg-muted/25 p-3.5 text-sm">
@@ -5085,7 +5085,13 @@ function CheckoutForm({
                       onClick={() => void handleContinueFromContact()}
                       className="h-12 w-full gap-2 rounded-2xl text-sm font-semibold"
                     >
-                      <span>{tr("common.next", "Next")}</span>
+                      <span>
+                        {isDigitalOnly
+                          ? "Continue to Order Summary"
+                          : fulfillmentMethod === "pickup"
+                            ? "Continue to Pickup"
+                            : "Continue to Delivery"}
+                      </span>
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
@@ -5156,7 +5162,7 @@ function CheckoutForm({
                         <InfoTip text="Pin your exact door on the live map, use Get Current Location, or pick from your Saved Addresses. You can save any new spot right inside the details box below." />
                       }
                       nextStepLabel={
-                        fulfillmentMethod === "pickup" ? "Summary" : t("common.shipping")
+                        fulfillmentMethod === "pickup" ? "Order Summary" : "Shipping Method"
                       }
                     />
 
@@ -5596,7 +5602,11 @@ function CheckoutForm({
                       }
                       className="h-12 flex-1 gap-2 rounded-2xl text-sm font-semibold"
                     >
-                      <span>{tr("common.next", "Next")}</span>
+                      <span>
+                        {fulfillmentMethod === "pickup"
+                          ? "Continue to Order Summary"
+                          : "Continue to Shipping Method"}
+                      </span>
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
@@ -5610,7 +5620,15 @@ function CheckoutForm({
                   transition={{ duration: 0.22, ease: "easeOut" }}
                   className="space-y-5 bg-transparent"
                 >
-                  {/* Visual Object FIRST on Shipping Step */}
+                  <CheckoutStepHeader
+                    title="Shipping Method"
+                    infoTip={
+                      <InfoTip text="Choose your preferred shipping speed. Delivery days and shipping charges are calculated live for your pinned destination." />
+                    }
+                    nextStepLabel="Order Summary"
+                  />
+
+                  {/* Visual Object below Step Header on Shipping Method Step */}
                   <CheckoutShippingVisual
                     estimatedDaysText={
                       deliveryEstimate
@@ -5629,14 +5647,6 @@ function CheckoutForm({
                   {fulfillmentMethod === "delivery" && !isDigitalOnly ? (
                     <section className="space-y-3">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <CheckoutStepHeader
-                        title={t("checkout.shippingMethod")}
-                        infoTip={
-                          <InfoTip text="Choose your preferred shipping speed. Delivery days and shipping charges are calculated live for your pinned destination." />
-                        }
-                        nextStepLabel="Summary"
-                        className="w-full"
-                      />
                       {/* Re-quote in progress with the previous rates still on
                           screen: announced up here beside the heading so the
                           list below keeps its height instead of swapping for a
@@ -5920,7 +5930,7 @@ function CheckoutForm({
                         }
                         className="h-12 flex-1 gap-2 rounded-2xl text-sm font-semibold"
                       >
-                        <span>{tr("common.next", "Next")}</span>
+                        <span>Continue to Order Summary</span>
                         <ArrowRight className="h-4 w-4" />
                       </Button>
                     </div>
@@ -5936,127 +5946,85 @@ function CheckoutForm({
                   className="space-y-4 bg-transparent"
                 >
                   <CheckoutStepHeader
-                    title="Summary"
+                    title="Order Summary"
                     infoTip={
-                      <InfoTip text="Review all items in your order, apply a promo code, and check every charge before proceeding to payment." />
+                      <InfoTip text="Review every item in your order, apply a promo code if you have one, and check every charge before proceeding to payment methods." />
                     }
-                    nextStepLabel={tr("checkout.paymentStep", "Payment")}
+                    nextStepLabel="Payment Methods"
                   />
 
-                  {/* Order Items Box: first 5 products visible, +X more dropdown if > 5 */}
-                  <div className="rounded-3xl border border-border/60 bg-background/85 p-4 shadow-sm">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Items ({totalCartUnits})
-                      </span>
-                      <Link
-                        href="/cart"
-                        className="text-xs font-semibold text-foreground underline underline-offset-4 hover:opacity-80"
-                      >
-                        {t("checkout.editCart")}
-                      </Link>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {(summaryItemsExpanded ? items : items.slice(0, 5)).map((item, lineIndex) => {
-                        const checkoutItem = item as CheckoutCartItem;
-                        const variantParts = formatVariantOptionLines(checkoutItem);
-                        const compareAtPrice =
+                  {/* Horizontal Auto-Scrolling Order Items Carousel (15s interval) */}
+                  <CheckoutSummaryCarousel
+                    items={items.map((item) => {
+                      const checkoutItem = item as CheckoutCartItem;
+                      return {
+                        productId: item.productId,
+                        variantId: item.variantId,
+                        name: item.name,
+                        image: item.image,
+                        price: item.price,
+                        compareAtPrice:
                           typeof checkoutItem.compareAtPrice === "number"
                             ? checkoutItem.compareAtPrice
-                            : null;
-                        const hasDiscount =
-                          compareAtPrice !== null && compareAtPrice > item.price;
-                        const lineKey = `summary-${item.productId}-${item.variantId || ""}-${lineIndex}`;
+                            : null,
+                        quantity: item.quantity,
+                        variantLabelLines: formatVariantOptionLines(checkoutItem),
+                        finalSale: Boolean(
+                          (checkoutItem as { finalSale?: boolean }).finalSale,
+                        ),
+                        purchaseType: checkoutItem.purchaseType,
+                        preorderReleaseDate: checkoutItem.preorderReleaseDate,
+                        preorderDepositType: (
+                          checkoutItem as { preorderDepositType?: string }
+                        ).preorderDepositType,
+                        preorderDepositValue: (
+                          checkoutItem as { preorderDepositValue?: number }
+                        ).preorderDepositValue,
+                      };
+                    })}
+                    totalUnits={totalCartUnits}
+                    editCartLabel={t("checkout.editCart")}
+                    formatPrice={formatPrice}
+                    autoAdvanceMs={15_000}
+                  />
 
-                        return (
-                          <div
-                            key={lineKey}
-                            className="flex items-center gap-3 rounded-2xl border border-border/50 bg-muted/20 p-2.5"
-                          >
-                            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-background p-1">
-                              {item.image ? (
-                                <AppImage
-                                  src={item.image}
-                                  alt={item.name}
-                                  fill
-                                  sizes="56px"
-                                  className="object-contain p-0.5"
-                                />
-                              ) : null}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="line-clamp-1 text-sm font-semibold text-foreground">
-                                {item.name}
-                              </p>
-                              {variantParts.length > 0 ? (
-                                <p className="truncate text-[11px] text-muted-foreground">
-                                  {variantParts.join(" · ")}
-                                </p>
-                              ) : null}
-                              <div className="mt-1 flex items-center justify-between gap-2">
-                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                  Qty: {item.quantity}
-                                </span>
-                                <div className="text-right">
-                                  {hasDiscount && compareAtPrice !== null ? (
-                                    <span className="mr-1.5 text-xs text-muted-foreground line-through">
-                                      {formatPrice(compareAtPrice * item.quantity)}
-                                    </span>
-                                  ) : null}
-                                  <span className="text-sm font-bold tabular-nums text-foreground">
-                                    {formatPrice(item.price * item.quantity)}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {items.length > 5 ? (
-                      <button
-                        type="button"
-                        onClick={() => setSummaryItemsExpanded((prev) => !prev)}
-                        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-muted/30 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
-                      >
-                        <span>
-                          {summaryItemsExpanded
-                            ? "Show less"
-                            : `${items.length - 5} more`}
-                        </span>
-                        <ChevronDown
-                          className={cn(
-                            "h-3.5 w-3.5 transition-transform duration-200",
-                            summaryItemsExpanded && "rotate-180",
-                          )}
-                        />
-                      </button>
-                    ) : null}
-                  </div>
-
-                  {/* Promo / Coupon Code */}
-                  <div className="space-y-2 rounded-2xl border border-border/60 bg-background/85 p-3.5 shadow-sm">
-                    <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="font-semibold text-foreground">
-                        {t("checkout.promoCode")}
+                  {/* Collapsible Promo / Coupon Code (closed by default, opens on click) */}
+                  <div className="isolate rounded-2xl border border-border/60 bg-background/85 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => setPromoCodeOpen((prev) => !prev)}
+                      aria-expanded={promoCodeOpen || Boolean(appliedCoupon)}
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      <span className="inline-flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <Tag className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span>{t("checkout.promoCode")}</span>
+                        {appliedCoupon ? (
+                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            {appliedCoupon.code}
+                          </span>
+                        ) : null}
                       </span>
-                      {!appliedCoupon ? (
-                        <span className="text-muted-foreground">
-                          {t("checkout.enterCode")}
-                        </span>
-                      ) : null}
-                    </div>
-                    <CouponInput
-                      cartItems={couponCartItems}
-                      subtotal={subtotal}
-                      shippingCost={shippingCost}
-                      shippingByVendor={shippingByVendor}
-                      appliedCoupon={appliedCouponForDisplay}
-                      onApply={(coupon) => setAppliedCoupon(coupon)}
-                      onRemove={() => setAppliedCoupon(null)}
-                    />
+                      <ChevronDown
+                        className={cn(
+                          "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                          (promoCodeOpen || Boolean(appliedCoupon)) && "rotate-180",
+                        )}
+                      />
+                    </button>
+                    {promoCodeOpen || appliedCoupon ? (
+                      <div className="border-t border-border/50 px-4 py-3">
+                        <CouponInput
+                          cartItems={couponCartItems}
+                          subtotal={subtotal}
+                          shippingCost={shippingCost}
+                          shippingByVendor={shippingByVendor}
+                          appliedCoupon={appliedCouponForDisplay}
+                          onApply={(coupon) => setAppliedCoupon(coupon)}
+                          onRemove={() => setAppliedCoupon(null)}
+                        />
+                      </div>
+                    ) : null}
                   </div>
 
                   {/* Complete Real-Time Cost Breakdown */}
@@ -6214,7 +6182,7 @@ function CheckoutForm({
                       onClick={() => handleContinueToPayment()}
                       className="h-12 flex-1 gap-2 rounded-2xl text-sm font-semibold"
                     >
-                      <span>{tr("common.next", "Next")}</span>
+                      <span>Continue to Payment Methods</span>
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
@@ -6229,7 +6197,7 @@ function CheckoutForm({
                   className="space-y-4 bg-transparent"
                 >
                   <CheckoutStepHeader
-                    title={tr("checkout.paymentStep", "Payment")}
+                    title="Payment Methods"
                     infoTip={
                       <InfoTip text="Choose a payment method and verify your billing address. All payments are encrypted and 100% protected." />
                     }
@@ -6734,6 +6702,87 @@ function CheckoutForm({
                                       !isDigitalOnly && "border-t",
                                     )}
                                   >
+                                    {savedAddresses.length > 0 ? (
+                                      <div className="space-y-2">
+                                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                          Saved Addresses
+                                        </p>
+                                        <div className="space-y-2">
+                                          {savedAddresses.map((addr, idx) => {
+                                            const isSelected = selectedBillingSavedIndex === idx;
+                                            const fullName = [addr.firstName, addr.lastName]
+                                              .filter(Boolean)
+                                              .join(" ");
+                                            const titleLine =
+                                              addr.label ||
+                                              fullName ||
+                                              [addr.city, addr.country].filter(Boolean).join(", ") ||
+                                              `Saved Address ${idx + 1}`;
+                                            const detailLine = [
+                                              addr.street,
+                                              addr.apartment,
+                                              addr.city,
+                                              addr.state,
+                                              addr.postalCode,
+                                              addr.country,
+                                            ]
+                                              .filter(Boolean)
+                                              .join(", ");
+
+                                            return (
+                                              <button
+                                                key={`billing-saved-${idx}`}
+                                                type="button"
+                                                onClick={() => {
+                                                  const vals = savedAddressFormValues(addr, user?.name);
+                                                  form.setValue("billingFirstName", vals.firstName, { shouldDirty: true, shouldValidate: true });
+                                                  form.setValue("billingLastName", vals.lastName, { shouldDirty: true, shouldValidate: true });
+                                                  form.setValue("billingAddress", vals.address, { shouldDirty: true, shouldValidate: true });
+                                                  form.setValue("billingApartment", vals.apartment, { shouldDirty: true });
+                                                  form.setValue("billingCity", vals.city, { shouldDirty: true, shouldValidate: true });
+                                                  form.setValue("billingState", vals.state, { shouldDirty: true });
+                                                  form.setValue("billingPostalCode", vals.postalCode, { shouldDirty: true, shouldValidate: true });
+                                                  if (vals.country) {
+                                                    form.setValue("billingCountry", vals.country, { shouldDirty: true, shouldValidate: true });
+                                                  }
+                                                  if (vals.phone) {
+                                                    form.setValue("billingPhone", vals.phone, { shouldDirty: true });
+                                                  }
+                                                  setSelectedBillingSavedIndex(idx);
+                                                  toast.success("Billing address selected");
+                                                }}
+                                                className={cn(
+                                                  "flex w-full items-start justify-between gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                                                  isSelected
+                                                    ? "border-foreground/50 bg-muted/45"
+                                                    : "border-border/60 bg-muted/15 hover:bg-muted/35",
+                                                )}
+                                              >
+                                                <div className="min-w-0 flex-1">
+                                                  <div className="flex items-center gap-1.5">
+                                                    <span className="truncate text-xs font-semibold text-foreground">
+                                                      {titleLine}
+                                                    </span>
+                                                    {addr.isDefault ? (
+                                                      <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                        Default
+                                                      </span>
+                                                    ) : null}
+                                                  </div>
+                                                  <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground break-words">
+                                                    {detailLine}
+                                                  </p>
+                                                </div>
+                                                {isSelected ? (
+                                                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                                ) : null}
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    ) : null}
+
                                     <Button
                                       type="button"
                                       variant="outline"
