@@ -293,7 +293,6 @@ function VendorCard({
     <>
       <SpotlightCard
         theme={isDark ? "dark" : "light"}
-        spotlightColor={isDark ? "rgba(255, 255, 255, 0.28)" : "#18181b"}
         intensity={1}
         spotlightSize={570}
         softness={0.7}
@@ -321,7 +320,7 @@ function VendorCard({
               className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
             />
           ) : (
-            <div className="absolute inset-0 grid place-items-center bg-linear-to-br from-primary/15 via-muted to-muted/50">
+            <div className="absolute inset-0 grid place-items-center bg-linear-to-br from-muted via-muted/80 to-muted/50">
               <Store className="h-9 w-9 text-muted-foreground/40" />
             </div>
           )}

@@ -337,5 +337,6 @@ const SpotlightCard = ({
   );
 };
 
-export { SpotlightCard };
 export default SpotlightCard;
+
+export { SpotlightCard };

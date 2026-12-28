@@ -13,7 +13,53 @@ import {
   User,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { cn } from "@/lib/utils";
+
+interface CheckoutStepHeaderProps {
+  title: string;
+  infoTip?: React.ReactNode;
+  nextStepLabel?: string;
+  className?: string;
+}
+
+/**
+ * Consistent v3.4.9 Step Header:
+ * [Stylish Heading] [?] ──────────── [NextStepWord]
+ * Replaces the legacy multi-segment progress bar with a clean single-line
+ * transition cue showing ONLY the current step and the upcoming single-word step.
+ */
+export function CheckoutStepHeader({
+  title,
+  infoTip,
+  nextStepLabel,
+  className,
+}: CheckoutStepHeaderProps) {
+  return (
+    <div className={cn("flex items-center gap-2.5", className)}>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <ElectronicsSectionHeading
+          title={title}
+          as="h2"
+          className="text-left text-[17px] leading-snug sm:text-[19px]"
+        />
+        {infoTip}
+      </div>
+
+      {nextStepLabel ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="h-px min-w-[24px] flex-1 bg-border/70 sm:min-w-[48px]"
+          />
+          <span className="shrink-0 text-xs font-medium text-muted-foreground sm:text-sm">
+            {nextStepLabel}
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
+}
 
 interface CheckoutProfileIntroOverlayProps {
   visible: boolean;
@@ -24,9 +70,8 @@ interface CheckoutProfileIntroOverlayProps {
 }
 
 /**
- * Stylish initial full-screen profile reveal when entering checkout (v3.4.8).
- * Displays the user's profile photo, name, email, and phone in sequence before
- * smoothly handing off to Step 0 Contact Confirmation.
+ * Fast, GPU-light profile reveal loading screen (Storify v3.4.9).
+ * Uses transform + opacity only for smooth 60/120fps reveal with zero lag.
  */
 export function CheckoutProfileIntroOverlay({
   visible,
@@ -45,17 +90,17 @@ export function CheckoutProfileIntroOverlay({
           key="checkout-profile-intro"
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 0.985 }}
-          transition={{ duration: 0.4, ease: "easeOut" }}
-          className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-background/90 px-6 text-center backdrop-blur-2xl"
+          transition={{ duration: 0.28, ease: "easeOut" }}
+          className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-background/95 px-6 text-center"
+          style={{ willChange: "opacity, transform" }}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.86, y: 12 }}
+            initial={{ opacity: 0, scale: 0.9, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="relative mb-5"
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="relative mb-4"
           >
-            <div className="absolute -inset-2.5 rounded-full bg-emerald-500/15 blur-xl" />
-            <Avatar className="relative h-24 w-24 ring-2 ring-border/70 shadow-xl">
+            <Avatar className="h-24 w-24 ring-2 ring-border/70 shadow-lg">
               <AvatarImage
                 src={image || undefined}
                 alt={displayName}
@@ -68,28 +113,28 @@ export function CheckoutProfileIntroOverlay({
           </motion.div>
 
           <motion.p
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.14, duration: 0.35 }}
+            transition={{ delay: 0.08, duration: 0.25 }}
             className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"
           >
             Preparing your checkout
           </motion.p>
 
           <motion.h2
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.22, duration: 0.38 }}
-            className="mt-2 text-2xl font-bold tracking-tight text-foreground"
+            transition={{ delay: 0.14, duration: 0.28 }}
+            className="mt-1.5 text-2xl font-bold tracking-tight text-foreground"
           >
             {displayName}
           </motion.h2>
 
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.34, duration: 0.38 }}
-            className="mt-3 flex flex-col items-center gap-1.5 text-sm text-muted-foreground"
+            transition={{ delay: 0.2, duration: 0.28 }}
+            className="mt-2.5 flex flex-col items-center gap-1 text-sm text-muted-foreground"
           >
             {email ? (
               <span className="inline-flex items-center gap-1.5">
@@ -111,19 +156,14 @@ export function CheckoutProfileIntroOverlay({
             ) : null}
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.45, duration: 0.3 }}
-            className="mt-7 h-1 w-32 overflow-hidden rounded-full bg-border/60"
-          >
+          <div className="mt-6 h-1 w-28 overflow-hidden rounded-full bg-border/60">
             <motion.div
               initial={{ x: "-100%" }}
               animate={{ x: "100%" }}
-              transition={{ repeat: Infinity, duration: 1.1, ease: "easeInOut" }}
-              className="h-full w-1/2 rounded-full bg-emerald-500/80"
+              transition={{ repeat: Infinity, duration: 0.9, ease: "easeInOut" }}
+              className="h-full w-1/2 rounded-full bg-primary/80"
             />
-          </motion.div>
+          </div>
         </motion.div>
       ) : null}
     </AnimatePresence>
@@ -135,22 +175,18 @@ interface CheckoutShippingVisualProps {
   destinationSummary?: string | null;
 }
 
-/**
- * Clean parcel & delivery visual shown at the top of Step 2 (Shipping)
- * before listing shipping methods and delivery timelines.
- */
 export function CheckoutShippingVisual({
   estimatedDaysText,
   destinationSummary,
 }: CheckoutShippingVisualProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, ease: "easeOut" }}
-      className="relative overflow-hidden rounded-3xl border border-border/60 bg-background/70 p-5 text-center shadow-sm backdrop-blur-xl"
+      transition={{ duration: 0.24, ease: "easeOut" }}
+      className="relative overflow-hidden rounded-3xl border border-border/60 bg-background/80 p-5 text-center shadow-sm"
     >
-      <div className="mx-auto mb-3.5 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+      <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-border/70 bg-muted/60 text-foreground">
         <motion.div
           animate={{ y: [0, -3, 0] }}
           transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }}
@@ -186,26 +222,19 @@ interface CheckoutPaymentHeroProps {
   itemCount: number;
 }
 
-/**
- * Prominent top payment emblem shown at the start of Step 3 (Payment),
- * echoing the Step 0 profile reveal so the flow feels cohesive & enterprise-grade.
- */
 export function CheckoutPaymentHero({
   formattedTotal,
   itemCount,
 }: CheckoutPaymentHeroProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.96, y: 10 }}
+      initial={{ opacity: 0, scale: 0.97, y: 8 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-      className="flex flex-col items-center rounded-3xl border border-border/60 bg-background/70 px-5 py-5 text-center shadow-sm backdrop-blur-xl"
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      className="flex flex-col items-center rounded-3xl border border-border/60 bg-background/80 px-5 py-5 text-center shadow-sm"
     >
-      <div className="relative mb-3">
-        <div className="absolute -inset-2 rounded-full bg-emerald-500/15 blur-lg" />
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-border/70 bg-background shadow-md">
-          <CreditCard className="h-7 w-7 text-foreground" />
-        </div>
+      <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full border border-border/70 bg-background shadow-md">
+        <CreditCard className="h-7 w-7 text-foreground" />
       </div>
 
       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -228,9 +257,6 @@ interface AnimatedCompleteOrderButtonProps {
   className?: string;
 }
 
-/**
- * Animated Complete Order / Pay button with smooth press spring and subtle sheen.
- */
 export function AnimatedCompleteOrderButton({
   disabled,
   isSubmitting,
@@ -249,7 +275,6 @@ export function AnimatedCompleteOrderButton({
         className,
       )}
     >
-      {/* Subtle animated light sweep */}
       {!disabled && !isSubmitting ? (
         <motion.span
           aria-hidden="true"

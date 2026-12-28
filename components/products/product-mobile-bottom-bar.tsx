@@ -31,6 +31,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/auth-client";
 import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
+import { AnimatedCartIcon } from "@/components/products/animated-cart-action";
 import { useCart } from "@/hooks/use-cart";
 import { useRouter } from "@/hooks/use-locale-navigation";
 import { getSwatchColor, isColorOptionName } from "@/lib/products/color-swatch";
@@ -1362,13 +1363,24 @@ export function ProductMobileBottomBar() {
                     transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
                     className="inline-flex shrink-0 items-center justify-center"
                   >
-                    {cartStatus === "loading" ? (
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" style={liveAccentColor ? { color: liveAccentColor } : undefined} />
-                    ) : cartStatus === "done" ? (
-                      <Check className="h-4 w-4 shrink-0 text-white" strokeWidth={3} />
-                    ) : (
-                      <ShoppingCart className="h-[18px] w-[18px] shrink-0 text-primary" style={liveAccentColor ? { color: liveAccentColor } : undefined} />
-                    )}
+                    <AnimatedCartIcon
+                      state={
+                        cartStatus === "loading"
+                          ? "adding"
+                          : cartStatus === "done"
+                            ? "added"
+                            : "idle"
+                      }
+                      className={cartStatus === "done" ? "text-white" : "text-primary"}
+                      iconClassName="h-[18px] w-[18px]"
+                      accentStyle={
+                        cartStatus === "done"
+                          ? undefined
+                          : liveAccentColor
+                            ? { color: liveAccentColor }
+                            : undefined
+                      }
+                    />
                   </motion.span>
                   <AnimatePresence initial={false}>
                     {(cartExpanded || !showBuySlot) ? (

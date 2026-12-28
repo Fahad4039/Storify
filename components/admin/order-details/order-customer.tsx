@@ -59,6 +59,23 @@ export function OrderCustomer({ order }: OrderCustomerProps) {
   const contactEmail = customer?.email || order.guestEmail;
   const contactPhone = order.contactPhone || customer?.phone || shipping.phone;
 
+  // Parse optional Secondary Phone & Secondary Email captured during checkout (v3.4.9)
+  const rawNoteLines = (order.customerNote || "").split(/\r?\n/);
+  let secondaryPhone = "";
+  let secondaryEmail = "";
+  const cleanedNoteLines: string[] = [];
+  for (const line of rawNoteLines) {
+    const trimmed = line.trim();
+    if (/^Secondary Phone:/i.test(trimmed)) {
+      secondaryPhone = trimmed.replace(/^Secondary Phone:/i, "").trim();
+    } else if (/^Secondary Email:/i.test(trimmed)) {
+      secondaryEmail = trimmed.replace(/^Secondary Email:/i, "").trim();
+    } else {
+      cleanedNoteLines.push(line);
+    }
+  }
+  const cleanedCustomerNote = cleanedNoteLines.join("\n").trim() || undefined;
+
   return (
     <div className="space-y-6">
       <Card className="gap-4">
@@ -96,7 +113,7 @@ export function OrderCustomer({ order }: OrderCustomerProps) {
           <div className="space-y-4">
             {/* Nothing to show for a walk-in unless the till took a number:
                 the heading alone would say there is contact info. */}
-            {contactEmail || contactPhone ? (
+            {contactEmail || contactPhone || secondaryEmail || secondaryPhone ? (
               <>
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-medium text-muted-foreground">{t("orderDetails.contactInfo")}</h4>
@@ -116,6 +133,28 @@ export function OrderCustomer({ order }: OrderCustomerProps) {
                       <a href={`tel:${contactPhone}`} className="hover:underline">
                         {contactPhone}
                       </a>
+                    </div>
+                  )}
+                  {secondaryEmail && (
+                    <div className="flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
+                      <a href={`mailto:${secondaryEmail}`} className="hover:underline">
+                        {secondaryEmail}
+                      </a>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        Secondary
+                      </span>
+                    </div>
+                  )}
+                  {secondaryPhone && (
+                    <div className="flex items-center gap-2">
+                      <Phone className="h-4 w-4 text-muted-foreground" />
+                      <a href={`tel:${secondaryPhone}`} className="hover:underline">
+                        {secondaryPhone}
+                      </a>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        Secondary
+                      </span>
                     </div>
                   )}
                 </div>
@@ -243,7 +282,7 @@ export function OrderCustomer({ order }: OrderCustomerProps) {
       </Card>
 
       <OrderCheckoutAnswers
-        customerNote={order.customerNote}
+        customerNote={cleanedCustomerNote}
         checkoutFields={order.checkoutFields}
       />
 

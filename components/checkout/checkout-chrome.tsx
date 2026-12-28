@@ -1,10 +1,8 @@
 import Link from "@/components/language/link";
 import { ShieldCheck, Store } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
-import { CheckoutBeamsBackground } from "@/components/checkout/checkout-beams-background";
+import { CheckoutLiquidEtherBackground } from "@/components/checkout/checkout-liquid-ether-background";
 import { CheckoutFooterTrustBar } from "@/components/checkout/checkout-footer-trust-bar";
-import { CheckoutProfileMenu } from "@/components/checkout/checkout-header-controls";
-import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { appConfig } from "@/config/app.config";
 import type { CheckoutSettings } from "@/lib/checkout/checkout-config";
 
@@ -21,16 +19,14 @@ interface CheckoutChromeProps {
 }
 
 /**
- * Focused, glass-pill Checkout Chrome (Storify v3.4.8):
- * - Background: React Bits Beams WebGL2 shader (jade preset) scoped strictly to checkout.
- * - Header: Single combined rounded glass pill box containing [Favicon / Checkout]
- *   matching the storefront's floating pill aesthetic, with the user's real DP
- *   profile icon completely separate on the right (no primary color).
- * - Footer: Tightly spaced trusted footer ("100% protected checkout", payment &
- *   social icons, policy links) with no awkward gap below the checkout actions.
+ * Clean, lag-free Checkout Chrome (Storify v3.4.9):
+ * - Background: Exclusive React Bits LiquidEther using the store's primary colors
+ *   (old site-wide ambient backdrop is disabled on checkout).
+ * - Header: Centered, transparent, box-free larger store logo only (no "Checkout"
+ *   label, no slash, no profile icon).
+ * - Footer: Compact trusted footer right below checkout actions.
  */
 export async function CheckoutChrome({
-  locale,
   settings,
   brand,
   children,
@@ -38,7 +34,6 @@ export async function CheckoutChrome({
   const storeName = brand.storeName.trim() || appConfig.name;
   const logoUrl = brand.logoUrl.trim();
   const darkLogoUrl = brand.darkModeLogoUrl.trim();
-  const faviconUrl = (brand.faviconUrl || "").trim();
   const visiblePolicyLinks = (settings.policyLinks ?? []).filter(
     (link) => link.visible,
   );
@@ -47,56 +42,51 @@ export async function CheckoutChrome({
     <div className="relative isolate flex min-h-dvh flex-col">
       <style>{`[data-store-chrome]{display:none !important}`}</style>
 
-      {/* Checkout-only React Bits Beams background */}
-      <CheckoutBeamsBackground />
+      {/* Exclusive Checkout LiquidEther WebGL background */}
+      <CheckoutLiquidEtherBackground />
 
-      {/* Floating Glass Pill Header: [Favicon / Checkout] mixup box (left) | Separate real DP (right) */}
-      <header className="relative z-20 w-full bg-transparent pt-3.5 pb-1.5">
-        <div className="mx-auto flex w-full max-w-[540px] items-center justify-between gap-3 px-4">
-          <div className="inline-flex min-w-0 items-center gap-2.5 rounded-full border border-border/60 bg-background/75 px-3.5 py-1.5 shadow-sm backdrop-blur-xl dark:bg-background/60">
-            <Link
-              href="/"
-              className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full"
-              aria-label={storeName}
-            >
-              {faviconUrl ? (
-                <AppImage
-                  src={faviconUrl}
-                  alt={storeName}
-                  width={24}
-                  height={24}
-                  className="h-6 w-6 object-contain"
-                  priority
-                />
-              ) : logoUrl ? (
+      {/* Centered Transparent Logo-Only Header (no box, no Checkout word, no profile icon) */}
+      <header className="relative z-20 w-full bg-transparent pt-5 pb-2">
+        <div className="mx-auto flex w-full max-w-[540px] items-center justify-center px-4">
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center transition-opacity hover:opacity-85"
+            aria-label={storeName}
+          >
+            {logoUrl ? (
+              <>
                 <AppImage
                   src={logoUrl}
                   alt={storeName}
-                  width={24}
-                  height={24}
-                  className="h-6 w-6 object-contain"
+                  width={200}
+                  height={48}
+                  className={
+                    darkLogoUrl
+                      ? "h-10 w-auto max-w-[200px] object-contain sm:h-11 dark:hidden"
+                      : "h-10 w-auto max-w-[200px] object-contain sm:h-11"
+                  }
                   priority
                 />
-              ) : (
-                <Store className="h-4 w-4 text-foreground" />
-              )}
-            </Link>
-
-            <span
-              aria-hidden="true"
-              className="select-none text-sm font-medium text-muted-foreground/70"
-            >
-              /
-            </span>
-
-            <ElectronicsSectionHeading
-              title="Checkout"
-              as="h1"
-              className="truncate text-left text-[16px] leading-snug sm:text-[18px]"
-            />
-          </div>
-
-          <CheckoutProfileMenu locale={locale} />
+                {darkLogoUrl ? (
+                  <AppImage
+                    src={darkLogoUrl}
+                    alt={storeName}
+                    width={200}
+                    height={48}
+                    className="hidden h-10 w-auto max-w-[200px] object-contain sm:h-11 dark:block"
+                    priority
+                  />
+                ) : null}
+              </>
+            ) : (
+              <span className="inline-flex items-center gap-2">
+                <Store className="h-6 w-6 text-foreground" />
+                <span className="text-xl font-bold tracking-tight text-foreground">
+                  {storeName}
+                </span>
+              </span>
+            )}
+          </Link>
         </div>
       </header>
 
@@ -138,10 +128,8 @@ export async function CheckoutChrome({
             <span>100% protected checkout</span>
           </span>
 
-          {/* Payment icons & Social media icons */}
           <CheckoutFooterTrustBar />
 
-          {/* Policy links */}
           {visiblePolicyLinks.length > 0 ? (
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5">
               {visiblePolicyLinks.map((link, index) =>

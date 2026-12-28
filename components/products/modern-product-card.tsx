@@ -29,6 +29,7 @@ import { toast } from "@/components/ui/toast-notification";
 import { refusalMessage } from "@/lib/api/client";
 import { type Locale } from "@/config/i18n.config";
 import { cn } from "@/lib/utils";
+import { AnimatedCartIcon } from "@/components/products/animated-cart-action";
 import { buildLoginUrl, currentBrowserPath } from "@/lib/auth/return-path";
 import { formatProductCompareAtPrice, formatProductPrice, getProductDiscountPercentage, getProductPriceRange } from "@/lib/products/price-display";
 import {
@@ -1222,13 +1223,10 @@ export const ModernProductCard = memo(function ModernProductCard({
                     : "text-neutral-900 dark:text-white",
                 )}
               >
-                {isAddingToCart ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : justAddedToCart ? (
-                  <Check className="h-4 w-4" strokeWidth={2.8} />
-                ) : (
-                  <ShoppingCart className="storify-card-cart-icon h-[18px] w-[18px]" strokeWidth={2.1} />
-                )}
+                <AnimatedCartIcon
+                  state={isAddingToCart ? "adding" : justAddedToCart ? "added" : "idle"}
+                  iconClassName="h-[18px] w-[18px]"
+                />
               </button>
             )}
           </div>

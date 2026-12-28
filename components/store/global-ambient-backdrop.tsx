@@ -40,6 +40,7 @@ function paletteKey(p: AmbientColorPalette | null): string {
  */
 export function GlobalAmbientBackdrop() {
   const pathname = usePathname();
+  const isCheckoutRoute = Boolean(pathname && /\/checkout(?:\/|$)/.test(pathname));
   const productPalette = useHeaderAmbientColor();
   const productPaletteRef = useRef<AmbientColorPalette | null>(productPalette);
   productPaletteRef.current = productPalette;
@@ -58,7 +59,7 @@ export function GlobalAmbientBackdrop() {
   const lastScrollYRef = useRef<number>(0);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || isCheckoutRoute) return;
 
     let cancelled = false;
     let timerId: number | null = null;
@@ -175,7 +176,7 @@ export function GlobalAmbientBackdrop() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
-  }, [pathname]);
+  }, [pathname, isCheckoutRoute]);
 
   const targetPalette =
     productPalette && !scrolledPastHero
@@ -194,6 +195,8 @@ export function GlobalAmbientBackdrop() {
       return { a: targetPalette, b: prev.b, active: "a" };
     });
   }, [targetKey, targetPalette]);
+
+  if (isCheckoutRoute) return null;
 
   return (
     <div
