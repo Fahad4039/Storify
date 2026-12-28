@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
 import {
   AlertTriangle,
   CalendarClock,
@@ -39,10 +40,13 @@ interface CheckoutSummaryCarouselProps {
 }
 
 /**
- * Horizontal auto-scrolling product card carousel for Checkout Step 3 (Order Summary).
- * - Displays complete product details per card: image, title, variants, qty, unit/line price,
- *   compare-at discount & savings amount, Final Sale badge, and Pre-order release/deposit info.
- * - Auto-advances smoothly every 15 seconds (pauses on user touch/hover) and loops cleanly.
+ * Flagship Mobile Horizontal Product Summary Carousel (Storify v3.5.0).
+ * Inspired by Shop Pay / Apple Store checkout cards:
+ * - Natural horizontal swipe carousel with right-edge next-card peek when >1 item.
+ * - Studio product thumbnail with floating corner quantity pill (`×qty`).
+ * - Crisp visual hierarchy: title, variant chips, structured pricing + savings strip,
+ *   Final Sale notice, and Pre-order release badge.
+ * - Smooth 15-second auto-advance with animated active progress pill (pauses on touch/hover).
  */
 export function CheckoutSummaryCarousel({
   items,
@@ -55,68 +59,87 @@ export function CheckoutSummaryCarousel({
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
-  const safeIndex = items.length > 0 ? Math.min(activeIndex, items.length - 1) : 0;
+  const safeIndex =
+    items.length > 0 ? Math.min(activeIndex, items.length - 1) : 0;
+  const hasMultiple = items.length > 1;
 
   const scrollToIndex = (index: number) => {
     const el = scrollerRef.current;
     if (!el || items.length === 0) return;
     const target = ((index % items.length) + items.length) % items.length;
     setActiveIndex(target);
-    el.scrollTo({
-      left: target * el.clientWidth,
-      behavior: "smooth",
-    });
+    const child = el.children[target] as HTMLElement | undefined;
+    if (child) {
+      el.scrollTo({
+        left: child.offsetLeft,
+        behavior: "smooth",
+      });
+    }
   };
 
   useEffect(() => {
-    if (items.length <= 1 || paused) return;
+    if (!hasMultiple || paused) return;
     const timer = window.setInterval(() => {
       const el = scrollerRef.current;
       if (!el) return;
       setActiveIndex((prev) => {
         const next = (prev + 1) % items.length;
-        el.scrollTo({
-          left: next * el.clientWidth,
-          behavior: "smooth",
-        });
+        const child = el.children[next] as HTMLElement | undefined;
+        if (child) {
+          el.scrollTo({
+            left: child.offsetLeft,
+            behavior: "smooth",
+          });
+        }
         return next;
       });
     }, autoAdvanceMs);
 
     return () => window.clearInterval(timer);
-  }, [items.length, paused, autoAdvanceMs]);
+  }, [hasMultiple, items.length, paused, autoAdvanceMs]);
 
   const handleScroll = () => {
     const el = scrollerRef.current;
-    if (!el || el.clientWidth <= 0) return;
-    const idx = Math.round(el.scrollLeft / el.clientWidth);
-    if (idx !== activeIndex && idx >= 0 && idx < items.length) {
-      setActiveIndex(idx);
+    if (!el || items.length === 0) return;
+    const scrollLeft = el.scrollLeft;
+    let closest = 0;
+    let minDist = Infinity;
+    for (let i = 0; i < el.children.length; i++) {
+      const child = el.children[i] as HTMLElement;
+      const dist = Math.abs(child.offsetLeft - scrollLeft);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = i;
+      }
+    }
+    if (closest !== activeIndex && closest >= 0 && closest < items.length) {
+      setActiveIndex(closest);
     }
   };
 
   return (
-    <div className="rounded-3xl border border-border/60 bg-background/85 p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="space-y-2.5">
+      {/* Compact top meta bar */}
+      <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Items ({totalUnits})
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Order Items ({totalUnits})
           </span>
-          {items.length > 1 ? (
-            <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+          {hasMultiple ? (
+            <span className="rounded-full border border-border/60 bg-background/80 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-foreground">
               {safeIndex + 1} / {items.length}
             </span>
           ) : null}
         </div>
         <Link
           href="/cart"
-          className="text-xs font-semibold text-foreground underline underline-offset-4 hover:opacity-80"
+          className="text-xs font-semibold text-foreground underline underline-offset-4 transition-opacity hover:opacity-75"
         >
           {editCartLabel}
         </Link>
       </div>
 
-      {/* Horizontal snapping card track */}
+      {/* Horizontal snapping cards track with right-edge peek */}
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
@@ -124,7 +147,10 @@ export function CheckoutSummaryCarousel({
         onPointerLeave={() => setPaused(false)}
         onTouchStart={() => setPaused(true)}
         onTouchEnd={() => setPaused(false)}
-        className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={cn(
+          "flex snap-x snap-mandatory overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          hasMultiple && "gap-3",
+        )}
       >
         {items.map((item, lineIndex) => {
           const lineKey = `summary-card-${item.productId}-${item.variantId || ""}-${lineIndex}`;
@@ -156,27 +182,39 @@ export function CheckoutSummaryCarousel({
               : null;
 
           return (
-            <div key={lineKey} className="w-full shrink-0 snap-center pr-0.5">
-              <div className="rounded-2xl border border-border/60 bg-muted/20 p-3.5">
+            <div
+              key={lineKey}
+              className={cn(
+                "shrink-0 snap-start",
+                hasMultiple ? "w-[90%]" : "w-full",
+              )}
+            >
+              <div className="flex h-full flex-col justify-between rounded-[22px] border border-border/65 bg-background/92 p-3.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.22)] backdrop-blur-md">
+                {/* Top Row: Studio Thumbnail + Floating Qty Pill + Title & Variants */}
                 <div className="flex items-start gap-3.5">
-                  <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-border/60 bg-background p-1.5">
-                    {item.image ? (
-                      <AppImage
-                        src={item.image}
-                        alt={item.name}
-                        fill
-                        sizes="80px"
-                        className="object-contain p-1"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                        <Package className="h-6 w-6" />
-                      </div>
-                    )}
+                  <div className="relative h-[82px] w-[82px] shrink-0 rounded-2xl border border-border/60 bg-muted/35 p-1.5">
+                    <div className="relative h-full w-full overflow-hidden rounded-xl bg-background">
+                      {item.image ? (
+                        <AppImage
+                          src={item.image}
+                          alt={item.name}
+                          fill
+                          sizes="82px"
+                          className="object-contain p-1"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                          <Package className="h-6 w-6" />
+                        </div>
+                      )}
+                    </div>
+                    <span className="absolute -right-1.5 -top-1.5 inline-flex min-w-[24px] items-center justify-center rounded-full bg-foreground px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-background shadow-sm ring-2 ring-background">
+                      ×{item.quantity}
+                    </span>
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <p className="text-sm font-bold leading-snug text-foreground break-words [overflow-wrap:anywhere]">
+                  <div className="min-w-0 flex-1 space-y-1.5 pt-0.5">
+                    <p className="text-[14px] font-bold leading-snug tracking-tight text-foreground break-words [overflow-wrap:anywhere]">
                       {item.name}
                     </p>
 
@@ -185,108 +223,123 @@ export function CheckoutSummaryCarousel({
                         {item.variantLabelLines.map((part, idx) => (
                           <span
                             key={idx}
-                            className="rounded-md border border-border/50 bg-background/80 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground break-words"
+                            className="rounded-lg border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground break-words"
                           >
                             {part}
                           </span>
                         ))}
                       </div>
                     ) : null}
-
-                    {/* Quantity + Line Price */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="inline-flex items-center rounded-full border border-border/50 bg-background/80 px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
-                        Qty: {item.quantity}
-                        {item.quantity > 1
-                          ? ` × ${formatPrice(item.price)}`
-                          : ""}
-                      </span>
-
-                      <div className="flex items-baseline gap-1.5">
-                        {hasCompareDiscount && item.compareAtPrice ? (
-                          <span className="text-xs text-muted-foreground line-through tabular-nums">
-                            {formatPrice(item.compareAtPrice * item.quantity)}
-                          </span>
-                        ) : null}
-                        <span className="text-sm font-bold tabular-nums text-foreground">
-                          {formatPrice(lineTotal)}
-                        </span>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
-                {/* Essential Badges / Notices Row (Discount Savings, Final Sale, Pre-order) */}
-                {hasCompareDiscount || item.finalSale || isPreorder ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2.5">
-                    {hasCompareDiscount && savingsAmount > 0 ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        <Sparkles className="h-3 w-3 shrink-0" />
-                        <span>
-                          You save {formatPrice(savingsAmount)}
-                          {savingsPercent > 0 ? ` (${savingsPercent}% off)` : ""}
+                {/* Bottom Pricing + Essential Status Strip */}
+                <div className="mt-3 space-y-2 border-t border-border/50 pt-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      {item.quantity > 1
+                        ? `${formatPrice(item.price)} each`
+                        : "Item price"}
+                    </span>
+                    <div className="flex items-baseline gap-1.5">
+                      {hasCompareDiscount && item.compareAtPrice ? (
+                        <span className="text-xs text-muted-foreground line-through tabular-nums">
+                          {formatPrice(item.compareAtPrice * item.quantity)}
                         </span>
+                      ) : null}
+                      <span className="text-[15px] font-bold tabular-nums text-foreground">
+                        {formatPrice(lineTotal)}
                       </span>
-                    ) : null}
-
-                    {item.finalSale ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                        <AlertTriangle className="h-3 w-3 shrink-0" />
-                        <span>Final Sale · Non-returnable</span>
-                      </span>
-                    ) : null}
-
-                    {isPreorder ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                        <CalendarClock className="h-3 w-3 shrink-0" />
-                        <span>
-                          Pre-order
-                          {preorderDate ? ` · Ships ${preorderDate}` : ""}
-                        </span>
-                      </span>
-                    ) : null}
+                    </div>
                   </div>
-                ) : null}
+
+                  {hasCompareDiscount || item.finalSale || isPreorder ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {hasCompareDiscount && savingsAmount > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          <Sparkles className="h-3 w-3 shrink-0" />
+                          <span>
+                            Save {formatPrice(savingsAmount)}
+                            {savingsPercent > 0 ? ` (${savingsPercent}% off)` : ""}
+                          </span>
+                        </span>
+                      ) : null}
+
+                      {item.finalSale ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                          <span>Final Sale · Non-returnable</span>
+                        </span>
+                      ) : null}
+
+                      {isPreorder ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                          <CalendarClock className="h-3 w-3 shrink-0" />
+                          <span>
+                            Pre-order
+                            {preorderDate ? ` · Ships ${preorderDate}` : ""}
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Navigation controls & progress dots when multiple items */}
-      {items.length > 1 ? (
-        <div className="mt-3 flex items-center justify-between gap-2">
+      {/* Animated 15-second progress dots + subtle controls */}
+      {hasMultiple ? (
+        <div className="flex items-center justify-between gap-2 px-1">
           <button
             type="button"
             onClick={() => scrollToIndex(safeIndex - 1)}
             aria-label="Previous item"
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground transition-colors hover:text-foreground"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-background/85 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
 
           <div className="flex items-center gap-1.5">
-            {items.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                aria-label={`View item ${idx + 1}`}
-                onClick={() => scrollToIndex(idx)}
-                className={cn(
-                  "h-1.5 rounded-full transition-all duration-300",
-                  idx === safeIndex
-                    ? "w-5 bg-foreground"
-                    : "w-1.5 bg-muted-foreground/35 hover:bg-muted-foreground/60",
-                )}
-              />
-            ))}
+            {items.map((_, idx) => {
+              const isActive = idx === safeIndex;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`View item ${idx + 1}`}
+                  onClick={() => scrollToIndex(idx)}
+                  className={cn(
+                    "relative h-1.5 overflow-hidden rounded-full transition-all duration-300",
+                    isActive
+                      ? "w-7 bg-muted-foreground/25"
+                      : "w-1.5 bg-muted-foreground/35 hover:bg-muted-foreground/60",
+                  )}
+                >
+                  {isActive ? (
+                    <motion.span
+                      key={`fill-${safeIndex}-${paused ? "paused" : "run"}`}
+                      initial={{ width: "0%" }}
+                      animate={{ width: paused ? "100%" : "100%" }}
+                      transition={{
+                        duration: paused ? 0.15 : autoAdvanceMs / 1000,
+                        ease: "linear",
+                      }}
+                      className="absolute inset-y-0 left-0 rounded-full bg-foreground"
+                    />
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={() => scrollToIndex(safeIndex + 1)}
             aria-label="Next item"
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground transition-colors hover:text-foreground"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-background/85 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>

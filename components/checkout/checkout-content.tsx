@@ -518,7 +518,7 @@ function CheckoutForm({
   const [secondaryPhone, setSecondaryPhone] = useState("");
   const [secondaryEmail, setSecondaryEmail] = useState("");
   // 5-step guided flow: 0 = Contact Details, 1 = Delivery, 2 = Shipping Method, 3 = Summary, 4 = Payment
-  const [checkoutStep, setCheckoutStep] = useState<0 | 1 | 2 | 3 | 4>(0);
+  const [checkoutStep, setCheckoutStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
   const totalCartUnits = useMemo(
     () =>
       items.reduce(
@@ -528,7 +528,7 @@ function CheckoutForm({
     [items],
   );
   useEffect(() => {
-    if (isDigitalOnly && (checkoutStep === 1 || checkoutStep === 2)) {
+    if (isDigitalOnly && (checkoutStep === 1 || checkoutStep === 2 || checkoutStep === 5)) {
       setCheckoutStep(3);
     }
   }, [isDigitalOnly, checkoutStep]);
@@ -3886,7 +3886,7 @@ function CheckoutForm({
         return;
       }
     }
-    setCheckoutStep(isDigitalOnly ? 3 : 1);
+    setCheckoutStep(isDigitalOnly ? 3 : hasFulfillmentStep ? 5 : 1);
     scrollCheckoutTop();
   };
 
@@ -4433,6 +4433,9 @@ function CheckoutForm({
     multiVendor: multiVendorPickup,
     deliveryAvailable,
   });
+  // Only count Fulfillment as a step when the order genuinely offers Pickup alongside Delivery.
+  // Delivery-only orders hide Fulfillment completely.
+  const hasFulfillmentStep = showFulfillmentSelector && pickupAvailable;
   // Digital-only checkouts have no shipping address for billing to be "same
   // as" — the billing form is always shown and required.
   const effectiveBillingMode = isDigitalOnly ? "different" : billingAddressMode;
@@ -4821,76 +4824,83 @@ function CheckoutForm({
                     nextStepLabel={
                       isDigitalOnly
                         ? "Order Summary"
-                        : fulfillmentMethod === "pickup"
-                          ? t("checkout.pickup.localPickup")
+                        : hasFulfillmentStep
+                          ? "Fulfillment"
                           : t("checkout.delivery")
                     }
                   />
 
-                  <div className="relative rounded-3xl border border-border/60 bg-background/85 p-5 shadow-sm">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setContactEditOpen(true)}
-                      className="absolute right-4 top-4 h-8 gap-1.5 rounded-xl border-border/70 bg-background/80 px-3 text-xs font-semibold"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>Edit</span>
-                    </Button>
+                  {/* Built directly on the v3.4.8 profile layout: exact h-24 DP, centered name, Edit right with details */}
+                  <div className="flex flex-col items-center px-2 pt-3 pb-1 text-center">
+                    <Avatar className="h-24 w-24 shrink-0 ring-2 ring-border/70 shadow-lg">
+                      <AvatarImage
+                        src={contactDraftOverride.image || user?.image || undefined}
+                        alt={contactDraftOverride.name || user?.name || user?.email || "Account"}
+                        className="object-cover"
+                      />
+                      <AvatarFallback className="bg-muted text-2xl font-bold text-foreground">
+                        {(contactDraftOverride.name || user?.name || contactLabel || "C").slice(0, 1).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
 
-                    <div className="flex flex-col items-center text-center pt-1">
-                      <Avatar className="h-20 w-20 shrink-0 ring-2 ring-border/70 shadow-md">
-                        <AvatarImage
-                          src={contactDraftOverride.image || user?.image || undefined}
-                          alt={contactDraftOverride.name || user?.name || user?.email || "Account"}
-                          className="object-cover"
-                        />
-                        <AvatarFallback className="bg-muted text-2xl font-bold text-foreground">
-                          {(contactDraftOverride.name || user?.name || contactLabel || "C").slice(0, 1).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Checking out with your contact details
-                      </p>
-                      <h3 className="mt-0.5 max-w-full truncate text-lg font-bold tracking-tight text-foreground">
-                        {contactDraftOverride.name || user?.name || "Customer"}
-                      </h3>
-                    </div>
+                    <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      Checking out as
+                    </p>
+                    <h3 className="mt-1 max-w-full truncate text-2xl font-bold tracking-tight text-foreground">
+                      {contactDraftOverride.name || user?.name || "Customer"}
+                    </h3>
 
-                    <div className="mt-4 space-y-2 rounded-2xl border border-border/50 bg-muted/25 p-3.5 text-sm">
-                      <div className="flex items-center gap-2.5">
-                        <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span className="truncate text-foreground">
-                          {contactDraftOverride.email || user?.email || watchedEmail || "No email on file"}
+                    <div className="mt-4 w-full rounded-2xl border border-border/60 bg-background/85 p-3.5 text-left shadow-sm">
+                      <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          Order contact details
                         </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setContactEditOpen(true)}
+                          className="h-7 shrink-0 gap-1 rounded-lg border-border/70 bg-background/80 px-2.5 text-[11px] font-semibold"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>Edit</span>
+                        </Button>
                       </div>
-                      <div className="flex items-center gap-2.5">
-                        <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span className="truncate text-foreground">
-                          {contactDraftOverride.phone || user?.phone || form.getValues("contactPhone") || "No phone added yet"}
-                        </span>
-                      </div>
-                      {secondaryPhone ? (
-                        <div className="flex items-center gap-2.5 pt-1 border-t border-border/40">
-                          <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          <span className="truncate text-xs text-muted-foreground">
-                            Secondary: {secondaryPhone}
-                          </span>
-                        </div>
-                      ) : null}
-                      {secondaryEmail ? (
+
+                      <div className="space-y-2 text-sm">
                         <div className="flex items-center gap-2.5">
                           <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          <span className="truncate text-xs text-muted-foreground">
-                            Secondary: {secondaryEmail}
+                          <span className="truncate text-foreground">
+                            {contactDraftOverride.email || user?.email || watchedEmail || "No email on file"}
                           </span>
                         </div>
-                      ) : null}
+                        <div className="flex items-center gap-2.5">
+                          <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate text-foreground">
+                            {contactDraftOverride.phone || user?.phone || form.getValues("contactPhone") || "No phone added yet"}
+                          </span>
+                        </div>
+                        {secondaryPhone ? (
+                          <div className="flex items-center gap-2.5 border-t border-border/40 pt-1.5">
+                            <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <span className="truncate text-xs text-muted-foreground">
+                              Secondary: {secondaryPhone}
+                            </span>
+                          </div>
+                        ) : null}
+                        {secondaryEmail ? (
+                          <div className="flex items-center gap-2.5">
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <span className="truncate text-xs text-muted-foreground">
+                              Secondary: {secondaryEmail}
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
 
                     <p className="mt-3 text-xs text-muted-foreground">
-                      Are you sure these contact details are correct for your order? Tap Edit above to update or add a backup contact.
+                      These details will be used for your order confirmation and delivery updates.
                     </p>
                   </div>
 
@@ -5081,31 +5091,42 @@ function CheckoutForm({
                   <div className="pt-1">
                     <Button
                       type="button"
-                      size="lg"
                       onClick={() => void handleContinueFromContact()}
-                      className="h-12 w-full gap-2 rounded-2xl text-sm font-semibold"
+                      className="h-11 w-full gap-1.5 rounded-xl px-4 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>
                         {isDigitalOnly
                           ? "Continue to Order Summary"
-                          : fulfillmentMethod === "pickup"
-                            ? "Continue to Pickup"
+                          : hasFulfillmentStep
+                            ? "Continue to Fulfillment"
                             : "Continue to Delivery"}
                       </span>
-                      <ArrowRight className="h-4 w-4" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Button>
                   </div>
                 </motion.div>
-              ) : checkoutStep === 1 && !isDigitalOnly ? (
+              ) : checkoutStep === 5 && hasFulfillmentStep ? (
                 <motion.div
-                  key="checkout-step-1"
+                  key="checkout-step-5-fulfillment"
                   initial={{ opacity: 0, x: 14 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -14 }}
                   transition={{ duration: 0.22, ease: "easeOut" }}
-                  className="space-y-5 bg-transparent"
+                  className="space-y-4 bg-transparent"
                 >
-                  {showFulfillmentSelector ? <PickupFulfillmentSelector
+                  <CheckoutStepHeader
+                    title={t("checkout.fulfillment")}
+                    infoTip={
+                      <InfoTip text="Choose whether you want your order delivered to your door or prepared for local pickup." />
+                    }
+                    nextStepLabel={
+                      fulfillmentMethod === "pickup"
+                        ? "Order Summary"
+                        : t("checkout.delivery")
+                    }
+                  />
+
+                  <PickupFulfillmentSelector
                     method={fulfillmentMethod}
                     pickupAvailable={pickupAvailable}
                     deliveryAvailable={deliveryAvailable}
@@ -5141,7 +5162,53 @@ function CheckoutForm({
                         "checkout.pickup.contactStoreForHours",
                       ),
                     }}
-                  /> : null}
+                  />
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setCheckoutStep(0);
+                        scrollCheckoutTop();
+                      }}
+                      aria-label={t("common.back")}
+                      className="h-11 w-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 p-0 text-[13px] font-semibold sm:w-auto sm:px-3.5"
+                    >
+                      <ArrowLeft className="h-4 w-4 shrink-0" />
+                      <span className="hidden sm:inline">{t("common.back")}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setCheckoutStep(fulfillmentMethod === "pickup" ? 3 : 1);
+                        scrollCheckoutTop();
+                      }}
+                      disabled={
+                        fulfillmentBlocked ||
+                        pickupAvailability.loading ||
+                        pickupSelectionRequired
+                      }
+                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
+                    >
+                      <span>
+                        {fulfillmentMethod === "pickup"
+                          ? "Continue to Order Summary"
+                          : "Continue to Delivery"}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                    </Button>
+                  </div>
+                </motion.div>
+              ) : checkoutStep === 1 && !isDigitalOnly ? (
+                <motion.div
+                  key="checkout-step-1"
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -14 }}
+                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  className="space-y-5 bg-transparent"
+                >
 
                   {/* Delivery Section — hidden for digital-only carts, which
                       need no shipping address (billing is collected below).
@@ -5576,38 +5643,37 @@ function CheckoutForm({
                   </section>
                   )}
 
-                  {/* Step 1 Navigation: Back (left) + Next (right) */}
-                  <div className="flex items-center gap-2.5 pt-1">
+                  {/* Step 1 Navigation: Compact Back (left) + Sleek Single-Line CTA (right) */}
+                  <div className="flex items-center gap-2 pt-1">
                     <Button
                       type="button"
                       variant="outline"
-                      size="lg"
                       onClick={() => {
-                        setCheckoutStep(0);
+                        setCheckoutStep(hasFulfillmentStep ? 5 : 0);
                         scrollCheckoutTop();
                       }}
-                      className="h-12 shrink-0 gap-1.5 rounded-2xl border-border/70 bg-background/70 px-4 text-sm font-semibold backdrop-blur-md"
+                      aria-label={t("common.back")}
+                      className="h-11 w-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 p-0 text-[13px] font-semibold backdrop-blur-md sm:w-auto sm:px-3.5"
                     >
-                      <ArrowLeft className="h-4 w-4" />
-                      <span>{t("common.back")}</span>
+                      <ArrowLeft className="h-4 w-4 shrink-0" />
+                      <span className="hidden sm:inline">{t("common.back")}</span>
                     </Button>
                     <Button
                       type="button"
-                      size="lg"
                       onClick={() => void handleContinueFromDelivery()}
                       disabled={
                         fulfillmentBlocked ||
                         pickupAvailability.loading ||
                         pickupSelectionRequired
                       }
-                      className="h-12 flex-1 gap-2 rounded-2xl text-sm font-semibold"
+                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>
                         {fulfillmentMethod === "pickup"
                           ? "Continue to Order Summary"
                           : "Continue to Shipping Method"}
                       </span>
-                      <ArrowRight className="h-4 w-4" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Button>
                   </div>
                 </motion.div>
@@ -5904,23 +5970,22 @@ function CheckoutForm({
                       variant="order"
                       amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
                     />
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2">
                       <Button
                         type="button"
                         variant="outline"
-                        size="lg"
                         onClick={() => {
                           setCheckoutStep(1);
                           scrollCheckoutTop();
                         }}
-                        className="h-12 shrink-0 gap-1.5 rounded-2xl border-border/70 bg-background/70 px-4 text-sm font-semibold backdrop-blur-md"
+                        aria-label={t("common.back")}
+                        className="h-11 w-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 p-0 text-[13px] font-semibold backdrop-blur-md sm:w-auto sm:px-3.5"
                       >
-                        <ArrowLeft className="h-4 w-4" />
-                        <span>{t("common.back")}</span>
+                        <ArrowLeft className="h-4 w-4 shrink-0" />
+                        <span className="hidden sm:inline">{t("common.back")}</span>
                       </Button>
                       <Button
                         type="button"
-                        size="lg"
                         onClick={() => void handleContinueFromShipping()}
                         disabled={
                           fulfillmentBlocked ||
@@ -5928,10 +5993,10 @@ function CheckoutForm({
                           shippingRateFailed ||
                           shippingQuotePending
                         }
-                        className="h-12 flex-1 gap-2 rounded-2xl text-sm font-semibold"
+                        className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                       >
                         <span>Continue to Order Summary</span>
-                        <ArrowRight className="h-4 w-4" />
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                       </Button>
                     </div>
                   </div>
@@ -6159,31 +6224,36 @@ function CheckoutForm({
                     ) : null}
                   </div>
 
-                  {/* Step 3 Navigation: Back (left) + Next (right -> Payment) */}
-                  <div className="flex items-center gap-2.5 pt-1">
+                  {/* Step 3 Navigation: Compact Back (left) + Sleek Single-Line CTA (right) */}
+                  <div className="flex items-center gap-2 pt-1">
                     <Button
                       type="button"
                       variant="outline"
-                      size="lg"
                       onClick={() => {
                         setCheckoutStep(
-                          isDigitalOnly ? 0 : fulfillmentMethod === "pickup" ? 1 : 2,
+                          isDigitalOnly
+                            ? 0
+                            : fulfillmentMethod === "pickup"
+                              ? hasFulfillmentStep
+                                ? 5
+                                : 1
+                              : 2,
                         );
                         scrollCheckoutTop();
                       }}
-                      className="h-12 shrink-0 gap-1.5 rounded-2xl border-border/70 bg-background/80 px-4 text-sm font-semibold"
+                      aria-label={t("common.back")}
+                      className="h-11 w-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 p-0 text-[13px] font-semibold sm:w-auto sm:px-3.5"
                     >
-                      <ArrowLeft className="h-4 w-4" />
-                      <span>{t("common.back")}</span>
+                      <ArrowLeft className="h-4 w-4 shrink-0" />
+                      <span className="hidden sm:inline">{t("common.back")}</span>
                     </Button>
                     <Button
                       type="button"
-                      size="lg"
                       onClick={() => handleContinueToPayment()}
-                      className="h-12 flex-1 gap-2 rounded-2xl text-sm font-semibold"
+                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>Continue to Payment Methods</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Button>
                   </div>
                 </motion.div>
