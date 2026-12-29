@@ -34,7 +34,8 @@ export interface CheckoutSummaryCarouselItem {
 interface CheckoutSummaryCarouselProps {
   items: CheckoutSummaryCarouselItem[];
   totalUnits: number;
-  editCartLabel: string;
+  editCartLabel?: string;
+  onViewCart?: () => void;
   formatPrice: (amount: number) => string;
   autoAdvanceMs?: number;
 }
@@ -48,7 +49,8 @@ interface CheckoutSummaryCarouselProps {
 export function CheckoutSummaryCarousel({
   items,
   totalUnits,
-  editCartLabel,
+  editCartLabel = "View Cart",
+  onViewCart,
   formatPrice,
   autoAdvanceMs = 15_000,
 }: CheckoutSummaryCarouselProps) {
@@ -133,12 +135,22 @@ export function CheckoutSummaryCarousel({
             </span>
           ) : null}
         </div>
-        <Link
-          href="/cart"
-          className="text-xs font-semibold text-foreground underline underline-offset-4 transition-opacity hover:opacity-75"
-        >
-          {editCartLabel}
-        </Link>
+        {onViewCart ? (
+          <button
+            type="button"
+            onClick={onViewCart}
+            className="cursor-pointer bg-transparent text-xs font-semibold text-foreground underline underline-offset-4 transition-opacity hover:opacity-75"
+          >
+            {editCartLabel}
+          </button>
+        ) : (
+          <Link
+            href="/cart"
+            className="text-xs font-semibold text-foreground underline underline-offset-4 transition-opacity hover:opacity-75"
+          >
+            {editCartLabel}
+          </Link>
+        )}
       </div>
 
       {/* Horizontal snapping cards track — centered for single item, snap-center for multiple */}

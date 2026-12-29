@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Moon, Share2, ShoppingCart, Sun } from "lucide-react";
+import { Forward, Moon, ShoppingCart, Sun } from "lucide-react";
 import { CART_FLY_EVENT } from "@/components/layout/cart-fly-animator";
 import { useCart } from "@/hooks/use-cart";
 import { useWishlist } from "@/hooks/use-wishlist";
@@ -135,8 +135,16 @@ export function MobileHeaderActionOrb({
 
     const merged: MobileHeaderOrbAction[] = [];
     for (const act of actions) {
-      // Remove legacy menu & old share entries from Header Box 3.
-      if (!act.enabled || act.type === "menu" || act.type === "share") continue;
+      // Remove legacy menu, home-hold, and old share entries from Header Box 3.
+      if (
+        !act.enabled ||
+        act.type === "menu" ||
+        act.type === "share" ||
+        act.icon === "home" ||
+        act.id === "home"
+      ) {
+        continue;
+      }
       merged.push(act);
     }
 
@@ -169,13 +177,31 @@ export function MobileHeaderActionOrb({
       }
     }
 
+    const ordered: EffectiveAction[] = [...merged];
     if (showShareButton) {
-      return [
-        { id: "__share__", type: "share", icon: "share", label: "Share", enabled: true },
-        ...merged,
-      ];
+      ordered.push({
+        id: "__share__",
+        type: "share",
+        icon: "share",
+        label: "Share",
+        enabled: true,
+      });
     }
-    return merged;
+    // Always ensure Cart is the default starting icon (index 0) and never held statically
+    const cartIndex = ordered.findIndex((a) => a.type === "cart");
+    if (cartIndex > 0) {
+      const [cartItem] = ordered.splice(cartIndex, 1);
+      ordered.unshift(cartItem);
+    } else if (cartIndex === -1) {
+      ordered.unshift({
+        id: "cart",
+        type: "cart",
+        icon: "cart",
+        label: "Cart",
+        enabled: true,
+      });
+    }
+    return ordered;
   }, [actions, isProductPage, isVendorPage, showShareButton]);
 
   const safeIndex =
@@ -225,10 +251,11 @@ export function MobileHeaderActionOrb({
     };
   }, [effectiveActions]);
 
-  // Auto-cycle ONLY while header is visible on screen; pauses off-screen and resumes from same icon
+  // Smooth continuous auto-cycle while header is visible (never holds on any single icon)
   useEffect(() => {
     if (!headerVisible || effectiveActions.length <= 1) return;
-    const ms = Math.min(30000, Math.max(2000, Math.round(cycleIntervalMs || 10000)));
+    const requestedMs = Math.round(cycleIntervalMs || 4200);
+    const ms = Math.min(5500, Math.max(2500, requestedMs > 6000 ? 4200 : requestedMs));
     const id = window.setInterval(() => {
       setDirection(1);
       setActiveIndex((prev) => (prev + 1) % effectiveActions.length);
@@ -314,7 +341,7 @@ export function MobileHeaderActionOrb({
       act.id === "__cart_fly__" ? (
         <ShoppingCart className={iconClass} aria-hidden="true" />
       ) : act.type === "share" ? (
-        <Share2 className={iconClass} aria-hidden="true" />
+        <Forward className={iconClass} aria-hidden="true" />
       ) : act.type === "theme" ? (
         isDark ? (
           <Sun className={iconClass} aria-hidden="true" />

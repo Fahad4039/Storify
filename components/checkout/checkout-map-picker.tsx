@@ -45,8 +45,10 @@ export interface ResolvedMapAddress {
 }
 
 export interface DetectedLocationResult {
-  resolved: ResolvedMapAddress;
-  source: "gps" | "approximate";
+  status: "ok" | "denied" | "unavailable";
+  resolved?: ResolvedMapAddress;
+  source: "gps" | "approximate" | "denied";
+  accuracy?: number;
 }
 
 const FALLBACK_OSM_BASE: MapBase = {
@@ -256,61 +258,165 @@ async function detectApproximateLocationFromNetwork(
 }
 
 /**
- * Unlimited-retry location detection (Storify v3.5.1):
- * - Always attempts fresh browser GPS first (high accuracy, then network accuracy)
- *   with `maximumAge: 0` so re-tapping always asks again when the browser allows it.
- * - If permission was denied or GPS is unavailable, smoothly resolves approximate
- *   location and pins the map so the user is never blocked by an error dead-end.
+ * Request pinpoint GPS via watchPosition refinement (Storify v3.5.2):
+ * - Always calls geolocation fresh (`maximumAge: 0`) so mobile browsers prompt again whenever allowed.
+ * - Samples up to ~3.5s after first fix (or stops immediately once accuracy <= 25m) to lock onto
+ *   the user's exact pinpoint spot rather than settling for a coarse cell-tower reading.
+ */
+function requestPinpointGpsPosition(): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      reject(new Error("Geolocation unavailable"));
+      return;
+    }
+    let best: GeolocationPosition | null = null;
+    let settled = false;
+    let refineTimer: number | null = null;
+    let hardTimer: number | null = null;
+    let watchId: number | null = null;
+
+    const cleanup = () => {
+      if (watchId !== null) {
+        try {
+          navigator.geolocation.clearWatch(watchId);
+        } catch {
+          // Ignore
+        }
+        watchId = null;
+      }
+      if (refineTimer !== null) {
+        window.clearTimeout(refineTimer);
+        refineTimer = null;
+      }
+      if (hardTimer !== null) {
+        window.clearTimeout(hardTimer);
+        hardTimer = null;
+      }
+    };
+
+    const finishOk = (pos: GeolocationPosition) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(pos);
+    };
+
+    const finishErr = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    hardTimer = window.setTimeout(() => {
+      if (best) {
+        finishOk(best);
+      } else {
+        finishErr({ code: 3, message: "Timeout" });
+      }
+    }, 18000);
+
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const acc = pos.coords.accuracy ?? 9999;
+        if (!best || acc < (best.coords.accuracy ?? 9999)) {
+          best = pos;
+        }
+        // Pinpoint lock achieved (<= 25m): finish immediately
+        if (acc <= 25) {
+          finishOk(best);
+          return;
+        }
+        // Otherwise wait briefly (up to 3.5s) for GPS satellite refinement
+        if (refineTimer === null) {
+          refineTimer = window.setTimeout(() => {
+            if (best) finishOk(best);
+          }, 3500);
+        }
+      },
+      (err) => {
+        if (best) {
+          finishOk(best);
+        } else {
+          finishErr(err);
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 16000,
+        maximumAge: 0,
+      },
+    );
+  });
+}
+
+/**
+ * Optional approximate area lookup (only called when explicitly requested by user).
+ */
+export async function detectApproximateLocation(
+  locale = "en",
+): Promise<ResolvedMapAddress> {
+  const approx = await detectApproximateLocationFromNetwork(locale);
+  if (approx) return approx;
+  return reverseGeocodePoint(DEFAULT_CENTER[1], DEFAULT_CENTER[0], locale);
+}
+
+/**
+ * Pinpoint-first location detection (Storify v3.5.2):
+ * - Always requests fresh high-accuracy GPS (`maximumAge: 0`) with satellite refinement.
+ * - If the mobile browser denies permission (`code === 1`), returns `{ status: "denied" }`
+ *   instead of silently dropping an inaccurate city-center pin, so the UI can re-ask cleanly.
  */
 export async function detectDeviceLocation(
   locale = "en",
 ): Promise<DetectedLocationResult> {
   if (typeof window !== "undefined" && "geolocation" in navigator) {
-    // Attempt 1: fresh high-accuracy GPS
     try {
-      const pos = await requestBrowserPosition({
-        enableHighAccuracy: true,
-        timeout: 9000,
-        maximumAge: 0,
-      });
+      const pos = await requestPinpointGpsPosition();
       const resolved = await reverseGeocodePoint(
         pos.coords.latitude,
         pos.coords.longitude,
         locale,
       );
-      return { resolved, source: "gps" };
+      return {
+        status: "ok",
+        resolved,
+        source: "gps",
+        accuracy: Math.round(pos.coords.accuracy || 0),
+      };
     } catch (firstErr) {
       const code = (firstErr as GeolocationPositionError | null)?.code;
-      // Attempt 2: if not a hard permission denial, retry with lower-accuracy network positioning
-      if (code !== 1) {
-        try {
-          const pos = await requestBrowserPosition({
-            enableHighAccuracy: false,
-            timeout: 8000,
-            maximumAge: 0,
-          });
-          const resolved = await reverseGeocodePoint(
-            pos.coords.latitude,
-            pos.coords.longitude,
-            locale,
-          );
-          return { resolved, source: "gps" };
-        } catch {
-          // Fall through to approximate network location
+      if (code === 1) {
+        return { status: "denied", source: "denied" };
+      }
+      // Non-permission GPS timeout/signal issue: retry once with fresh getCurrentPosition
+      try {
+        const pos = await requestBrowserPosition({
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 0,
+        });
+        const resolved = await reverseGeocodePoint(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          locale,
+        );
+        return {
+          status: "ok",
+          resolved,
+          source: "gps",
+          accuracy: Math.round(pos.coords.accuracy || 0),
+        };
+      } catch (secondErr) {
+        const secondCode = (secondErr as GeolocationPositionError | null)?.code;
+        if (secondCode === 1) {
+          return { status: "denied", source: "denied" };
         }
       }
     }
   }
 
-  // Attempt 3: seamless approximate network location so tapping always works unlimited times
-  const approx = await detectApproximateLocationFromNetwork(locale);
-  if (approx) {
-    return { resolved: approx, source: "approximate" };
-  }
-
-  // Final guaranteed fallback: center map on default regional point so user can drag pin immediately
-  const fallback = await reverseGeocodePoint(DEFAULT_CENTER[1], DEFAULT_CENTER[0], locale);
-  return { resolved: fallback, source: "approximate" };
+  return { status: "unavailable", source: "denied" };
 }
 
 interface CheckoutMapCanvasProps {
@@ -469,20 +575,24 @@ export function SavedAddressesMapSheet({
   const handleSaveCurrentLocation = useCallback(async () => {
     setLocatingGps(true);
     try {
-      const { resolved, source } = await detectDeviceLocation(locale);
-      const pos: Position = [resolved.lng, resolved.lat];
-      setPin(pos);
-      setFocus({ position: pos, zoom: source === "gps" ? 16 : 13 });
-      setResolvedAddress(resolved);
-      setPinDone(true);
-
-      if (source === "gps") {
+      const detected = await detectDeviceLocation(locale);
+      if (detected.status === "ok" && detected.resolved) {
+        const resolved = detected.resolved;
+        const pos: Position = [resolved.lng, resolved.lat];
+        setPin(pos);
+        setFocus({ position: pos, zoom: 17 });
+        setResolvedAddress(resolved);
+        setPinDone(true);
         setSaving(true);
         await onSaveAndApplyAddress(resolved);
         onOpenChange(false);
+      } else if (detected.status === "denied") {
+        toast.info(
+          "Please allow Location permission in your browser (tap the lock icon in the address bar), then tap Save Current Location again.",
+        );
       } else {
         toast.info(
-          "Location detected on the map. Drag the pin if needed, then tap Add & Save Address.",
+          "GPS signal is weak indoors. Tap your exact spot on the map or try again.",
         );
       }
     } finally {

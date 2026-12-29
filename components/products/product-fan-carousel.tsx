@@ -427,7 +427,7 @@ export function ProductFanCarousel({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onPointerDown={pauseOnInteraction}
-      className={cn("relative mx-auto flex w-full max-w-full flex-col items-center px-3 pb-2.5 select-none focus-visible:outline-none", isDraggingRatingPill ? "z-[9999] overflow-visible" : "overflow-visible")}
+      className={cn("relative mx-auto flex w-full max-w-full flex-col items-center px-3 pb-1 select-none focus-visible:outline-none", isDraggingRatingPill ? "z-[9999] overflow-visible" : "overflow-visible")}
     >
       {/* Balanced 3D Fanned Card Stage — subtle adaptive height for wide vs tall products */}
       <div
@@ -746,8 +746,8 @@ export function ProductFanCarousel({
 
       </div>
 
-      <div className="relative mt-2 flex min-h-[38px] w-full items-center justify-center">
-        {count > 1 ? (
+      <div className="relative mt-1 flex min-h-[24px] w-full items-center justify-center">
+        {count >= 1 ? (
           <div className="inline-flex items-center gap-1.5 rounded-full border border-border/45 bg-background/80 px-3 py-1 dark:border-white/12 dark:bg-zinc-900/80">
             {count <= 8 ? (
               media.map((m, idx) => (

@@ -100,7 +100,7 @@ export function CheckoutProfileIntroOverlay({
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="relative mb-4"
           >
-            <Avatar className="h-24 w-24 ring-2 ring-border/70 shadow-lg">
+            <Avatar className="size-24 ring-2 ring-border/70 shadow-lg">
               <AvatarImage
                 src={image || undefined}
                 alt={displayName}

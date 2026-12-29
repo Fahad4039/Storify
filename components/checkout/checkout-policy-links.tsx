@@ -67,15 +67,7 @@ export function CheckoutPolicyLinks({ policies }: CheckoutPolicyLinksProps) {
           showCloseButton={false}
           className="mx-auto flex max-h-[85dvh] w-full max-w-[560px] flex-col gap-0 overflow-hidden rounded-t-[28px] border-t border-border/70 bg-background/98 p-0 shadow-2xl backdrop-blur-xl"
         >
-          {/* Real bottom-sheet drag bar */}
-          <div className="flex shrink-0 justify-center pt-3 pb-1">
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-11 rounded-full bg-muted-foreground/30"
-            />
-          </div>
-
-          <SheetHeader className="shrink-0 border-b border-border/60 px-5 pt-2 pb-3.5 text-left">
+          <SheetHeader className="shrink-0 border-b border-border/60 px-5 pt-3 pb-3.5 text-left">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-muted/40">
@@ -85,16 +77,16 @@ export function CheckoutPolicyLinks({ policies }: CheckoutPolicyLinksProps) {
                   <SheetTitle className="truncate text-base font-bold tracking-tight text-foreground">
                     {activePolicy?.title || activePolicy?.label || "Policy"}
                   </SheetTitle>
-                  <SheetDescription className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    {activePolicy?.updated ? (
-                      <>
-                        <CalendarDays className="h-3 w-3 shrink-0" />
-                        <span>Updated {activePolicy.updated}</span>
-                      </>
-                    ) : (
-                      <span>Store policy</span>
-                    )}
-                  </SheetDescription>
+                  {activePolicy?.updated ? (
+                    <SheetDescription className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <CalendarDays className="h-3 w-3 shrink-0" />
+                      <span>Updated {activePolicy.updated}</span>
+                    </SheetDescription>
+                  ) : (
+                    <SheetDescription className="sr-only">
+                      {activePolicy?.title || activePolicy?.label || "Policy"}
+                    </SheetDescription>
+                  )}
                 </div>
               </div>
 

@@ -68,10 +68,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   CheckoutMapCanvas,
   SavedAddressesMapSheet,
+  detectApproximateLocation,
   detectDeviceLocation,
   reverseGeocodePoint,
   type ResolvedMapAddress,
 } from "@/components/checkout/checkout-map-picker";
+import { CartDrawer } from "@/components/cart/cart-drawer";
 import type { MapFocus, Position } from "@/components/maps/map-canvas";
 import {
   CheckoutStepHeader,
@@ -504,6 +506,8 @@ function CheckoutForm({
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [manualAddressSheetOpen, setManualAddressSheetOpen] = useState(false);
   const [savedAddressesSheetOpen, setSavedAddressesSheetOpen] = useState(false);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [locationPermissionPrompt, setLocationPermissionPrompt] = useState<"denied" | "unavailable" | null>(null);
   const [contactEditOpen, setContactEditOpen] = useState(false);
   const [billingMapSheetOpen, setBillingMapSheetOpen] = useState(false);
   const [promoCodeOpen, setPromoCodeOpen] = useState(false);
@@ -2318,28 +2322,49 @@ function CheckoutForm({
     [applyResolvedMapAddress, isAuthenticated, locale],
   );
 
-  // Unlimited-retry "Get Current Location": tries fresh GPS first, then seamlessly
-  // falls back to approximate area location so every tap works without dead-end errors.
+  // Pinpoint-first "Get Current Location": always requests fresh high-accuracy GPS
+  // with satellite refinement. If permission is denied, asks the user cleanly to
+  // allow and retry again (never silently pinning an inaccurate area).
   const handleDetectMyLocation = useCallback(async () => {
+    setLocationPermissionPrompt(null);
     setLocatingAddress(true);
     setResolvingMapPin(true);
     try {
       const detected = await detectDeviceLocation(locale);
-      const pos: Position = [detected.resolved.lng, detected.resolved.lat];
-      setDeliveryMapPin(pos);
-      setDeliveryMapFocus({
-        position: pos,
-        zoom: detected.source === "gps" ? 16 : 13,
-      });
-      applyResolvedMapAddress(detected.resolved);
-      if (isAuthenticated) {
-        setPendingSaveMapAddress(detected.resolved);
-      }
-      if (detected.source === "gps") {
-        toast.success("Current location pinned and address filled!");
+      if (detected.status === "ok" && detected.resolved) {
+        const pos: Position = [detected.resolved.lng, detected.resolved.lat];
+        setDeliveryMapPin(pos);
+        setDeliveryMapFocus({ position: pos, zoom: 17 });
+        applyResolvedMapAddress(detected.resolved);
+        if (isAuthenticated) {
+          setPendingSaveMapAddress(detected.resolved);
+        }
+        toast.success("Exact location pinned and address filled!");
+      } else if (detected.status === "denied") {
+        setLocationPermissionPrompt("denied");
       } else {
-        toast.success("Approximate area pinned — drag the pin to your exact door if needed.");
+        setLocationPermissionPrompt("unavailable");
       }
+    } finally {
+      setLocatingAddress(false);
+      setResolvingMapPin(false);
+    }
+  }, [applyResolvedMapAddress, isAuthenticated, locale]);
+
+  const handleUseApproximateArea = useCallback(async () => {
+    setLocationPermissionPrompt(null);
+    setLocatingAddress(true);
+    setResolvingMapPin(true);
+    try {
+      const resolved = await detectApproximateLocation(locale);
+      const pos: Position = [resolved.lng, resolved.lat];
+      setDeliveryMapPin(pos);
+      setDeliveryMapFocus({ position: pos, zoom: 14 });
+      applyResolvedMapAddress(resolved);
+      if (isAuthenticated) {
+        setPendingSaveMapAddress(resolved);
+      }
+      toast.info("Area pinned — drag the pin to your exact door.");
     } finally {
       setLocatingAddress(false);
       setResolvingMapPin(false);
@@ -5174,7 +5199,7 @@ function CheckoutForm({
                     }
                     nextStepLabel={
                       isDigitalOnly
-                        ? "Order Summary"
+                        ? "Order"
                         : hasFulfillmentStep
                           ? "Fulfillment"
                           : t("checkout.delivery")
@@ -5183,7 +5208,7 @@ function CheckoutForm({
 
                   {/* Built directly on the v3.4.8 profile layout: exact h-24 DP, centered name, Edit right with details */}
                   <div className="flex flex-col items-center px-2 pt-3 pb-1 text-center">
-                    <Avatar className="h-24 w-24 shrink-0 ring-2 ring-border/70 shadow-lg">
+                    <Avatar className="size-24 shrink-0 ring-2 ring-border/70 shadow-lg">
                       <AvatarImage
                         src={contactDraftOverride.image || user?.image || undefined}
                         alt={contactDraftOverride.name || user?.name || user?.email || "Account"}
@@ -5231,19 +5256,24 @@ function CheckoutForm({
                             {contactDraftOverride.phone || user?.phone || form.getValues("contactPhone") || "No phone added yet"}
                           </span>
                         </div>
-                        {secondaryPhone ? (
-                          <div className="flex items-center gap-2.5 border-t border-border/40 pt-1.5">
-                            <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="truncate text-xs text-muted-foreground">
-                              Secondary: {secondaryPhone}
-                            </span>
-                          </div>
-                        ) : null}
                         {secondaryEmail ? (
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-2.5 border-t border-border/40 pt-1.5">
                             <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                             <span className="truncate text-xs text-muted-foreground">
                               Secondary: {secondaryEmail}
+                            </span>
+                          </div>
+                        ) : null}
+                        {secondaryPhone ? (
+                          <div
+                            className={cn(
+                              "flex items-center gap-2.5",
+                              !secondaryEmail && "border-t border-border/40 pt-1.5",
+                            )}
+                          >
+                            <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <span className="truncate text-xs text-muted-foreground">
+                              Secondary: {secondaryPhone}
                             </span>
                           </div>
                         ) : null}
@@ -5447,7 +5477,7 @@ function CheckoutForm({
                     >
                       <span>
                         {isDigitalOnly
-                          ? "Continue to Order Summary"
+                          ? "Continue to Order"
                           : hasFulfillmentStep
                             ? "Continue to Fulfillment"
                             : "Continue to Delivery"}
@@ -5472,7 +5502,7 @@ function CheckoutForm({
                     }
                     nextStepLabel={
                       fulfillmentMethod === "pickup"
-                        ? "Order Summary"
+                        ? "Order"
                         : t("checkout.delivery")
                     }
                   />
@@ -5544,7 +5574,7 @@ function CheckoutForm({
                     >
                       <span>
                         {fulfillmentMethod === "pickup"
-                          ? "Continue to Order Summary"
+                          ? "Continue to Order"
                           : "Continue to Delivery"}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -5580,7 +5610,7 @@ function CheckoutForm({
                         <InfoTip text="Pin your exact door on the live map, use Get Current Location, or pick from your Saved Addresses. You can save any new spot right inside the details box below." />
                       }
                       nextStepLabel={
-                        fulfillmentMethod === "pickup" ? "Order Summary" : "Shipping"
+                        fulfillmentMethod === "pickup" ? "Order" : "Shipping"
                       }
                     />
 
@@ -5613,8 +5643,42 @@ function CheckoutForm({
                           ) : (
                             <LocateFixed className="h-4 w-4 shrink-0" />
                           )}
-                          <span>{locatingAddress ? "Locating..." : "Get Current Location"}</span>
+                          <span>{locatingAddress ? "Pinpointing location..." : "Get Current Location"}</span>
                         </Button>
+
+                        {locationPermissionPrompt ? (
+                          <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3 text-left shadow-xs">
+                            <p className="text-xs font-semibold text-foreground">
+                              {locationPermissionPrompt === "denied"
+                                ? "Allow location access for your exact pin"
+                                : "GPS signal was weak indoors"}
+                            </p>
+                            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                              {locationPermissionPrompt === "denied"
+                                ? "Tap Ask Again below. If your phone browser didn't show the popup, tap the lock or location icon in your address bar, turn Location on, then tap Ask Again."
+                                : "Move near a window and tap Try Again for an exact GPS pin, or pin your spot directly on the map."}
+                            </p>
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => void handleDetectMyLocation()}
+                                className="h-8 rounded-xl px-3 text-xs font-semibold"
+                              >
+                                {locationPermissionPrompt === "denied" ? "Ask Again" : "Try Again"}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void handleUseApproximateArea()}
+                                className="h-8 rounded-xl border-border/70 bg-background/80 px-3 text-xs font-semibold"
+                              >
+                                Use Nearest Area
+                              </Button>
+                            </div>
+                          </div>
+                        ) : null}
 
                         <div className="flex items-center gap-3 px-2">
                           <span className="h-px flex-1 bg-border/60" />
@@ -6021,7 +6085,7 @@ function CheckoutForm({
                     >
                       <span>
                         {fulfillmentMethod === "pickup"
-                          ? "Continue to Order Summary"
+                          ? "Continue to Order"
                           : "Continue to Shipping"}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -6038,11 +6102,11 @@ function CheckoutForm({
                   className="space-y-5 bg-transparent"
                 >
                   <CheckoutStepHeader
-                    title="Shipping"
+                    title="Shipping Method"
                     infoTip={
                       <InfoTip text="Choose your preferred shipping speed. Delivery days and shipping charges are calculated live for your pinned destination." />
                     }
-                    nextStepLabel="Order Summary"
+                    nextStepLabel="Order"
                   />
 
                   {/* Visual Object below Step Header on Shipping Method Step */}
@@ -6346,7 +6410,7 @@ function CheckoutForm({
                         }
                         className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                       >
-                        <span>Continue to Order Summary</span>
+                        <span>Continue to Order</span>
                         <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                       </Button>
                     </div>
@@ -6399,7 +6463,8 @@ function CheckoutForm({
                       };
                     })}
                     totalUnits={totalCartUnits}
-                    editCartLabel={t("checkout.editCart")}
+                    editCartLabel="View Cart"
+                    onViewCart={() => setCartDrawerOpen(true)}
                     formatPrice={formatPrice}
                     autoAdvanceMs={15_000}
                   />
@@ -6625,7 +6690,7 @@ function CheckoutForm({
                   className="space-y-4 bg-transparent"
                 >
                   <CheckoutStepHeader
-                    title="Payment"
+                    title="Payment Method"
                     infoTip={
                       <InfoTip text="Choose how you want to pay and verify your billing address. All payments are encrypted and 100% protected." />
                     }
@@ -7535,6 +7600,9 @@ function CheckoutForm({
             onEditSaved={handleEditSavedAddress}
             onDeleteSaved={handleDeleteSavedAddress}
           />
+
+          {/* View Cart Popup (stays inside checkout without leaving to /cart) */}
+          <CartDrawer open={cartDrawerOpen} onOpenChange={setCartDrawerOpen} />
         </form>
       </Form>
     </div>

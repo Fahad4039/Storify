@@ -586,7 +586,7 @@ function RotatingInfoLine({
                 className={pillClass}
               >
                 <MessageCircle
-                  className="h-3.5 w-3.5 shrink-0 text-primary"
+                  className="h-3.5 w-3.5 shrink-0 text-emerald-500"
                   aria-hidden="true"
                 />
                 <span className="truncate">
@@ -1017,9 +1017,11 @@ export function ProductMobileBottomBar() {
     return null;
   }, [product.options, selectedOptions]);
 
-  const liveAccentColor = ambientPalette
-    ? `rgb(${ambientPalette.primaryRgb})`
-    : selectedColorSwatch || undefined;
+  // Color-first Buy Now / Cart / Specification accent logic:
+  // If the product has a Color option, use the selected Color; otherwise use the screen ambient color.
+  const liveAccentColor =
+    selectedColorSwatch ||
+    (ambientPalette ? `rgb(${ambientPalette.primaryRgb})` : undefined);
 
   const syncedCtaStyle: CSSProperties = liveAccentColor
     ? {
@@ -1505,7 +1507,15 @@ export function ProductMobileBottomBar() {
             onPointerCancel={() => {
               specSwipeStart.current = null;
             }}
-            className="flex min-h-[34px] w-full touch-pan-x select-none items-center gap-1 border-0 px-1 py-0"
+            style={
+              liveAccentColor
+                ? {
+                    borderColor: `color-mix(in srgb, ${liveAccentColor} 58%, transparent)`,
+                    boxShadow: `0 0 14px -4px color-mix(in srgb, ${liveAccentColor} 35%, transparent)`,
+                  }
+                : undefined
+            }
+            className="flex min-h-[38px] w-full touch-pan-x select-none items-center gap-1 rounded-2xl border border-border/65 bg-background/70 px-1.5 py-1 backdrop-blur-md transition-[border-color,box-shadow] duration-300"
           >
 
             <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">
@@ -1565,12 +1575,14 @@ export function ProductMobileBottomBar() {
                                 selected
                                   ? isColor && swatch
                                     ? {
-                                        backgroundColor: `color-mix(in srgb, ${swatch} 20%, transparent)`,
+                                        backgroundColor: `color-mix(in srgb, ${swatch} 22%, transparent)`,
                                         borderColor: swatch,
+                                        boxShadow: `0 0 0 1px ${swatch}, 0 0 10px -2px color-mix(in srgb, ${swatch} 55%, transparent)`,
                                       }
                                     : {
                                         backgroundColor: `color-mix(in srgb, ${accent} 18%, transparent)`,
-                                        borderColor: `color-mix(in srgb, ${accent} 58%, transparent)`,
+                                        borderColor: `color-mix(in srgb, ${accent} 78%, transparent)`,
+                                        boxShadow: `0 0 0 1px color-mix(in srgb, ${accent} 55%, transparent)`,
                                         color: liveAccentColor || undefined,
                                       }
                                   : undefined
@@ -1578,8 +1590,8 @@ export function ProductMobileBottomBar() {
                               className={cn(
                                 "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95",
                                 selected
-                                  ? "shadow-xs"
-                                  : "border-transparent bg-foreground/[0.07] text-foreground/85 hover:bg-foreground/12",
+                                  ? "border-[1.5px] shadow-xs"
+                                  : "border-border/40 bg-foreground/[0.07] text-foreground/85 hover:bg-foreground/12",
                               )}
                             >
                               {isColor && swatch ? (

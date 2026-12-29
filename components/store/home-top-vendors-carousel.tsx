@@ -15,7 +15,7 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
-  Share2,
+  Forward,
   Star,
   Store,
 } from "lucide-react";
@@ -293,15 +293,16 @@ function VendorCard({
     <>
       <SpotlightCard
         theme={isDark ? "dark" : "light"}
-        intensity={1}
-        spotlightSize={570}
-        softness={0.7}
+        spotlightColor="var(--primary)"
+        intensity={0.42}
+        spotlightSize={360}
+        softness={0.75}
         shape="circle"
-        borderGlow={1}
-        proximity={240}
-        smoothing={1}
+        borderGlow={0.95}
+        proximity={220}
+        smoothing={0.45}
         grain={0}
-        ambient={false}
+        ambient
         flare
         className="group flex h-full flex-col !p-3 sm:!p-3.5"
       >
@@ -348,14 +349,14 @@ function VendorCard({
             )}
           </Link>
 
-          {/* Real-time Working Share Icon Button */}
+          {/* Modern Forward Share Icon Button (theme-adaptive) */}
           <button
             type="button"
             onClick={() => setShareOpen(true)}
             aria-label={`Share ${vendor.storeName}`}
-            className="absolute right-0.5 top-2 grid h-9 w-9 place-items-center rounded-full border border-border/70 bg-background/80 text-foreground/80 backdrop-blur-sm transition-all hover:bg-muted hover:text-foreground active:scale-95"
+            className="absolute right-0.5 top-2 grid h-9 w-9 place-items-center rounded-full border border-primary/25 bg-primary/10 text-primary backdrop-blur-sm transition-all hover:bg-primary hover:text-primary-foreground active:scale-95"
           >
-            <Share2 className="h-4 w-4" />
+            <Forward className="h-4 w-4" />
           </button>
 
           {/* 3. Store Name + New Store / Verified Store Status with Icon */}
@@ -434,8 +435,8 @@ function VendorCard({
               className={cn(
                 "grid h-10 w-10 shrink-0 place-items-center rounded-full border transition-all active:scale-95",
                 saved
-                  ? "border-foreground/30 bg-foreground text-background"
-                  : "border-border/70 bg-background/80 text-foreground/80 hover:bg-muted hover:text-foreground",
+                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                  : "border-primary/25 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground",
               )}
             >
               <Bookmark

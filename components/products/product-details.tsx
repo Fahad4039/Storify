@@ -751,14 +751,20 @@ export async function ProductDetails({
                   const groupClassName = cn(
                     desktopOnlyVariants
                       ? "hidden xl:flex flex-col py-(--pdp-group-pad) first:pt-0 last:pb-0"
-                      : "flex flex-col py-1.5 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
+                      : "flex flex-col py-0.5 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
                     (accordionsOnly ||
                       keys[0] === "variants" ||
                       keys[0] === "quantity-cart") &&
                       "border-0",
                   );
+                  const isTitleOrPriceGroup =
+                    keys.includes("title") || keys.includes("price");
                   const groupStyle = {
-                    rowGap: accordionsOnly ? 0 : Math.max(12, Math.min(sty.itemGap, 16)),
+                    rowGap: accordionsOnly
+                      ? 0
+                      : isTitleOrPriceGroup
+                        ? 6
+                        : Math.max(10, Math.min(sty.itemGap, 14)),
                   };
                   if (
                     infoCardForPreorder &&
