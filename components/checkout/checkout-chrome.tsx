@@ -150,7 +150,7 @@ export async function CheckoutChrome({
       <CheckoutLiquidEtherBackground />
 
       {/* Centered Transparent Logo-Only Header */}
-      <header className="relative z-20 w-full bg-transparent pt-5 pb-2">
+      <header className="relative z-20 w-full bg-transparent pt-5 pb-4">
         <div className="mx-auto flex w-full max-w-[540px] items-center justify-center px-4">
           <Link
             href="/"

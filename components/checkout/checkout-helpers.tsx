@@ -87,7 +87,10 @@ export type SavedCheckoutAddress = Pick<
   | "phone"
   | "label"
   | "isDefault"
->;
+> & {
+  _id?: string;
+  pin?: { lat: number; lng: number } | null;
+};
 
 /**
  * Legacy addresses predate the server-side text validation. Keep malformed

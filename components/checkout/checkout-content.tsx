@@ -51,7 +51,7 @@ import {
   LocateFixed,
   MapPin,
   Pencil,
-  ArrowLeft,
+  Undo2,
   ArrowRight,
   Bookmark,
   Check,
@@ -68,6 +68,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   CheckoutMapCanvas,
   SavedAddressesMapSheet,
+  detectDeviceLocation,
   reverseGeocodePoint,
   type ResolvedMapAddress,
 } from "@/components/checkout/checkout-map-picker";
@@ -1463,6 +1464,169 @@ function CheckoutForm({
     (fulfillmentMethod === "pickup" && !pickupAvailable)
   );
 
+  // Persist checkout progress & filled fields across reloads/reopens until order completion
+  const checkoutProgressKey = `storify_checkout_progress_v1_${user?.id || "guest"}`;
+  const checkoutProgressRestoredRef = useRef<string | null>(null);
+  const clearCheckoutProgress = useCallback(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.removeItem(checkoutProgressKey);
+      window.localStorage.removeItem("storify_checkout_progress_v1_guest");
+    } catch {
+      // Ignore storage errors
+    }
+  }, [checkoutProgressKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || authLoading) return;
+    if (checkoutProgressRestoredRef.current === checkoutProgressKey) return;
+    checkoutProgressRestoredRef.current = checkoutProgressKey;
+    try {
+      const raw =
+        window.localStorage.getItem(checkoutProgressKey) ||
+        window.localStorage.getItem("storify_checkout_progress_v1_guest");
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        step?: number;
+        fulfillmentMethod?: CheckoutFulfillmentMethod;
+        selectedPickupLocationId?: string | null;
+        selectedSavedAddressIndex?: number | null;
+        deliveryAddressMode?: "saved" | "manual";
+        deliveryMapPin?: Position | null;
+        values?: Partial<CheckoutFormData>;
+      };
+      if (saved.values && typeof saved.values === "object") {
+        const restorableFields: Array<keyof CheckoutFormData> = [
+          "firstName",
+          "lastName",
+          "email",
+          "contactPhone",
+          "phone",
+          "address",
+          "apartment",
+          "city",
+          "state",
+          "postalCode",
+          "country",
+          "customerNote",
+          "billingSameAsShipping",
+          "billingFirstName",
+          "billingLastName",
+          "billingAddress",
+          "billingApartment",
+          "billingCity",
+          "billingState",
+          "billingPostalCode",
+          "billingCountry",
+          "billingPhone",
+        ];
+        for (const field of restorableFields) {
+          const val = saved.values[field];
+          if (typeof val === "string" && val.trim().length > 0) {
+            if (field === "country" && !isCountryAllowed(val, countryAvailability)) {
+              continue;
+            }
+            form.setValue(field, val as never, { shouldDirty: false });
+          }
+        }
+      }
+      if (saved.fulfillmentMethod === "delivery" || saved.fulfillmentMethod === "pickup") {
+        setFulfillmentMethod(saved.fulfillmentMethod);
+      }
+      if (typeof saved.selectedPickupLocationId === "string" || saved.selectedPickupLocationId === null) {
+        setSelectedPickupLocationId(saved.selectedPickupLocationId);
+      }
+      if (saved.deliveryAddressMode === "saved" || saved.deliveryAddressMode === "manual") {
+        setDeliveryAddressMode(saved.deliveryAddressMode);
+      }
+      if (typeof saved.selectedSavedAddressIndex === "number" || saved.selectedSavedAddressIndex === null) {
+        setSelectedSavedAddressIndex(saved.selectedSavedAddressIndex);
+      }
+      if (
+        Array.isArray(saved.deliveryMapPin) &&
+        saved.deliveryMapPin.length === 2 &&
+        Number.isFinite(saved.deliveryMapPin[0]) &&
+        Number.isFinite(saved.deliveryMapPin[1])
+      ) {
+        setDeliveryMapPin(saved.deliveryMapPin);
+      }
+      if (
+        typeof saved.step === "number" &&
+        saved.step >= 0 &&
+        saved.step <= 5
+      ) {
+        const restoredStep = saved.step as 0 | 1 | 2 | 3 | 4 | 5;
+        setCheckoutStep(
+          isDigitalOnly && (restoredStep === 1 || restoredStep === 2 || restoredStep === 5)
+            ? 3
+            : restoredStep,
+        );
+      }
+    } catch {
+      // Ignore malformed stored progress
+    }
+  }, [authLoading, checkoutProgressKey, countryAvailability, form, isDigitalOnly]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || authLoading) return;
+    if (checkoutProgressRestoredRef.current !== checkoutProgressKey) return;
+    const persist = () => {
+      try {
+        const v = form.getValues();
+        const snapshot = {
+          step: checkoutStep,
+          fulfillmentMethod,
+          selectedPickupLocationId,
+          selectedSavedAddressIndex,
+          deliveryAddressMode,
+          deliveryMapPin,
+          values: {
+            firstName: v.firstName,
+            lastName: v.lastName,
+            email: v.email,
+            contactPhone: v.contactPhone,
+            phone: v.phone,
+            address: v.address,
+            apartment: v.apartment,
+            city: v.city,
+            state: v.state,
+            postalCode: v.postalCode,
+            country: v.country,
+            customerNote: v.customerNote,
+            billingSameAsShipping: v.billingSameAsShipping,
+            billingFirstName: v.billingFirstName,
+            billingLastName: v.billingLastName,
+            billingAddress: v.billingAddress,
+            billingApartment: v.billingApartment,
+            billingCity: v.billingCity,
+            billingState: v.billingState,
+            billingPostalCode: v.billingPostalCode,
+            billingCountry: v.billingCountry,
+            billingPhone: v.billingPhone,
+          },
+        };
+        window.localStorage.setItem(checkoutProgressKey, JSON.stringify(snapshot));
+      } catch {
+        // Ignore quota/privacy storage errors
+      }
+    };
+    persist();
+    const subscription = form.watch(() => {
+      persist();
+    });
+    return () => subscription.unsubscribe();
+  }, [
+    authLoading,
+    checkoutProgressKey,
+    checkoutStep,
+    deliveryAddressMode,
+    deliveryMapPin,
+    form,
+    fulfillmentMethod,
+    selectedPickupLocationId,
+    selectedSavedAddressIndex,
+  ]);
+
   const watchedFirstName = useWatch({ control: form.control, name: "firstName" });
   const watchedLastName = useWatch({ control: form.control, name: "lastName" });
   const watchedAddress = useWatch({ control: form.control, name: "address" });
@@ -1878,15 +2042,38 @@ function CheckoutForm({
     if (!address) return;
 
     const values = savedAddressFormValues(address, user?.name);
-    form.setValue("firstName", values.firstName, { shouldValidate: true });
-    form.setValue("lastName", values.lastName, { shouldValidate: true });
-    form.setValue("address", values.address, { shouldValidate: true });
-    form.setValue("apartment", values.apartment, { shouldValidate: true });
-    form.setValue("city", values.city, { shouldValidate: true });
-    form.setValue("state", values.state, { shouldValidate: true });
-    form.setValue("postalCode", values.postalCode, { shouldValidate: true });
-    form.setValue("country", values.country, { shouldValidate: true });
-    form.setValue("phone", values.phone, { shouldValidate: true });
+    const fallbackPhone =
+      values.phone ||
+      form.getValues("phone") ||
+      form.getValues("contactPhone") ||
+      user?.phone ||
+      "";
+    const resolvedFirst = values.firstName || values.lastName || form.getValues("firstName") || "";
+    const resolvedLast = values.lastName || values.firstName || form.getValues("lastName") || "";
+    const resolvedCountry =
+      values.country && isCountryAllowed(values.country, countryAvailability)
+        ? values.country
+        : form.getValues("country") || defaultCountry;
+
+    form.setValue("firstName", resolvedFirst, { shouldValidate: true, shouldDirty: true });
+    form.setValue("lastName", resolvedLast, { shouldValidate: true, shouldDirty: true });
+    form.setValue("address", values.address, { shouldValidate: true, shouldDirty: true });
+    form.setValue("apartment", values.apartment, { shouldValidate: true, shouldDirty: true });
+    form.setValue("city", values.city || values.state || "", { shouldValidate: true, shouldDirty: true });
+    form.setValue("state", values.state, { shouldValidate: true, shouldDirty: true });
+    form.setValue("postalCode", values.postalCode, { shouldValidate: true, shouldDirty: true });
+    form.setValue("country", resolvedCountry, { shouldValidate: true, shouldDirty: true });
+    form.setValue("phone", fallbackPhone, { shouldValidate: true, shouldDirty: true });
+    if (
+      address.pin &&
+      Number.isFinite(address.pin.lat) &&
+      Number.isFinite(address.pin.lng)
+    ) {
+      const pinPos: Position = [address.pin.lng, address.pin.lat];
+      setDeliveryMapPin(pinPos);
+      setDeliveryMapFocus({ position: pinPos, zoom: 16 });
+    }
+    form.clearErrors([...MANUAL_DELIVERY_ADDRESS_FIELDS]);
     setSelectedSavedAddressIndex(index);
     setDeliveryAddressMode("saved");
     // No quote teardown here. Rates are a pure function of country/state and
@@ -1922,11 +2109,13 @@ function CheckoutForm({
     (resolved: ResolvedMapAddress) => {
       setSelectedSavedAddressIndex(null);
       setDeliveryAddressMode("manual");
-      if (resolved.street) {
-        form.setValue("address", resolved.street, { shouldValidate: true, shouldDirty: true });
+      const streetText = resolved.street || resolved.fullLabel || "";
+      const cityText = resolved.city || resolved.state || "";
+      if (streetText) {
+        form.setValue("address", streetText, { shouldValidate: true, shouldDirty: true });
       }
-      if (resolved.city) {
-        form.setValue("city", resolved.city, { shouldValidate: true, shouldDirty: true });
+      if (cityText) {
+        form.setValue("city", cityText, { shouldValidate: true, shouldDirty: true });
       }
       if (resolved.state) {
         form.setValue("state", resolved.state, { shouldValidate: true, shouldDirty: true });
@@ -1934,11 +2123,127 @@ function CheckoutForm({
       if (resolved.postalCode) {
         form.setValue("postalCode", resolved.postalCode, { shouldValidate: true, shouldDirty: true });
       }
-      if (resolved.country && isCountryAllowed(resolved.country, countryAvailability)) {
-        form.setValue("country", resolved.country, { shouldValidate: true, shouldDirty: true });
+      const targetCountry =
+        resolved.country && isCountryAllowed(resolved.country, countryAvailability)
+          ? resolved.country
+          : form.getValues("country") || defaultCountry;
+      if (targetCountry) {
+        form.setValue("country", targetCountry, { shouldValidate: true, shouldDirty: true });
+      }
+      // Backfill recipient name & phone so Continue to Shipping works immediately
+      const acct = accountRecipientName(user?.name);
+      const curFirst = (form.getValues("firstName") || "").trim();
+      const curLast = (form.getValues("lastName") || "").trim();
+      const nextFirst = curFirst || acct.firstName || curLast || acct.lastName;
+      const nextLast = curLast || acct.lastName || curFirst || acct.firstName;
+      if (nextFirst && !curFirst) {
+        form.setValue("firstName", nextFirst, { shouldValidate: true, shouldDirty: true });
+      }
+      if (nextLast && !curLast) {
+        form.setValue("lastName", nextLast, { shouldValidate: true, shouldDirty: true });
+      }
+      const curPhone = (form.getValues("phone") || "").trim();
+      const fallbackPhone = (form.getValues("contactPhone") || user?.phone || "").trim();
+      if (!curPhone && fallbackPhone) {
+        form.setValue("phone", fallbackPhone, { shouldValidate: true, shouldDirty: true });
+      }
+      form.clearErrors([...MANUAL_DELIVERY_ADDRESS_FIELDS]);
+    },
+    [countryAvailability, defaultCountry, form, user?.name, user?.phone],
+  );
+
+  const handleEditSavedAddress = useCallback(
+    async (index: number, updated: SavedCheckoutAddress) => {
+      const existing = savedAddresses[index];
+      if (!existing) return;
+      try {
+        const res = await fetch("/api/user/addresses", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: existing._id,
+            index,
+            address: {
+              firstName: updated.firstName?.trim() || existing.firstName || undefined,
+              lastName: updated.lastName?.trim() || existing.lastName || undefined,
+              street: (updated.street || existing.street || "").trim(),
+              apartment: updated.apartment?.trim() || undefined,
+              city: (updated.city || existing.city || "").trim(),
+              state: updated.state?.trim() || undefined,
+              postalCode: updated.postalCode?.trim() || "",
+              country: (updated.country || existing.country || defaultCountry || "").trim(),
+              phone: updated.phone?.trim() || undefined,
+              label: updated.label || existing.label || "other",
+              isDefault: existing.isDefault,
+              pin: existing.pin ?? undefined,
+            },
+          }),
+        });
+        if (!res.ok) {
+          toast.error("Could not update this address. Please try again.");
+          return;
+        }
+        const json = await res.json();
+        const refreshed = filterUsableSavedCheckoutAddresses(
+          (json?.data?.addresses || []) as SavedCheckoutAddress[],
+          countryAvailability,
+        );
+        setSavedAddresses(refreshed);
+        if (selectedSavedAddressIndex === index && refreshed[index]) {
+          const vals = savedAddressFormValues(refreshed[index], user?.name);
+          form.setValue("address", vals.address, { shouldValidate: true });
+          form.setValue("city", vals.city, { shouldValidate: true });
+          form.setValue("state", vals.state, { shouldValidate: true });
+          form.setValue("postalCode", vals.postalCode, { shouldValidate: true });
+          form.setValue("country", vals.country, { shouldValidate: true });
+          if (vals.phone) form.setValue("phone", vals.phone, { shouldValidate: true });
+        }
+        toast.success("Saved address updated.");
+      } catch {
+        toast.error("Could not update this address. Please try again.");
       }
     },
-    [countryAvailability, form],
+    [countryAvailability, defaultCountry, form, savedAddresses, selectedSavedAddressIndex, user?.name],
+  );
+
+  const handleDeleteSavedAddress = useCallback(
+    async (index: number) => {
+      const existing = savedAddresses[index];
+      if (!existing) return;
+      try {
+        const res = await fetch("/api/user/addresses", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: existing._id,
+            index,
+          }),
+        });
+        if (!res.ok) {
+          toast.error("Could not remove this address. Please try again.");
+          return;
+        }
+        const json = await res.json();
+        const refreshed = filterUsableSavedCheckoutAddresses(
+          (json?.data?.addresses || []) as SavedCheckoutAddress[],
+          countryAvailability,
+        );
+        setSavedAddresses(refreshed);
+        if (selectedSavedAddressIndex === index) {
+          setSelectedSavedAddressIndex(null);
+          setDeliveryAddressMode("manual");
+        } else if (
+          selectedSavedAddressIndex !== null &&
+          selectedSavedAddressIndex > index
+        ) {
+          setSelectedSavedAddressIndex(selectedSavedAddressIndex - 1);
+        }
+        toast.success("Saved address removed.");
+      } catch {
+        toast.error("Could not remove this address. Please try again.");
+      }
+    },
+    [countryAvailability, savedAddresses, selectedSavedAddressIndex],
   );
 
   const saveResolvedAddressToAccount = useCallback(
@@ -2013,36 +2318,28 @@ function CheckoutForm({
     [applyResolvedMapAddress, isAuthenticated, locale],
   );
 
-  // One-tap "Get Current Location": pins live map and fills full address details
+  // Unlimited-retry "Get Current Location": tries fresh GPS first, then seamlessly
+  // falls back to approximate area location so every tap works without dead-end errors.
   const handleDetectMyLocation = useCallback(async () => {
-    if (typeof window === "undefined" || !("geolocation" in navigator)) {
-      toast.error("Location is not supported on this device. Please enter manually.");
-      setManualAddressSheetOpen(true);
-      return;
-    }
     setLocatingAddress(true);
+    setResolvingMapPin(true);
     try {
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 12000,
-          maximumAge: 60000,
-        });
-      });
-
-      const { latitude, longitude } = position.coords;
-      const pos: Position = [longitude, latitude];
+      const detected = await detectDeviceLocation(locale);
+      const pos: Position = [detected.resolved.lng, detected.resolved.lat];
       setDeliveryMapPin(pos);
-      setDeliveryMapFocus({ position: pos, zoom: 16 });
-      setResolvingMapPin(true);
-      const resolved = await reverseGeocodePoint(latitude, longitude, locale);
-      applyResolvedMapAddress(resolved);
+      setDeliveryMapFocus({
+        position: pos,
+        zoom: detected.source === "gps" ? 16 : 13,
+      });
+      applyResolvedMapAddress(detected.resolved);
       if (isAuthenticated) {
-        setPendingSaveMapAddress(resolved);
+        setPendingSaveMapAddress(detected.resolved);
       }
-      toast.success("Current location pinned and address filled!");
-    } catch {
-      toast.error("Unable to access location. Pin your spot on the map or enter manually.");
+      if (detected.source === "gps") {
+        toast.success("Current location pinned and address filled!");
+      } else {
+        toast.success("Approximate area pinned — drag the pin to your exact door if needed.");
+      }
     } finally {
       setLocatingAddress(false);
       setResolvingMapPin(false);
@@ -3034,6 +3331,7 @@ function CheckoutForm({
     let handedOff = false;
     const goToSuccess = (href: string) => {
       handedOff = true;
+      clearCheckoutProgress();
       // The account pages keep what they read (useSuspenseResource). A new
       // order changes the order list, and can spend store credit or save an
       // address, so they read afresh after this navigation.
@@ -3905,25 +4203,78 @@ function CheckoutForm({
       );
       return;
     }
-    if (pickupSelectionRequired) {
-      toast.error(
-        tr("checkout.pickup.chooseLocation", "Please choose a pickup location."),
-      );
+    if (fulfillmentMethod === "pickup") {
+      if (pickupSelectionRequired) {
+        toast.error(
+          tr("checkout.pickup.chooseLocation", "Please choose a pickup location."),
+        );
+        return;
+      }
+      setPendingSaveMapAddress(null);
+      setCheckoutStep(3);
+      scrollCheckoutTop();
       return;
     }
+
+    // Ensure recipient name, phone, city, and country are cleanly backfilled
+    // after map pin, GPS detection, or saved-address selection.
+    const acct = accountRecipientName(user?.name);
+    const curFirst = (form.getValues("firstName") || "").trim();
+    const curLast = (form.getValues("lastName") || "").trim();
+    const nextFirst = curFirst || acct.firstName || curLast || acct.lastName;
+    const nextLast = curLast || acct.lastName || curFirst || acct.firstName;
+    if (!curFirst && nextFirst) {
+      form.setValue("firstName", nextFirst, { shouldDirty: false });
+    }
+    if (!curLast && nextLast) {
+      form.setValue("lastName", nextLast, { shouldDirty: false });
+    }
+    if (!(form.getValues("phone") || "").trim()) {
+      const fallbackPhone = (form.getValues("contactPhone") || user?.phone || "").trim();
+      if (fallbackPhone) {
+        form.setValue("phone", fallbackPhone, { shouldDirty: false });
+      }
+    }
+    if (!(form.getValues("city") || "").trim()) {
+      const fallbackCity = (form.getValues("state") || "").trim();
+      if (fallbackCity) {
+        form.setValue("city", fallbackCity, { shouldDirty: false });
+      }
+    }
+    if (!(form.getValues("country") || "").trim() && defaultCountry) {
+      form.setValue("country", defaultCountry, { shouldDirty: false });
+    }
+    form.clearErrors([...MANUAL_DELIVERY_ADDRESS_FIELDS]);
+
     const valid = await form.trigger([...MANUAL_DELIVERY_ADDRESS_FIELDS]);
     if (!valid) {
       setManualAddressSheetOpen(true);
+      const fieldErrors = form.formState.errors;
+      const labels: Record<string, string> = {
+        firstName: "First name",
+        lastName: "Last name",
+        address: "Street address",
+        city: "City",
+        state: "State / Region",
+        postalCode: "Postal code",
+        country: "Country",
+        phone: "Phone number",
+      };
+      const missing = MANUAL_DELIVERY_ADDRESS_FIELDS
+        .filter((f) => Boolean(fieldErrors[f]))
+        .map((f) => labels[f] || f);
       toast.error(
-        tr(
-          "checkout.completeDeliveryFirst",
-          "Please complete your delivery address before continuing.",
-        ),
+        missing.length > 0
+          ? `Please fill in: ${missing.join(", ")}`
+          : tr(
+              "checkout.completeDeliveryFirst",
+              "Please complete your delivery address before continuing.",
+            ),
       );
       return;
     }
     setPendingSaveMapAddress(null);
-    setCheckoutStep(fulfillmentMethod === "pickup" ? 3 : 2);
+    setCheckoutStep(2);
     scrollCheckoutTop();
   };
 
@@ -4787,7 +5138,7 @@ function CheckoutForm({
               });
             }}
           />
-          <div className="mx-auto w-full max-w-[540px] px-4 pt-2 pb-4">
+          <div className="mx-auto w-full max-w-[540px] px-4 pt-5 pb-4 sm:pt-6">
             {error ? (
               <Alert variant="destructive" className="mb-4 rounded-2xl">
                 <AlertCircle className="h-4 w-4" />
@@ -5173,10 +5524,10 @@ function CheckoutForm({
                         scrollCheckoutTop();
                       }}
                       aria-label={t("common.back")}
-                      className="h-11 w-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 p-0 text-[13px] font-semibold sm:w-auto sm:px-3.5"
+                      className="h-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 px-3.5 text-[13px] font-semibold"
                     >
-                      <ArrowLeft className="h-4 w-4 shrink-0" />
-                      <span className="hidden sm:inline">{t("common.back")}</span>
+                      <Undo2 className="h-4 w-4 shrink-0" />
+                      <span>{t("common.back")}</span>
                     </Button>
                     <Button
                       type="button"
@@ -5229,7 +5580,7 @@ function CheckoutForm({
                         <InfoTip text="Pin your exact door on the live map, use Get Current Location, or pick from your Saved Addresses. You can save any new spot right inside the details box below." />
                       }
                       nextStepLabel={
-                        fulfillmentMethod === "pickup" ? "Order Summary" : "Shipping Method"
+                        fulfillmentMethod === "pickup" ? "Order Summary" : "Shipping"
                       }
                     />
 
@@ -5653,25 +6004,25 @@ function CheckoutForm({
                         scrollCheckoutTop();
                       }}
                       aria-label={t("common.back")}
-                      className="h-11 w-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 p-0 text-[13px] font-semibold backdrop-blur-md sm:w-auto sm:px-3.5"
+                      className="h-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 px-3.5 text-[13px] font-semibold backdrop-blur-md"
                     >
-                      <ArrowLeft className="h-4 w-4 shrink-0" />
-                      <span className="hidden sm:inline">{t("common.back")}</span>
+                      <Undo2 className="h-4 w-4 shrink-0" />
+                      <span>{t("common.back")}</span>
                     </Button>
                     <Button
                       type="button"
                       onClick={() => void handleContinueFromDelivery()}
                       disabled={
                         fulfillmentBlocked ||
-                        pickupAvailability.loading ||
-                        pickupSelectionRequired
+                        (fulfillmentMethod === "pickup" &&
+                          (pickupAvailability.loading || pickupSelectionRequired))
                       }
                       className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>
                         {fulfillmentMethod === "pickup"
                           ? "Continue to Order Summary"
-                          : "Continue to Shipping Method"}
+                          : "Continue to Shipping"}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Button>
@@ -5687,7 +6038,7 @@ function CheckoutForm({
                   className="space-y-5 bg-transparent"
                 >
                   <CheckoutStepHeader
-                    title="Shipping Method"
+                    title="Shipping"
                     infoTip={
                       <InfoTip text="Choose your preferred shipping speed. Delivery days and shipping charges are calculated live for your pinned destination." />
                     }
@@ -5979,10 +6330,10 @@ function CheckoutForm({
                           scrollCheckoutTop();
                         }}
                         aria-label={t("common.back")}
-                        className="h-11 w-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 p-0 text-[13px] font-semibold backdrop-blur-md sm:w-auto sm:px-3.5"
+                        className="h-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 px-3.5 text-[13px] font-semibold backdrop-blur-md"
                       >
-                        <ArrowLeft className="h-4 w-4 shrink-0" />
-                        <span className="hidden sm:inline">{t("common.back")}</span>
+                        <Undo2 className="h-4 w-4 shrink-0" />
+                        <span>{t("common.back")}</span>
                       </Button>
                       <Button
                         type="button"
@@ -6013,9 +6364,9 @@ function CheckoutForm({
                   <CheckoutStepHeader
                     title="Order Summary"
                     infoTip={
-                      <InfoTip text="Review every item in your order, apply a promo code if you have one, and check every charge before proceeding to payment methods." />
+                      <InfoTip text="Review every item in your order, apply a promo code if you have one, and check every charge before proceeding to payment." />
                     }
-                    nextStepLabel="Payment Methods"
+                    nextStepLabel="Payment"
                   />
 
                   {/* Horizontal Auto-Scrolling Order Items Carousel (15s interval) */}
@@ -6224,7 +6575,14 @@ function CheckoutForm({
                     ) : null}
                   </div>
 
-                  {/* Step 3 Navigation: Compact Back (left) + Sleek Single-Line CTA (right) */}
+                  {/* Coins / Loyalty points earned on this order */}
+                  <EarnPointsNote
+                    variant="order"
+                    amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
+                    className="rounded-2xl border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs font-medium text-foreground shadow-sm"
+                  />
+
+                  {/* Step 3 Navigation: Back (left) + Sleek Single-Line CTA (right) */}
                   <div className="flex items-center gap-2 pt-1">
                     <Button
                       type="button"
@@ -6242,17 +6600,17 @@ function CheckoutForm({
                         scrollCheckoutTop();
                       }}
                       aria-label={t("common.back")}
-                      className="h-11 w-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 p-0 text-[13px] font-semibold sm:w-auto sm:px-3.5"
+                      className="h-11 shrink-0 gap-1.5 rounded-xl border-border/70 bg-background/80 px-3.5 text-[13px] font-semibold"
                     >
-                      <ArrowLeft className="h-4 w-4 shrink-0" />
-                      <span className="hidden sm:inline">{t("common.back")}</span>
+                      <Undo2 className="h-4 w-4 shrink-0" />
+                      <span>{t("common.back")}</span>
                     </Button>
                     <Button
                       type="button"
                       onClick={() => handleContinueToPayment()}
                       className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
-                      <span>Continue to Payment Methods</span>
+                      <span>Continue to Payment</span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Button>
                   </div>
@@ -6267,10 +6625,11 @@ function CheckoutForm({
                   className="space-y-4 bg-transparent"
                 >
                   <CheckoutStepHeader
-                    title="Payment Methods"
+                    title="Payment"
                     infoTip={
-                      <InfoTip text="Choose a payment method and verify your billing address. All payments are encrypted and 100% protected." />
+                      <InfoTip text="Choose how you want to pay and verify your billing address. All payments are encrypted and 100% protected." />
                     }
+                    nextStepLabel="Done"
                   />
 
                   {/* Prominent Payment Visual Header */}
@@ -6282,19 +6641,6 @@ function CheckoutForm({
                   {/* Payment */}
                   <section className="space-y-4">
                     <div className="space-y-2">
-                      <div className="flex items-center gap-1.5">
-                        <ElectronicsSectionHeading
-                          title={t("checkout.paymentMethod")}
-                          as="h2"
-                          className="text-left text-[17px] leading-snug sm:text-[19px]"
-                        />
-                        <InfoTip
-                          text={tr(
-                            "checkout.paymentMethodHint",
-                            "Choose how you want to pay. Every payment option is encrypted and protected.",
-                          )}
-                        />
-                      </div>
                       {/* Cash on delivery alone takes no money online, so the
                           built-in "secure and encrypted" line has nothing
                           true to say there; the merchant's own line still
@@ -7087,7 +7433,7 @@ function CheckoutForm({
                       }}
                       className="h-12 shrink-0 gap-1.5 rounded-2xl border-border/70 bg-background/70 px-4 text-sm font-semibold backdrop-blur-md"
                     >
-                      <ArrowLeft className="h-4 w-4" />
+                      <Undo2 className="h-4 w-4 shrink-0" />
                       <span>{t("common.back")}</span>
                     </Button>
                     <AnimatedCompleteOrderButton
@@ -7186,6 +7532,8 @@ function CheckoutForm({
               setPendingSaveMapAddress(null);
             }}
             onSaveAndApplyAddress={saveResolvedAddressToAccount}
+            onEditSaved={handleEditSavedAddress}
+            onDeleteSaved={handleDeleteSavedAddress}
           />
         </form>
       </Form>

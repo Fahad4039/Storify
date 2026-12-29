@@ -40,13 +40,10 @@ interface CheckoutSummaryCarouselProps {
 }
 
 /**
- * Flagship Mobile Horizontal Product Summary Carousel (Storify v3.5.0).
- * Inspired by Shop Pay / Apple Store checkout cards:
- * - Natural horizontal swipe carousel with right-edge next-card peek when >1 item.
- * - Studio product thumbnail with floating corner quantity pill (`×qty`).
- * - Crisp visual hierarchy: title, variant chips, structured pricing + savings strip,
- *   Final Sale notice, and Pre-order release badge.
- * - Smooth 15-second auto-advance with animated active progress pill (pauses on touch/hover).
+ * Flagship Mobile Horizontal Product Summary Carousel (Storify v3.5.1).
+ * - Subtle primary-color border glow on every item card.
+ * - Single-item box is centered cleanly in the viewport (never pushed to a side).
+ * - Multi-item carousel snaps centered with smooth 15-second auto-advance.
  */
 export function CheckoutSummaryCarousel({
   items,
@@ -70,8 +67,10 @@ export function CheckoutSummaryCarousel({
     setActiveIndex(target);
     const child = el.children[target] as HTMLElement | undefined;
     if (child) {
+      const centeredLeft =
+        child.offsetLeft - (el.clientWidth - child.clientWidth) / 2;
       el.scrollTo({
-        left: child.offsetLeft,
+        left: Math.max(0, centeredLeft),
         behavior: "smooth",
       });
     }
@@ -86,8 +85,10 @@ export function CheckoutSummaryCarousel({
         const next = (prev + 1) % items.length;
         const child = el.children[next] as HTMLElement | undefined;
         if (child) {
+          const centeredLeft =
+            child.offsetLeft - (el.clientWidth - child.clientWidth) / 2;
           el.scrollTo({
-            left: child.offsetLeft,
+            left: Math.max(0, centeredLeft),
             behavior: "smooth",
           });
         }
@@ -101,12 +102,13 @@ export function CheckoutSummaryCarousel({
   const handleScroll = () => {
     const el = scrollerRef.current;
     if (!el || items.length === 0) return;
-    const scrollLeft = el.scrollLeft;
+    const center = el.scrollLeft + el.clientWidth / 2;
     let closest = 0;
     let minDist = Infinity;
     for (let i = 0; i < el.children.length; i++) {
       const child = el.children[i] as HTMLElement;
-      const dist = Math.abs(child.offsetLeft - scrollLeft);
+      const childCenter = child.offsetLeft + child.clientWidth / 2;
+      const dist = Math.abs(childCenter - center);
       if (dist < minDist) {
         minDist = dist;
         closest = i;
@@ -139,7 +141,7 @@ export function CheckoutSummaryCarousel({
         </Link>
       </div>
 
-      {/* Horizontal snapping cards track with right-edge peek */}
+      {/* Horizontal snapping cards track — centered for single item, snap-center for multiple */}
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
@@ -148,8 +150,8 @@ export function CheckoutSummaryCarousel({
         onTouchStart={() => setPaused(true)}
         onTouchEnd={() => setPaused(false)}
         className={cn(
-          "flex snap-x snap-mandatory overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          hasMultiple && "gap-3",
+          "flex snap-x snap-mandatory overflow-x-auto scroll-smooth py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          hasMultiple ? "gap-3 px-2" : "justify-center px-1",
         )}
       >
         {items.map((item, lineIndex) => {
@@ -185,14 +187,20 @@ export function CheckoutSummaryCarousel({
             <div
               key={lineKey}
               className={cn(
-                "shrink-0 snap-start",
-                hasMultiple ? "w-[90%]" : "w-full",
+                "shrink-0 snap-center",
+                hasMultiple ? "w-[88%]" : "mx-auto w-full max-w-[420px]",
               )}
             >
-              <div className="flex h-full flex-col justify-between rounded-[22px] border border-border/65 bg-background/92 p-3.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.22)] backdrop-blur-md">
+              <div
+                className="flex h-full flex-col justify-between rounded-[22px] border border-primary/40 bg-background/92 p-3.5 ring-1 ring-primary/15 backdrop-blur-md transition-shadow"
+                style={{
+                  boxShadow:
+                    "0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent), 0 0 22px -6px color-mix(in srgb, var(--primary) 38%, transparent), 0 10px 24px -14px rgba(0,0,0,0.22)",
+                }}
+              >
                 {/* Top Row: Studio Thumbnail + Floating Qty Pill + Title & Variants */}
                 <div className="flex items-start gap-3.5">
-                  <div className="relative h-[82px] w-[82px] shrink-0 rounded-2xl border border-border/60 bg-muted/35 p-1.5">
+                  <div className="relative h-[82px] w-[82px] shrink-0 rounded-2xl border border-primary/25 bg-muted/35 p-1.5">
                     <div className="relative h-full w-full overflow-hidden rounded-xl bg-background">
                       {item.image ? (
                         <AppImage
