@@ -21,6 +21,8 @@ import { AppImage } from "@/components/ui/app-image";
 import { CardBrandLogo } from "@/components/products/card-brand-logo";
 import { useCurrency } from "@/providers/currency-provider";
 import { useCartActions } from "@/hooks/use-cart";
+import { AnimatePresence, motion } from "motion/react";
+import { useActiveVisibility } from "@/hooks/use-active-visibility";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { useCompare } from "@/hooks/use-compare";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -390,6 +392,8 @@ interface CardCycleBadge {
  * instead of stacking them vertically. Featured, Pre-Order, and Custom badges use a sleek glassy pill.
  */
 function CyclingCardBadges({ badges }: { badges: CardCycleBadge[] }) {
+  const badgeRef = useRef<HTMLSpanElement | null>(null);
+  const isActive = useActiveVisibility(badgeRef, badges.length > 1);
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
@@ -397,12 +401,12 @@ function CyclingCardBadges({ badges }: { badges: CardCycleBadge[] }) {
   }, [badges.length]);
 
   useEffect(() => {
-    if (badges.length <= 1) return;
+    if (badges.length <= 1 || !isActive) return;
     const id = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % badges.length);
-    }, 4000);
+    }, 10_000);
     return () => window.clearInterval(id);
-  }, [badges.length]);
+  }, [badges.length, isActive]);
 
   if (badges.length === 0) return null;
   const active = badges[index % badges.length] ?? badges[0];
@@ -467,7 +471,8 @@ function CyclingCardBadges({ badges }: { badges: CardCycleBadge[] }) {
 }
 
 /**
- * Single compact metadata line cycling Color, Category, and Brand one-by-one every 10 seconds.
+ * Single compact metadata line cycling Color, Category, and Brand one-by-one every 10 seconds
+ * with true vertical-up animation (automatic only; no horizontal scroll or manual swipe, paused offscreen).
  */
 function RotatingCardMeta({
   items,
@@ -476,73 +481,43 @@ function RotatingCardMeta({
   items: string[];
   style?: CSSProperties;
 }) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const isActive = useActiveVisibility(rowRef, items.length > 1);
   const [index, setIndex] = useState(0);
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
-  const didSwipe = useRef(false);
 
   useEffect(() => {
     setIndex(0);
   }, [items.join("|")]);
 
   useEffect(() => {
-    if (items.length <= 1) return;
+    if (items.length <= 1 || !isActive) return;
     const id = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % items.length);
-    }, 10000);
+    }, 10_000);
     return () => window.clearInterval(id);
-  }, [items.length]);
+  }, [items.length, isActive]);
 
   if (items.length === 0) return null;
   const current = items[index % items.length] ?? items[0];
 
-  const advance = (dir: 1 | -1 = 1) => {
-    if (items.length <= 1) return;
-    setIndex((prev) => (prev + dir + items.length) % items.length);
-  };
-
   return (
     <div
-      onPointerDown={(e) => {
-        if (items.length <= 1) return;
-        swipeStart.current = { x: e.clientX, y: e.clientY };
-        didSwipe.current = false;
-      }}
-      onPointerMove={(e) => {
-        if (!swipeStart.current || didSwipe.current) return;
-        const dx = e.clientX - swipeStart.current.x;
-        const dy = e.clientY - swipeStart.current.y;
-        // Never intercept vertical page scrolling; only horizontal flick cycles meta text
-        if (Math.abs(dy) > Math.abs(dx)) {
-          swipeStart.current = null;
-          return;
-        }
-        if (Math.abs(dx) >= 18) {
-          didSwipe.current = true;
-          advance(dx < 0 ? 1 : -1);
-        }
-      }}
-      onPointerUp={() => {
-        swipeStart.current = null;
-      }}
-      onPointerCancel={() => {
-        swipeStart.current = null;
-      }}
-      onClick={(e) => {
-        if (didSwipe.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          didSwipe.current = false;
-        }
-      }}
-      className="touch-pan-y select-none py-0.5"
+      ref={rowRef}
+      className="relative h-[18px] overflow-hidden select-none py-0.5"
     >
-      <p
-        key={`${index}-${current}`}
-        className="truncate px-0.5 text-xs leading-snug text-muted-foreground transition-all duration-300 animate-in fade-in slide-in-from-bottom-1 sm:text-[13px]"
-        style={style}
-      >
-        {current}
-      </p>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p
+          key={`${index}-${current}`}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="truncate px-0.5 text-xs leading-snug text-muted-foreground sm:text-[13px]"
+          style={style}
+        >
+          {current}
+        </motion.p>
+      </AnimatePresence>
     </div>
   );
 }

@@ -54,6 +54,7 @@ export function CheckoutContactEditSheet({
     Boolean(initialValues.secondaryPhone || initialValues.secondaryEmail),
   );
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -67,19 +68,44 @@ export function CheckoutContactEditSheet({
     setShowSecondary(Boolean(initialValues.secondaryPhone || initialValues.secondaryEmail));
   }, [open, initialValues]);
 
-  const handlePhotoPick = (file: File | undefined) => {
+  const handlePhotoPick = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Please select an image file.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setImage(reader.result);
+    if (!isAuthenticated) {
+      toast.error("Please sign in to save a profile photo.");
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", "avatars");
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        credentials: "same-origin",
+        body: formData,
+      });
+      const json = await res.json().catch(() => null);
+      const uploadedUrl =
+        json?.data?.url ??
+        json?.data?.files?.[0]?.url ??
+        json?.url ??
+        "";
+      if (!res.ok || !uploadedUrl) {
+        throw new Error(json?.message || "Failed to upload photo to storage.");
       }
-    };
-    reader.readAsDataURL(file);
+      setImage(String(uploadedUrl));
+      toast.success("Profile photo uploaded to store storage.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not upload profile photo.",
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -150,11 +176,16 @@ export function CheckoutContactEditSheet({
                 </Avatar>
                 <button
                   type="button"
+                  disabled={uploadingPhoto}
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Change profile photo"
-                  className="absolute -right-1 -bottom-1 flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm transition-transform hover:scale-105 active:scale-95"
+                  className="absolute -right-1 -bottom-1 flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm transition-transform hover:scale-105 active:scale-95 disabled:opacity-60"
                 >
-                  <Camera className="h-4 w-4" />
+                  {uploadingPhoto ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Camera className="h-4 w-4" />
+                  )}
                 </button>
                 <input
                   ref={fileInputRef}

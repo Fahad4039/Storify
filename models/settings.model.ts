@@ -601,6 +601,12 @@ interface IOrderSettings {
   loyaltyTierSilverBonus?: number;
   loyaltyTierGoldBonus?: number;
   loyaltyTierPlatinumBonus?: number;
+  /** Whether shoppers can convert Loyalty Points into Store Credits (Storify v3.5.4). */
+  pointsToStoreCreditEnabled?: boolean;
+  /** How many Loyalty Points equal 1 unit of Store Credit (e.g. 100 points = 1 USD). */
+  pointsToStoreCreditRate?: number;
+  /** Minimum Loyalty Points required per conversion to Store Credits. */
+  pointsToStoreCreditMinPoints?: number;
   commission: ICommissionSettings;
   returns: IReturnPolicySettings;
   /** Post-order milestone reward card shown on the Order Complete page (Storify v3.5.3). */
@@ -2686,6 +2692,22 @@ const SettingsSchema = new Schema<ISettings>(
             default: DEFAULT_LOYALTY_TIER_BONUS_PERCENT,
             min: 0,
             max: MAX_LOYALTY_TIER_BONUS_PERCENT,
+          },
+          pointsToStoreCreditEnabled: {
+            type: Boolean,
+            default: true,
+          },
+          pointsToStoreCreditRate: {
+            type: Number,
+            default: 100,
+            min: 1,
+            max: 100000,
+          },
+          pointsToStoreCreditMinPoints: {
+            type: Number,
+            default: 100,
+            min: 1,
+            max: 1000000,
           },
           orderMilestoneReward: {
             type: new Schema(

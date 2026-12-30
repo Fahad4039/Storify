@@ -45,6 +45,8 @@ export const STORE_CREDIT_SOURCES = [
   "referral_reward",
   /** An affiliate's payout, paid as store credit (P1-4). */
   "affiliate_payout",
+  /** Loyalty points converted by the customer into store credits (Storify v3.5.4). */
+  "loyalty_conversion",
 ] as const;
 export type StoreCreditSource = (typeof STORE_CREDIT_SOURCES)[number];
 
@@ -56,6 +58,7 @@ export type StoreCreditSource = (typeof STORE_CREDIT_SOURCES)[number];
 export const REWARD_CREDIT_SOURCES: readonly StoreCreditSource[] = [
   "referral_reward",
   "affiliate_payout",
+  "loyalty_conversion",
 ];
 
 /** A spend held for a checkout, then spent with its order or released. */

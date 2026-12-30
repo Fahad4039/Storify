@@ -33,6 +33,8 @@ import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
 import { AnimatedCartIcon } from "@/components/products/animated-cart-action";
 import { useCart } from "@/hooks/use-cart";
+import { useActiveVisibility } from "@/hooks/use-active-visibility";
+import { ProductWhatsAppChatSheet } from "@/components/chat/product-whatsapp-chat-sheet";
 import { useRouter } from "@/hooks/use-locale-navigation";
 import { getSwatchColor, isColorOptionName } from "@/lib/products/color-swatch";
 import { dispatchCartFlyEvent } from "@/components/layout/cart-fly-animator";
@@ -437,8 +439,11 @@ function RotatingInfoLine({
     return items;
   }, [hasPoints, hasProtection]);
 
+  const tickerWrapRef = useRef<HTMLDivElement | null>(null);
+  const isTickerVisible = useActiveVisibility(tickerWrapRef, slides.length > 1);
   const [slideIdx, setSlideIdx] = useState(0);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [infoResetTick, setInfoResetTick] = useState(0);
   const infoSwipeStartY = useRef<number | null>(null);
   const infoDidSwipe = useRef(false);
 
@@ -446,15 +451,25 @@ function RotatingInfoLine({
     if (slides.length <= 1) return;
     setSlideDir(dir);
     setSlideIdx((prev) => (prev + dir + slides.length) % slides.length);
+    setInfoResetTick((t) => t + 1);
   };
 
   useEffect(() => {
-    if (slides.length <= 1 || pointsSheetOpen || protectionSheetOpen || chatSheetOpen) return;
+    if (
+      !isTickerVisible ||
+      slides.length <= 1 ||
+      pointsSheetOpen ||
+      protectionSheetOpen ||
+      chatSheetOpen
+    ) {
+      return;
+    }
     const id = window.setInterval(() => {
+      setSlideDir(1);
       setSlideIdx((prev) => (prev + 1) % slides.length);
-    }, 9000);
+    }, 10_000);
     return () => window.clearInterval(id);
-  }, [slides.length, pointsSheetOpen, protectionSheetOpen, chatSheetOpen]);
+  }, [isTickerVisible, slides.length, pointsSheetOpen, protectionSheetOpen, chatSheetOpen, infoResetTick]);
 
   const openSellerChat = (prefill?: string) => {
     const params = new URLSearchParams();
@@ -487,7 +502,9 @@ function RotatingInfoLine({
   return (
     <>
       <div
+        ref={tickerWrapRef}
         onPointerDown={(e) => {
+          setInfoResetTick((t) => t + 1);
           if (slides.length <= 1) return;
           infoSwipeStartY.current = e.clientY;
           infoDidSwipe.current = false;
@@ -519,9 +536,9 @@ function RotatingInfoLine({
           {active === "points" ? (
             <motion.div
               key="ticker-points"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: slideDir > 0 ? 10 : -10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: slideDir > 0 ? -10 : 10 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="flex w-full min-w-0 items-center justify-center"
             >
@@ -547,9 +564,9 @@ function RotatingInfoLine({
           ) : active === "protection" && protection ? (
             <motion.div
               key="ticker-protection"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: slideDir > 0 ? 10 : -10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: slideDir > 0 ? -10 : 10 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="flex w-full min-w-0 items-center justify-center"
             >
@@ -574,9 +591,9 @@ function RotatingInfoLine({
           ) : (
             <motion.div
               key="ticker-chat"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: slideDir > 0 ? 10 : -10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: slideDir > 0 ? -10 : 10 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="flex w-full min-w-0 items-center justify-center"
             >
@@ -646,63 +663,32 @@ function RotatingInfoLine({
         </SheetContent>
       </Sheet>
 
-      <Sheet open={chatSheetOpen} onOpenChange={setChatSheetOpen}>
-        <SheetContent
-          side="bottom"
-          className="rounded-t-3xl border-0 px-5 pb-[calc(1.4rem+env(safe-area-inset-bottom))] pt-2"
-        >
-          <SheetHeader className="pb-2 text-center">
-            <SheetTitle className="flex items-center justify-center gap-2 text-base font-bold">
-              <MessageCircle className="h-5 w-5 text-primary" />
-              <span>Chat with Store Owner</span>
-            </SheetTitle>
-          </SheetHeader>
-          <div className="space-y-3.5 pt-1">
-            <p className="text-center text-xs leading-relaxed text-muted-foreground">
-              Have a question about <span className="font-semibold text-foreground">{product?.name}</span>? Pick a quick question or type your own message below.
-            </p>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {[
-                "Is this item currently in stock?",
-                "How long does delivery take?",
-                "Can you share more product details?",
-              ].map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => openSellerChat(q)}
-                  className="rounded-full bg-foreground/[0.06] px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-primary/15 hover:text-primary active:scale-95"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={chatDraft}
-                onChange={(e) => setChatDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    openSellerChat();
-                  }
-                }}
-                placeholder="Ask the store owner anything..."
-                className="h-11 min-w-0 flex-1 rounded-full bg-foreground/[0.06] px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/40"
-              />
-              <button
-                type="button"
-                onClick={() => openSellerChat()}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold text-white shadow-sm transition active:scale-95 dark:text-neutral-950"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Chat</span>
-              </button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+      <ProductWhatsAppChatSheet
+        open={chatSheetOpen}
+        onOpenChange={setChatSheetOpen}
+        locale={locale}
+        product={{
+          id: product?._id ? String(product._id) : undefined,
+          name: product?.name,
+          vendorId: (() => {
+            const v = (product as { vendor?: unknown })?.vendor;
+            if (typeof v === "string") return v;
+            if (v && typeof v === "object" && "_id" in v) {
+              return String((v as { _id?: string })._id || "");
+            }
+            return undefined;
+          })(),
+          vendorName: (() => {
+            const v = (product as { vendor?: unknown })?.vendor;
+            if (v && typeof v === "object" && "storeName" in v) {
+              return String((v as { storeName?: string }).storeName || "");
+            }
+            return undefined;
+          })(),
+          variantId: selectedVariant?._id ? String(selectedVariant._id) : undefined,
+          variantName: selectedVariant?.name,
+        }}
+      />
     </>
   );
 }
@@ -900,8 +886,9 @@ export function ProductMobileBottomBar() {
       return;
     }
     const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       switchSpotlight(spotlight === "buy" ? "cart" : "buy");
-    }, 11000);
+    }, 10_000);
     return () => window.clearInterval(id);
   }, [
     canShowBoth,
@@ -1507,15 +1494,7 @@ export function ProductMobileBottomBar() {
             onPointerCancel={() => {
               specSwipeStart.current = null;
             }}
-            style={
-              liveAccentColor
-                ? {
-                    borderColor: `color-mix(in srgb, ${liveAccentColor} 58%, transparent)`,
-                    boxShadow: `0 0 14px -4px color-mix(in srgb, ${liveAccentColor} 35%, transparent)`,
-                  }
-                : undefined
-            }
-            className="flex min-h-[38px] w-full touch-pan-x select-none items-center gap-1 rounded-2xl border border-border/65 bg-background/70 px-1.5 py-1 backdrop-blur-md transition-[border-color,box-shadow] duration-300"
+            className="flex min-h-[38px] w-full touch-pan-x select-none items-center gap-1 border-0 bg-transparent px-0 py-0.5"
           >
 
             <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">
@@ -1525,13 +1504,13 @@ export function ProductMobileBottomBar() {
                   initial={
                     reducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, y: stepDir > 0 ? 10 : -10 }
+                      : { opacity: 0, x: stepDir > 0 ? 22 : -22 }
                   }
-                  animate={{ opacity: 1, y: 0 }}
+                  animate={{ opacity: 1, x: 0 }}
                   exit={
                     reducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, y: stepDir > 0 ? -10 : 10 }
+                      : { opacity: 0, x: stepDir > 0 ? -22 : 22 }
                   }
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                   className="flex w-full min-w-0 items-center"

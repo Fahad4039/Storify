@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/language/link";
 import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
-import { X, ShoppingBag, Trash2, Loader2, ArrowRight, Minus, Plus, Sparkles, Zap, CalendarClock, AlertTriangle } from "lucide-react";
+import { X, ShoppingBag, Trash2, Loader2, ArrowRight, Minus, Plus, CalendarClock, AlertTriangle } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -308,36 +308,25 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                         </span>
                       </div>
 
-                      {/* Real product badges: Discount, Featured, Digital, Pre-order, Final Sale, Custom */}
+                      {/* Real product-page & admin badges */}
                       {(hasDiscount ||
                         item.featured ||
-                        item.isDigital ||
                         item.finalSale ||
                         item.purchaseType === "preorder" ||
                         (item.customBadges && item.customBadges.length > 0)) ? (
                         <div className="mb-2 flex flex-wrap items-center gap-1">
                           {hasDiscount && unitSavings > 0 ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                              <Sparkles className="h-2.5 w-2.5 shrink-0" />
-                              <span>
-                                {pctOff > 0 ? `${pctOff}% OFF · ` : ""}Save {formatPrice(unitSavings)}
-                              </span>
+                            <span className="inline-flex items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
+                              {pctOff > 0 ? `${pctOff}% OFF · ` : ""}Save {formatPrice(unitSavings)}
                             </span>
                           ) : null}
                           {item.featured ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                              <Sparkles className="h-2.5 w-2.5 shrink-0" />
-                              <span>Featured</span>
-                            </span>
-                          ) : null}
-                          {item.isDigital ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-cyan-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                              <Zap className="h-2.5 w-2.5 shrink-0" />
-                              <span>Digital · Instant Access</span>
+                            <span className="inline-flex items-center rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
+                              Featured
                             </span>
                           ) : null}
                           {item.purchaseType === "preorder" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
                               <CalendarClock className="h-2.5 w-2.5 shrink-0" />
                               <span>
                                 Pre-order
@@ -348,7 +337,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                             </span>
                           ) : null}
                           {item.finalSale ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-black px-2 py-0.5 text-[10px] font-bold text-white">
                               <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
                               <span>{finalSaleLabel}</span>
                             </span>

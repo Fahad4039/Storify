@@ -620,8 +620,8 @@ export function PurchaseCartRow() {
         </p>
       ) : null}
       {preorderPurchase ? (
-        <div className="space-y-2 border-0 bg-transparent px-0 py-1.5 text-sm text-status-on-info">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="mx-auto flex w-full max-w-md flex-col items-center space-y-2 border-0 bg-transparent px-2 py-2 text-center text-sm text-status-on-info">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <p className="font-semibold">
               {preorderDateLabel
                 ? tf("product.preorderShips", "Expected ship date: {date}", {
@@ -635,8 +635,8 @@ export function PurchaseCartRow() {
               </span>
             ) : null}
           </div>
-          <div className="grid gap-2 border-0 bg-transparent py-1 text-xs text-status-on-info sm:grid-cols-2">
-            <div>
+          <div className="grid w-full grid-cols-2 gap-3 border-0 bg-transparent py-1 text-center text-xs text-status-on-info">
+            <div className="flex flex-col items-center">
               <span className="block text-status-on-info/80">
                 Due today
               </span>
@@ -645,7 +645,7 @@ export function PurchaseCartRow() {
                 className="font-semibold"
               />
             </div>
-            <div>
+            <div className="flex flex-col items-center">
               <span className="block text-status-on-info/80">
                 Due before shipping
               </span>
@@ -662,7 +662,7 @@ export function PurchaseCartRow() {
                 rather than left for the shopper to discover at the
                 payment step. */}
             {preorderTerms.dueLater > 0 ? (
-              <p className="text-status-on-info/80 sm:col-span-2">
+              <p className="col-span-2 text-center text-status-on-info/80">
                 {tf(
                   "product.preorderShippingAtCheckout",
                   "Shipping and tax are charged at checkout.",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefO
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
 import { ArrowUpRight, Heart, Star } from "lucide-react";
 import { useWishlist } from "@/hooks/use-wishlist";
+import { useActiveVisibility } from "@/hooks/use-active-visibility";
 import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
 import {
@@ -102,7 +103,7 @@ function HangingDiscountTag({
             } else {
               runCycle();
             }
-          }, 4200);
+          }, 10_000);
         }
       }, 95);
     };
@@ -168,7 +169,7 @@ function HangingDiscountTag({
           ...(currentBadge?.color ? { backgroundColor: currentBadge.color } : {}),
           ...(currentBadge?.textColor ? { color: currentBadge.textColor } : {}),
         }}
-        className="pointer-events-auto relative flex cursor-grab touch-none select-none items-center justify-center rounded-xl rounded-tl-md bg-store-sale px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.22)] ring-1 ring-white/30 active:cursor-grabbing"
+        className="pointer-events-auto relative flex cursor-grab touch-none select-none items-center justify-center rounded-xl rounded-tl-md border-0 bg-store-sale px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.22)] active:cursor-grabbing"
       >
         <span className="min-w-[54px] text-center whitespace-nowrap tabular-nums">
           {fullText.slice(0, Math.max(1, typedLen))}
@@ -198,7 +199,7 @@ export function ProductFanCarousel({
   imagePadding = -1,
   onOpenFullscreen,
   autoPlay = true,
-  autoPlaySeconds = 13,
+  autoPlaySeconds = 10,
   paused = false,
   rating = 0,
   reviewCount = 0,
@@ -230,7 +231,9 @@ export function ProductFanCarousel({
       window.dispatchEvent(new CustomEvent("storify:open-auth-sheet"));
     }
   }, [productId, isInWishlist, addToWishlist, removeFromWishlist]);
+  const isScreenActive = useActiveVisibility(containerRef);
   const [inView, setInView] = useState(true);
+  const effectiveInView = inView && isScreenActive;
   const [isDragging, setIsDragging] = useState(false);
   const [touchPaused, setTouchPaused] = useState(false);
   const resumeTimerRef = useRef<number | null>(null);
@@ -240,8 +243,8 @@ export function ProductFanCarousel({
 
   const hasLivePreview = Boolean(livePreviewUrl && livePreviewUrl.trim().length > 0);
   useEffect(() => {
-    if (!hasLivePreview) {
-      setShowLivePreviewPill(false);
+    if (!hasLivePreview || !effectiveInView) {
+      if (!hasLivePreview) setShowLivePreviewPill(false);
       return;
     }
     const id = window.setInterval(() => {

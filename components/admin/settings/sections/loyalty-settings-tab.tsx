@@ -230,6 +230,66 @@ export function LoyaltySettingsTab(props: {
                 {/* Sellers paying for the points spent on their goods: only a
                     store with sellers has anyone to ask, and a seller opts in
                     themselves (Vendor settings → Payment). */}
+                {/* Points -> Store Credits Exchange Settings (Storify v3.5.4) */}
+                <SettingSwitchItem
+                  title="Allow converting Points into Store Credits"
+                  description="Customers convert earned loyalty points into Store Credits, and pay at checkout using Store Credits only."
+                  checked={orders.pointsToStoreCreditEnabled !== false}
+                  onCheckedChange={(checked) =>
+                    updateNestedField("orders.pointsToStoreCreditEnabled", checked)
+                  }
+                />
+                {orders.pointsToStoreCreditEnabled !== false && (
+                  <>
+                    <SettingRow
+                      inputId="pointsToStoreCreditRate"
+                      label="Points to Store Credit exchange rate"
+                      hint={`How many points equal 1 ${currencyCode} of Store Credit (for example, 100 points = 1 ${currencyCode}).`}
+                    >
+                      <NumberInput
+                        id="pointsToStoreCreditRate"
+                        className="w-28"
+                        min={1}
+                        max={100000}
+                        step={1}
+                        normalize={Math.trunc}
+                        value={orders.pointsToStoreCreditRate ?? 100}
+                        whenEmpty={100}
+                        onValueChange={(next) =>
+                          updateNestedField(
+                            "orders.pointsToStoreCreditRate",
+                            Math.max(1, Math.round(next ?? 100)),
+                          )
+                        }
+                      />
+                      <SettingUnit>pts = 1 {currencyCode}</SettingUnit>
+                    </SettingRow>
+                    <SettingRow
+                      inputId="pointsToStoreCreditMinPoints"
+                      label="Minimum points to convert"
+                      hint="Smallest number of points a customer can convert into Store Credits at one time."
+                    >
+                      <NumberInput
+                        id="pointsToStoreCreditMinPoints"
+                        className="w-28"
+                        min={1}
+                        max={1000000}
+                        step={1}
+                        normalize={Math.trunc}
+                        value={orders.pointsToStoreCreditMinPoints ?? 100}
+                        whenEmpty={100}
+                        onValueChange={(next) =>
+                          updateNestedField(
+                            "orders.pointsToStoreCreditMinPoints",
+                            Math.max(1, Math.round(next ?? 100)),
+                          )
+                        }
+                      />
+                      <SettingUnit>points</SettingUnit>
+                    </SettingRow>
+                  </>
+                )}
+
                 {redeemOn && vendorsOn && (
                   <SettingSwitchItem
                     title={t("vendorFundingEnabled")}

@@ -182,12 +182,11 @@ export default function MapCanvasInner({
         zoom: zoom ?? (center ? 12 : 1.5),
         pitch: zoom && zoom >= 14 ? 32 : 0,
         pixelRatio: typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1,
-        attributionControl: { compact: true },
+        attributionControl: false,
       });
       mapRef.current = map;
       MarkerClass.current = Marker;
       drawn.current = { base: first.base, mode: first.mode };
-      map.addControl(new NavigationControl({ showCompass: false }), "top-right");
       // A new style takes its layers with it, so every style load draws them again.
       map.on("style.load", () => {
         styleReady.current = true;

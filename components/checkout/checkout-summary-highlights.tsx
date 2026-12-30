@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CalendarClock, Coins, Sparkles, Tag, Zap, type LucideIcon } from "lucide-react";
+import { Coins } from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useLoyaltyEarnRule } from "@/hooks/use-loyalty-earn-rule";
+import { useActiveVisibility } from "@/hooks/use-active-visibility";
 import { estimateEarnedPoints } from "@/lib/loyalty/earn-estimate";
 import { cn } from "@/lib/utils";
 
@@ -23,14 +24,16 @@ interface HighlightLine {
   id: string;
   text: string;
   tip: string;
-  Icon: LucideIcon;
-  iconClass: string;
+  showCoinsIcon?: boolean;
 }
 
 /**
- * Single-line cycling order highlights ticker for Checkout Order Summary (Storify v3.5.3).
- * - Rotates applicable order perks one by one every 10 seconds.
- * - Tapping the row, tapping `?`, or swiping up/down resets the 10-second timer back to 0.
+ * Single-line cycling order highlights ticker for Checkout Order Summary (Storify v3.5.4).
+ * - Strictly 1 single line of text (no wrapping).
+ * - Zero AI sparkle icons; text-only for Digital, Savings, Featured, and Pre-order lines,
+ *   with the real Coins icon only on the loyalty points line.
+ * - True directional vertical animation (Up = Up, Down = Down).
+ * - 10-second timer pausing offscreen/hidden tab and resetting to 0 on tap, `?`, or swipe.
  */
 export function CheckoutSummaryHighlights({
   hasDigitalItems,
@@ -43,110 +46,95 @@ export function CheckoutSummaryHighlights({
   className,
 }: CheckoutSummaryHighlightsProps) {
   const reducedMotion = Boolean(useReducedMotion());
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const earnRule = useLoyaltyEarnRule();
-  const estimatedPoints = estimateEarnedPoints(earnRule, pointsBaseAmount, 0);
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [resetTick, setResetTick] = useState(0);
+  const pointerStartY = useRef<number | null>(null);
+  const didSwipe = useRef(false);
+
+  const earnedPoints = useMemo(() => {
+    if (!earnRule.enabled || pointsBaseAmount <= 0) return 0;
+    return estimateEarnedPoints(pointsBaseAmount, earnRule.spendPerPoint, earnRule.bonusPercent);
+  }, [earnRule, pointsBaseAmount]);
 
   const lines = useMemo<HighlightLine[]>(() => {
-    const list: HighlightLine[] = [];
+    const out: HighlightLine[] = [];
 
     if (hasDigitalItems) {
-      list.push({
+      out.push({
         id: "digital",
         text: "Digital products get instant access",
-        tip: "Your digital items unlock right away on the order confirmation screen and in your account.",
-        Icon: Zap,
-        iconClass: "text-cyan-600 dark:text-cyan-400",
+        tip: "Your digital downloads unlock right away on the Order Complete screen and in your account.",
       });
     }
 
     if (totalSavings > 0.005) {
-      list.push({
+      out.push({
         id: "savings",
-        text: `Congratulations! You saved ${formatPrice(totalSavings)} overall on your items`,
-        tip: "Includes all product discounts and applied promo savings on this order.",
-        Icon: Tag,
-        iconClass: "text-emerald-600 dark:text-emerald-400",
+        text: `Congratulations! You saved ${formatPrice(totalSavings)} overall`,
+        tip: "Includes all item discounts, promo codes, and applied credits on this order.",
       });
     }
 
     if (hasFeaturedItems) {
-      list.push({
+      out.push({
         id: "featured",
         text: "You're living in the future with Featured items",
-        tip: "Your cart includes hand-picked Featured products selected by our store.",
-        Icon: Sparkles,
-        iconClass: "text-violet-600 dark:text-violet-400",
+        tip: "Your bag includes hand-picked Featured products from top-rated stores.",
       });
     }
 
     if (hasPreorderItems) {
-      list.push({
+      out.push({
         id: "preorder",
-        text: "Pre-order items need extra time before dispatch",
-        tip: "Pre-order products ship as soon as their scheduled release window opens.",
-        Icon: CalendarClock,
-        iconClass: "text-sky-600 dark:text-sky-400",
+        text: "Pre-order items need a little extra time to ship",
+        tip: "Pre-order items ship as soon as they are released. You'll receive live tracking updates.",
       });
     }
 
-    if (estimatedPoints > 0) {
-      list.push({
+    if (earnedPoints > 0) {
+      out.push({
         id: "points",
-        text: `You'll earn about ${estimatedPoints.toLocaleString()} points on this order`,
-        tip: "They're yours to spend after delivery and the return window.",
-        Icon: Coins,
-        iconClass: "text-amber-500 dark:text-amber-400",
+        text: `You'll earn about ${earnedPoints.toLocaleString()} points on this order`,
+        tip: "Points are added after order completion and can be converted into Store Credits.",
+        showCoinsIcon: true,
       });
     }
 
-    return list;
-  }, [
-    hasDigitalItems,
-    totalSavings,
-    formatPrice,
-    hasFeaturedItems,
-    hasPreorderItems,
-    estimatedPoints,
-  ]);
+    return out;
+  }, [hasDigitalItems, hasFeaturedItems, hasPreorderItems, totalSavings, earnedPoints, formatPrice]);
 
-  const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState<1 | -1>(1);
-  const [timerEpoch, setTimerEpoch] = useState(0);
-  const pointerStartY = useRef<number | null>(null);
-  const didSwipe = useRef(false);
+  const isVisible = useActiveVisibility(containerRef, lines.length > 1);
 
-  const safeIndex = lines.length > 0 ? index % lines.length : 0;
-  const active = lines[safeIndex];
-
-  const resetTimer = useCallback(() => {
-    setTimerEpoch((prev) => prev + 1);
+  const restartTimer = useCallback(() => {
+    setResetTick((prev) => prev + 1);
   }, []);
 
   const stepLine = useCallback(
     (dir: 1 | -1) => {
-      if (lines.length <= 1) {
-        resetTimer();
-        return;
-      }
+      if (lines.length <= 1) return;
       setDirection(dir);
       setIndex((prev) => (prev + dir + lines.length) % lines.length);
-      resetTimer();
+      restartTimer();
     },
-    [lines.length, resetTimer],
+    [lines.length, restartTimer],
   );
 
   useEffect(() => {
-    if (lines.length <= 1) return;
-    const timer = window.setInterval(() => {
+    if (lines.length <= 1 || !isVisible) return;
+    const id = window.setInterval(() => {
       setDirection(1);
       setIndex((prev) => (prev + 1) % lines.length);
     }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [lines.length, intervalMs, timerEpoch]);
+    return () => window.clearInterval(id);
+  }, [lines.length, isVisible, intervalMs, resetTick]);
 
-  if (!active) return null;
+  if (lines.length === 0) return null;
 
-  const ActiveIcon = active.Icon;
+  const safeIndex = ((index % lines.length) + lines.length) % lines.length;
+  const current = lines[safeIndex] ?? lines[0];
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     pointerStartY.current = e.clientY;
@@ -166,34 +154,32 @@ export function CheckoutSummaryHighlights({
     pointerStartY.current = null;
   };
 
-  const handleTap = () => {
-    if (didSwipe.current) {
-      didSwipe.current = false;
-      return;
-    }
-    resetTimer();
-  };
-
   return (
     <div
+      ref={containerRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      onClick={handleTap}
+      onClick={() => {
+        if (didSwipe.current) {
+          didSwipe.current = false;
+          return;
+        }
+        restartTimer();
+      }}
       className={cn(
-        "relative flex min-h-[42px] touch-pan-x select-none items-center justify-between gap-2 overflow-hidden rounded-2xl border border-border/60 bg-background/85 px-3.5 py-2.5 text-xs font-medium text-foreground shadow-sm",
-        lines.length > 1 && "cursor-pointer",
+        "relative flex h-10 cursor-pointer touch-pan-x select-none items-center justify-between gap-2 overflow-hidden rounded-2xl border border-border/60 bg-background/85 px-3.5 text-xs font-medium text-foreground shadow-sm",
         className,
       )}
     >
       <div className="min-w-0 flex-1 overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={active.id}
+            key={current.id}
             initial={
               reducedMotion
-                ? { opacity: 0 }
+                ? false
                 : { opacity: 0, y: direction > 0 ? 10 : -10 }
             }
             animate={{ opacity: 1, y: 0 }}
@@ -203,13 +189,12 @@ export function CheckoutSummaryHighlights({
                 : { opacity: 0, y: direction > 0 ? -10 : 10 }
             }
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="flex items-center gap-2"
+            className="flex min-w-0 items-center gap-2 whitespace-nowrap"
           >
-            <ActiveIcon
-              className={cn("h-4 w-4 shrink-0", active.iconClass)}
-              aria-hidden="true"
-            />
-            <span className="leading-snug text-foreground/95">{active.text}</span>
+            {current.showCoinsIcon ? (
+              <Coins className="h-4 w-4 shrink-0 text-amber-500" />
+            ) : null}
+            <span className="truncate leading-none">{current.text}</span>
           </motion.div>
         </AnimatePresence>
       </div>
@@ -218,14 +203,10 @@ export function CheckoutSummaryHighlights({
         className="shrink-0"
         onClick={(e) => {
           e.stopPropagation();
-          resetTimer();
-        }}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          resetTimer();
+          restartTimer();
         }}
       >
-        <InfoTip text={active.tip} />
+        <InfoTip text={current.tip} />
       </div>
     </div>
   );

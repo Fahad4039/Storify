@@ -7,6 +7,7 @@ import { SpotlightShareIcon } from "@/components/ui/spotlight-share-icon";
 import { CART_FLY_EVENT } from "@/components/layout/cart-fly-animator";
 import { useCart } from "@/hooks/use-cart";
 import { useWishlist } from "@/hooks/use-wishlist";
+import { useActiveVisibility } from "@/hooks/use-active-visibility";
 import { IconLibraryGlyph } from "@/lib/site-config/icon-library";
 import type { HeaderSettings } from "@/lib/site-config/header-config";
 import { cn } from "@/lib/utils";
@@ -98,6 +99,8 @@ export function MobileHeaderActionOrb({
   const [forcedCartUntil, setForcedCartUntil] = useState(false);
   const [cartBounceKey, setCartBounceKey] = useState(0);
 
+  const orbRef = useRef<HTMLButtonElement | null>(null);
+  const isScreenActive = useActiveVisibility(orbRef, headerVisible);
   const pointerStartY = useRef<number | null>(null);
   const didSwipe = useRef(false);
   const timerResetKey = useRef(0);
@@ -252,9 +255,9 @@ export function MobileHeaderActionOrb({
     };
   }, [effectiveActions]);
 
-  // Smooth 10-second auto-cycle while header is visible; resets to 0 on click or swipe
+  // Smooth 10-second auto-cycle while header & tab are visible; resets to 0 on click or swipe
   useEffect(() => {
-    if (!headerVisible || effectiveActions.length <= 1) return;
+    if (!headerVisible || !isScreenActive || effectiveActions.length <= 1) return;
     const requestedMs = Math.round(cycleIntervalMs || 10_000);
     const ms = Math.max(3000, requestedMs);
     const id = window.setInterval(() => {
@@ -262,7 +265,7 @@ export function MobileHeaderActionOrb({
       setActiveIndex((prev) => (prev + 1) % effectiveActions.length);
     }, ms);
     return () => window.clearInterval(id);
-  }, [headerVisible, effectiveActions.length, cycleIntervalMs, cycleTick]);
+  }, [headerVisible, isScreenActive, effectiveActions.length, cycleIntervalMs, cycleTick]);
 
   const stepIcon = (dir: 1 | -1) => {
     if (effectiveActions.length <= 1) return;
@@ -421,6 +424,7 @@ export function MobileHeaderActionOrb({
 
   return (
     <motion.button
+      ref={orbRef}
       type="button"
       data-header-cart-orb=""
       animate={

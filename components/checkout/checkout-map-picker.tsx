@@ -7,7 +7,9 @@ import {
   Loader2,
   LocateFixed,
   MapPin,
+  Maximize2,
   Pencil,
+  Search,
   Plus,
   Trash2,
   X,
@@ -436,18 +438,32 @@ interface CheckoutMapCanvasProps {
   label?: string;
 }
 
+interface MapSearchSuggestion {
+  placeId: string;
+  label: string;
+  lat: number;
+  lng: number;
+}
+
 export function CheckoutMapCanvas({
   pin,
   onPinChange,
   focus,
   loading = false,
   heightClass = "h-52 sm:h-56",
-  hintText = "Tap on map or drag pin to set delivery spot",
   label = "Delivery location map",
 }: CheckoutMapCanvasProps) {
   const { resolvedTheme } = useAppTheme();
   const [base, setBase] = useState<MapBase>(cachedMapBase ?? FALLBACK_HD_VECTOR_BASE);
-  const [mapGraphicsMode, setMapGraphicsMode] = useState<"3d" | "satellite">("3d");
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [suggestions, setSuggestions] = useState<MapSearchSuggestion[]>([]);
+  const [fullFocus, setFullFocus] = useState<MapFocus | undefined>(focus);
+
+  useEffect(() => {
+    setFullFocus(focus);
+  }, [focus]);
 
   useEffect(() => {
     let active = true;
@@ -459,9 +475,60 @@ export function CheckoutMapCanvas({
     };
   }, []);
 
+  // Real-time location search inside the full-screen map
+  useEffect(() => {
+    if (!fullscreenOpen) return;
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q=${encodeURIComponent(q)}`,
+          {
+            headers: { Accept: "application/json" },
+            signal: controller.signal,
+          },
+        );
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (Array.isArray(rows)) {
+          setSuggestions(
+            rows
+              .map((r: Record<string, unknown>) => ({
+                placeId: String(r.place_id || Math.random()),
+                label: String(r.display_name || "").trim(),
+                lat: Number(r.lat),
+                lng: Number(r.lon),
+              }))
+              .filter(
+                (item) =>
+                  item.label &&
+                  Number.isFinite(item.lat) &&
+                  Number.isFinite(item.lng),
+              ),
+          );
+        }
+      } catch {
+        // Ignore aborted or transient search errors
+      } finally {
+        setSearching(false);
+      }
+    }, 320);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [fullscreenOpen, searchQuery]);
+
   const handles = useMemo<MapHandle[]>(() => {
     if (!pin) return [];
-    return [{ id: "delivery-pin", position: pin, label: "Pin" }];
+    return [{ id: "delivery-pin", position: pin, label: "" }];
   }, [pin]);
 
   const handleMapClick = useCallback(
@@ -478,70 +545,130 @@ export function CheckoutMapCanvas({
     [onPinChange],
   );
 
-  return (
-    <div
-      className={cn(
-        "relative w-full overflow-hidden rounded-2xl border border-border/60 bg-muted/30 shadow-sm",
-        heightClass,
-      )}
-    >
-      <MapCanvas
-        base={mapGraphicsMode === "satellite" ? SATELLITE_HD_BASE : base}
-        theme={resolvedTheme === "dark" ? "dark" : "light"}
-        center={pin ?? DEFAULT_CENTER}
-        zoom={pin ? 16 : 12}
-        fit={false}
-        focus={focus}
-        handles={handles}
-        onMapClick={handleMapClick}
-        onHandleDrag={handleDrag}
-        label={label}
-        className="h-full w-full"
-      />
+  const handleSelectSuggestion = (item: MapSearchSuggestion) => {
+    const pos: Position = [item.lng, item.lat];
+    setFullFocus({ position: pos, zoom: 16 });
+    onPinChange(pos);
+    setSearchQuery(item.label);
+    setSuggestions([]);
+  };
 
-      {/* Top floating guidance pill + HD 3D / Satellite switcher */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 right-12 z-10 flex items-center justify-between gap-2">
-        <span className="inline-flex max-w-[68%] items-center gap-1.5 rounded-full border border-border/60 bg-background/88 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-md">
+  return (
+    <>
+      <div
+        className={cn(
+          "relative w-full overflow-hidden rounded-2xl border border-border/60 bg-muted/30 shadow-sm",
+          heightClass,
+        )}
+      >
+        <MapCanvas
+          base={base}
+          theme={resolvedTheme === "dark" ? "dark" : "light"}
+          center={pin ?? DEFAULT_CENTER}
+          zoom={pin ? 16 : 12}
+          fit={false}
+          focus={focus}
+          handles={handles}
+          onMapClick={handleMapClick}
+          onHandleDrag={handleDrag}
+          label={label}
+          className="h-full w-full"
+        />
+
+        {/* Single clean Full-Screen expand button (zero clutter overlays) */}
+        <button
+          type="button"
+          onClick={() => setFullscreenOpen(true)}
+          aria-label="Open full-screen searchable map"
+          className="absolute top-2.5 right-2.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-background/92 text-foreground shadow-md backdrop-blur-md transition hover:bg-background active:scale-95"
+        >
           {loading ? (
-            <>
-              <Loader2 className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />
-              <span className="truncate">Fetching address details...</span>
-            </>
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           ) : (
-            <>
-              <MapPin className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span className="truncate">{hintText}</span>
-            </>
+            <Maximize2 className="h-4 w-4" />
           )}
-        </span>
-        <div className="pointer-events-auto inline-flex items-center rounded-full border border-border/70 bg-background/90 p-0.5 text-[10px] font-semibold shadow-sm backdrop-blur-md">
-          <button
-            type="button"
-            onClick={() => setMapGraphicsMode("3d")}
-            className={cn(
-              "rounded-full px-2 py-0.5 transition-colors",
-              mapGraphicsMode === "3d"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            3D HD
-          </button>
-          <button
-            type="button"
-            onClick={() => setMapGraphicsMode("satellite")}
-            className={cn(
-              "rounded-full px-2 py-0.5 transition-colors",
-              mapGraphicsMode === "satellite"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            Satellite
-          </button>
-        </div>
+        </button>
       </div>
-    </div>
+
+      {/* Full-Screen Real-Time Searchable Map Modal */}
+      {fullscreenOpen ? (
+        <div className="fixed inset-0 z-[160] flex flex-col bg-background">
+          {/* Top Real-Time Search Bar */}
+          <div className="relative z-20 flex items-center gap-2 border-b border-border/60 bg-background/95 px-3 py-3 shadow-sm backdrop-blur-md">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search street, area, city, or landmark..."
+                autoFocus
+                className="h-11 w-full rounded-full border border-border/70 bg-muted/40 pr-9 pl-10 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+              />
+              {searching ? (
+                <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+              ) : searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSuggestions([]);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setFullscreenOpen(false)}
+              className="h-11 shrink-0 rounded-full px-4 text-xs font-semibold"
+            >
+              Done
+            </Button>
+          </div>
+
+          {/* Live Search Suggestions Dropdown */}
+          {suggestions.length > 0 ? (
+            <div className="absolute top-[68px] right-3 left-3 z-30 max-h-64 overflow-y-auto rounded-2xl border border-border/70 bg-background/98 p-1.5 shadow-xl backdrop-blur-md">
+              {suggestions.map((item) => (
+                <button
+                  key={item.placeId}
+                  type="button"
+                  onClick={() => handleSelectSuggestion(item)}
+                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs transition hover:bg-muted"
+                >
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span className="line-clamp-2 font-medium text-foreground">
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {/* Full-Screen Interactive Map Canvas */}
+          <div className="relative flex-1">
+            <MapCanvas
+              base={base}
+              theme={resolvedTheme === "dark" ? "dark" : "light"}
+              center={pin ?? DEFAULT_CENTER}
+              zoom={pin ? 16 : 12}
+              fit={false}
+              focus={fullFocus}
+              handles={handles}
+              onMapClick={handleMapClick}
+              onHandleDrag={handleDrag}
+              label="Full-screen searchable delivery map"
+              className="h-full w-full"
+            />
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 

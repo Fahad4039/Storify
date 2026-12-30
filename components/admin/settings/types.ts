@@ -323,6 +323,9 @@ export interface Settings {
     loyaltyTierSilverBonus?: number;
     loyaltyTierGoldBonus?: number;
     loyaltyTierPlatinumBonus?: number;
+    pointsToStoreCreditEnabled?: boolean;
+    pointsToStoreCreditRate?: number;
+    pointsToStoreCreditMinPoints?: number;
     defaultShippingCost: number;
     commission: {
       vendorRate: number;
