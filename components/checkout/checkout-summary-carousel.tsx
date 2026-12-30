@@ -1,19 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
 import {
   AlertTriangle,
   CalendarClock,
-  ChevronLeft,
-  ChevronRight,
   Package,
   Sparkles,
+  Star,
+  Zap,
 } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import Link from "@/components/language/link";
 import { cn } from "@/lib/utils";
 import { formatPreorderDate } from "@/components/checkout/checkout-helpers";
+
+export interface CheckoutSummaryCarouselBadge {
+  text: string;
+  bgColor?: string;
+  textColor?: string;
+}
 
 export interface CheckoutSummaryCarouselItem {
   productId: string;
@@ -25,6 +30,9 @@ export interface CheckoutSummaryCarouselItem {
   quantity: number;
   variantLabelLines: string[];
   finalSale?: boolean;
+  featured?: boolean;
+  isDigital?: boolean;
+  customBadges?: CheckoutSummaryCarouselBadge[];
   purchaseType?: string;
   preorderReleaseDate?: string | Date | null;
   preorderDepositType?: string;
@@ -41,10 +49,12 @@ interface CheckoutSummaryCarouselProps {
 }
 
 /**
- * Flagship Mobile Horizontal Product Summary Carousel (Storify v3.5.1).
- * - Subtle primary-color border glow on every item card.
- * - Single-item box is centered cleanly in the viewport (never pushed to a side).
- * - Multi-item carousel snaps centered with smooth 15-second auto-advance.
+ * Flagship Mobile Horizontal Product Summary Carousel (Storify v3.5.3).
+ * - Realistic unclipped natural glow & soft layered shadow on every item card.
+ * - Shows full real pricing (original strikethrough, % off, Save $X) & badges
+ *   (Featured, Digital Instant Access, Pre-order, Final Sale, Custom Badges).
+ * - System-only 10-second horizontal auto-scroll that pauses on touch/pointer.
+ * - Clean top bar (Order Items (N), X / Y, View Cart) and minimized dots below.
  */
 export function CheckoutSummaryCarousel({
   items,
@@ -52,7 +62,7 @@ export function CheckoutSummaryCarousel({
   editCartLabel = "View Cart",
   onViewCart,
   formatPrice,
-  autoAdvanceMs = 15_000,
+  autoAdvanceMs = 10_000,
 }: CheckoutSummaryCarouselProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -78,6 +88,7 @@ export function CheckoutSummaryCarousel({
     }
   };
 
+  // System-only 10s horizontal auto-scroll; pauses whenever user touches/interacts
   useEffect(() => {
     if (!hasMultiple || paused) return;
     const timer = window.setInterval(() => {
@@ -122,8 +133,8 @@ export function CheckoutSummaryCarousel({
   };
 
   return (
-    <div className="space-y-2.5">
-      {/* Compact top meta bar */}
+    <div className="space-y-1">
+      {/* Top meta bar: Order Items (N) · X / Y · View Cart */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -153,7 +164,7 @@ export function CheckoutSummaryCarousel({
         )}
       </div>
 
-      {/* Horizontal snapping cards track — centered for single item, snap-center for multiple */}
+      {/* Horizontal snapping cards track with generous padding so natural glow never clips */}
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
@@ -161,9 +172,10 @@ export function CheckoutSummaryCarousel({
         onPointerLeave={() => setPaused(false)}
         onTouchStart={() => setPaused(true)}
         onTouchEnd={() => setPaused(false)}
+        onTouchCancel={() => setPaused(false)}
         className={cn(
-          "flex snap-x snap-mandatory overflow-x-auto scroll-smooth py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          hasMultiple ? "gap-3 px-2" : "justify-center px-1",
+          "-mx-2 flex snap-x snap-mandatory overflow-x-auto scroll-smooth py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          hasMultiple ? "gap-3.5 px-4" : "justify-center px-3",
         )}
       >
         {items.map((item, lineIndex) => {
@@ -195,6 +207,18 @@ export function CheckoutSummaryCarousel({
                 })()
               : null;
 
+          const customBadges = Array.isArray(item.customBadges)
+            ? item.customBadges.filter((b) => b && b.text && b.text.trim())
+            : [];
+
+          const hasAnyBadge =
+            hasCompareDiscount ||
+            Boolean(item.featured) ||
+            Boolean(item.isDigital) ||
+            Boolean(item.finalSale) ||
+            isPreorder ||
+            customBadges.length > 0;
+
           return (
             <div
               key={lineKey}
@@ -204,15 +228,15 @@ export function CheckoutSummaryCarousel({
               )}
             >
               <div
-                className="flex h-full flex-col justify-between rounded-[22px] border border-primary/40 bg-background/92 p-3.5 ring-1 ring-primary/15 backdrop-blur-md transition-shadow"
+                className="flex h-full flex-col justify-between rounded-[22px] border border-primary/25 bg-background/95 p-3.5 backdrop-blur-md transition-shadow duration-300"
                 style={{
                   boxShadow:
-                    "0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent), 0 0 22px -6px color-mix(in srgb, var(--primary) 38%, transparent), 0 10px 24px -14px rgba(0,0,0,0.22)",
+                    "0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 20px -8px rgba(0, 0, 0, 0.14), 0 0 18px -6px color-mix(in srgb, var(--primary) 28%, transparent)",
                 }}
               >
                 {/* Top Row: Studio Thumbnail + Floating Qty Pill + Title & Variants */}
                 <div className="flex items-start gap-3.5">
-                  <div className="relative h-[82px] w-[82px] shrink-0 rounded-2xl border border-primary/25 bg-muted/35 p-1.5">
+                  <div className="relative h-[82px] w-[82px] shrink-0 rounded-2xl border border-border/60 bg-muted/35 p-1.5">
                     <div className="relative h-full w-full overflow-hidden rounded-xl bg-background">
                       {item.image ? (
                         <AppImage
@@ -253,7 +277,7 @@ export function CheckoutSummaryCarousel({
                   </div>
                 </div>
 
-                {/* Bottom Pricing + Essential Status Strip */}
+                {/* Bottom Pricing + Full Real Badges Strip */}
                 <div className="mt-3 space-y-2 border-t border-border/50 pt-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-medium text-muted-foreground">
@@ -273,22 +297,29 @@ export function CheckoutSummaryCarousel({
                     </div>
                   </div>
 
-                  {hasCompareDiscount || item.finalSale || isPreorder ? (
+                  {hasAnyBadge ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {hasCompareDiscount && savingsAmount > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                           <Sparkles className="h-3 w-3 shrink-0" />
                           <span>
                             Save {formatPrice(savingsAmount)}
-                            {savingsPercent > 0 ? ` (${savingsPercent}% off)` : ""}
+                            {savingsPercent > 0 ? ` (${savingsPercent}% OFF)` : ""}
                           </span>
                         </span>
                       ) : null}
 
-                      {item.finalSale ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                          <AlertTriangle className="h-3 w-3 shrink-0" />
-                          <span>Final Sale · Non-returnable</span>
+                      {item.featured ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+                          <Star className="h-3 w-3 shrink-0 fill-current" />
+                          <span>Featured</span>
+                        </span>
+                      ) : null}
+
+                      {item.isDigital ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-700 dark:text-cyan-300">
+                          <Zap className="h-3 w-3 shrink-0" />
+                          <span>Digital · Instant Access</span>
                         </span>
                       ) : null}
 
@@ -301,6 +332,26 @@ export function CheckoutSummaryCarousel({
                           </span>
                         </span>
                       ) : null}
+
+                      {item.finalSale ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                          <span>Final Sale</span>
+                        </span>
+                      ) : null}
+
+                      {customBadges.map((badge, bIdx) => (
+                        <span
+                          key={`cb-${bIdx}`}
+                          style={{
+                            backgroundColor: badge.bgColor || undefined,
+                            color: badge.textColor || undefined,
+                          }}
+                          className="inline-flex items-center rounded-full border border-border/50 bg-muted/70 px-2.5 py-0.5 text-[11px] font-semibold text-foreground"
+                        >
+                          {badge.text}
+                        </span>
+                      ))}
                     </div>
                   ) : null}
                 </div>
@@ -310,59 +361,26 @@ export function CheckoutSummaryCarousel({
         })}
       </div>
 
-      {/* Animated 15-second progress dots + subtle controls */}
+      {/* Minimized pagination dots centered directly below the items box (no arrows) */}
       {hasMultiple ? (
-        <div className="flex items-center justify-between gap-2 px-1">
-          <button
-            type="button"
-            onClick={() => scrollToIndex(safeIndex - 1)}
-            aria-label="Previous item"
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-background/85 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-
-          <div className="flex items-center gap-1.5">
-            {items.map((_, idx) => {
-              const isActive = idx === safeIndex;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  aria-label={`View item ${idx + 1}`}
-                  onClick={() => scrollToIndex(idx)}
-                  className={cn(
-                    "relative h-1.5 overflow-hidden rounded-full transition-all duration-300",
-                    isActive
-                      ? "w-7 bg-muted-foreground/25"
-                      : "w-1.5 bg-muted-foreground/35 hover:bg-muted-foreground/60",
-                  )}
-                >
-                  {isActive ? (
-                    <motion.span
-                      key={`fill-${safeIndex}-${paused ? "paused" : "run"}`}
-                      initial={{ width: "0%" }}
-                      animate={{ width: paused ? "100%" : "100%" }}
-                      transition={{
-                        duration: paused ? 0.15 : autoAdvanceMs / 1000,
-                        ease: "linear",
-                      }}
-                      className="absolute inset-y-0 left-0 rounded-full bg-foreground"
-                    />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => scrollToIndex(safeIndex + 1)}
-            aria-label="Next item"
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-background/85 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
+        <div className="flex items-center justify-center gap-1.5 pt-0.5">
+          {items.map((_, idx) => {
+            const isActive = idx === safeIndex;
+            return (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`View item ${idx + 1}`}
+                onClick={() => scrollToIndex(idx)}
+                className={cn(
+                  "h-1.5 rounded-full transition-all duration-300",
+                  isActive
+                    ? "w-4 bg-foreground/85"
+                    : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/55",
+                )}
+              />
+            );
+          })}
         </div>
       ) : null}
     </div>

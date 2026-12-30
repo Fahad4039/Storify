@@ -1,7 +1,7 @@
 import { successResponse } from "@/lib/api/response";
 import { withApi } from "@/lib/api/handler";
 import { connectDB } from "@/lib/db";
-import { Cart } from "@/models";
+import { Cart, CustomerProfile } from "@/models";
 import { getSettings } from "@/models/settings.model";
 import { isLoyaltyOn } from "@/lib/customers/loyalty";
 import { redeemPolicy } from "@/lib/loyalty/redeem";
@@ -24,16 +24,22 @@ export const GET = withApi(
     const cart = await Cart.findOne({ userId: session.user.id })
       .select("_id")
       .lean<{ _id: unknown } | null>();
-    const { points, debt } = await checkoutPointsAvailable({
-      userId: session.user.id,
-      cartId: cart?._id,
-      currency,
-    });
+    const [{ points, debt }, profile] = await Promise.all([
+      checkoutPointsAvailable({
+        userId: session.user.id,
+        cartId: cart?._id,
+        currency,
+      }),
+      CustomerProfile.findOne({ userId: session.user.id })
+        .select("loyaltyTier")
+        .lean<{ loyaltyTier?: string | null } | null>(),
+    ]);
     return successResponse({
       enabled: true,
       currency,
       points,
       debt,
+      tier: profile?.loyaltyTier || "bronze",
       policy: redeemPolicy(settings.orders),
     });
   },

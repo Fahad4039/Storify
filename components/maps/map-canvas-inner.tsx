@@ -180,6 +180,8 @@ export default function MapCanvasInner({
         style: styleFor(first.base, first.mode),
         center: center ?? DEFAULT_CENTER,
         zoom: zoom ?? (center ? 12 : 1.5),
+        pitch: zoom && zoom >= 14 ? 32 : 0,
+        pixelRatio: typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1,
         attributionControl: { compact: true },
       });
       mapRef.current = map;
@@ -189,6 +191,27 @@ export default function MapCanvasInner({
       // A new style takes its layers with it, so every style load draws them again.
       map.on("style.load", () => {
         styleReady.current = true;
+        // Enhance vector maps with realistic 3D extruded buildings when supported
+        try {
+          if (map && map.getSource("openmaptiles") && !map.getLayer("storify-3d-buildings")) {
+            const isDarkMode = live.current.mode === "dark";
+            map.addLayer({
+              id: "storify-3d-buildings",
+              source: "openmaptiles",
+              "source-layer": "building",
+              type: "fill-extrusion",
+              minzoom: 14,
+              paint: {
+                "fill-extrusion-color": isDarkMode ? "#262b38" : "#d8dee9",
+                "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
+                "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+                "fill-extrusion-opacity": 0.72,
+              },
+            });
+          }
+        } catch {
+          // Non-vector or custom styles without openmaptiles source skip 3D layer cleanly
+        }
         draw();
       });
       map.on("click", (event: MapMouseEvent) => {

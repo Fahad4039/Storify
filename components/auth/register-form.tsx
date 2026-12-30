@@ -117,6 +117,13 @@ export function useRegisterForm({
           email: data.email,
         });
       }
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem("storify_recent_auth_at", String(Date.now()));
+        } catch {
+          // Ignore storage errors
+        }
+      }
       posthogClient.capture("user_registered", {
         verification_required: verificationRequired,
       });

@@ -332,6 +332,13 @@ export interface Settings {
       /** Draw payouts up on each seller's own schedule. */
       autoPayoutDrafts?: boolean;
     };
+    /** Post-order milestone reward card on Order Complete page (v3.5.3). */
+    orderMilestoneReward?: {
+      enabled?: boolean;
+      targetOrders?: number;
+      title?: string;
+      description?: string;
+    };
     /** Optional: a store saved before these settings existed carries none. */
     returns?: {
       windowDays?: number;

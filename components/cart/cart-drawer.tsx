@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/language/link";
 import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
-import { X, ShoppingBag, Trash2, Loader2, ArrowRight, Minus, Plus } from "lucide-react";
+import { X, ShoppingBag, Trash2, Loader2, ArrowRight, Minus, Plus, Sparkles, Zap, CalendarClock, AlertTriangle } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -31,7 +31,6 @@ import { toast } from "@/components/ui/toast-notification";
 import { refusalMessage } from "@/lib/api/client";
 import { analyticsItemsFromCart, trackCartView } from "@/lib/analytics/events";
 import { formatPreorderReleaseDate } from "@/lib/products/preorder-date";
-import { CartProtection } from "@/components/checkout/payment-protection";
 import { AnimatedPrice } from "@/components/ui/animated-price";
 import {
   cartChangeErrorText,
@@ -280,38 +279,109 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                   {item.name}
                 </h3>
 
-                {/* Unit price & quantity summary */}
-                <p className="text-xs text-muted-foreground mb-1.5 tabular-nums">
-                  {formatPrice(item.price)} each{item.quantity > 1 ? ` × ${item.quantity}` : ""}
-                </p>
+                {/* Unit price, real compare-at strikethrough & savings */}
+                {(() => {
+                  const hasDiscount =
+                    typeof item.compareAtPrice === "number" &&
+                    item.compareAtPrice > item.price;
+                  const unitSavings =
+                    hasDiscount && item.compareAtPrice
+                      ? (item.compareAtPrice - item.price) * item.quantity
+                      : 0;
+                  const pctOff =
+                    hasDiscount && item.compareAtPrice && item.compareAtPrice > 0
+                      ? Math.round(((item.compareAtPrice - item.price) / item.compareAtPrice) * 100)
+                      : 0;
+                  return (
+                    <>
+                      <div className="mb-1.5 flex flex-wrap items-baseline gap-1.5 text-xs tabular-nums">
+                        <span className="font-semibold text-foreground">
+                          {formatPrice(item.price)}
+                        </span>
+                        {hasDiscount && item.compareAtPrice ? (
+                          <span className="text-muted-foreground line-through">
+                            {formatPrice(item.compareAtPrice)}
+                          </span>
+                        ) : null}
+                        <span className="text-muted-foreground">
+                          each{item.quantity > 1 ? ` × ${item.quantity}` : ""}
+                        </span>
+                      </div>
+
+                      {/* Real product badges: Discount, Featured, Digital, Pre-order, Final Sale, Custom */}
+                      {(hasDiscount ||
+                        item.featured ||
+                        item.isDigital ||
+                        item.finalSale ||
+                        item.purchaseType === "preorder" ||
+                        (item.customBadges && item.customBadges.length > 0)) ? (
+                        <div className="mb-2 flex flex-wrap items-center gap-1">
+                          {hasDiscount && unitSavings > 0 ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                              <span>
+                                {pctOff > 0 ? `${pctOff}% OFF · ` : ""}Save {formatPrice(unitSavings)}
+                              </span>
+                            </span>
+                          ) : null}
+                          {item.featured ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                              <span>Featured</span>
+                            </span>
+                          ) : null}
+                          {item.isDigital ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-cyan-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <Zap className="h-2.5 w-2.5 shrink-0" />
+                              <span>Digital · Instant Access</span>
+                            </span>
+                          ) : null}
+                          {item.purchaseType === "preorder" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <CalendarClock className="h-2.5 w-2.5 shrink-0" />
+                              <span>
+                                Pre-order
+                                {formatPreorderDate(item.preorderReleaseDate)
+                                  ? ` · ${formatPreorderDate(item.preorderReleaseDate)}`
+                                  : ""}
+                              </span>
+                            </span>
+                          ) : null}
+                          {item.finalSale ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
+                              <span>{finalSaleLabel}</span>
+                            </span>
+                          ) : null}
+                          {item.customBadges?.map((badge, bIdx) => (
+                            <span
+                              key={`${badge.badgeId || badge.name}-${bIdx}`}
+                              style={{
+                                backgroundColor: badge.color || "var(--primary)",
+                                color: badge.textColor || "#ffffff",
+                              }}
+                              className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                            >
+                              {badge.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {item.purchaseType === "preorder" && preorderPayment ? (
+                        <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">
+                          Due now {formatPrice(preorderPayment.dueNow)} / later {formatPrice(preorderPayment.dueLater)}
+                        </p>
+                      ) : null}
+                    </>
+                  );
+                })()}
 
                 {/* What was chosen on this line: "Color: White · Size: M" */}
                 {variantLines.length > 0 && (
                   <p className="text-xs text-muted-foreground mb-2 leading-relaxed">
                     {variantLines.join(" · ")}
                   </p>
-                )}
-                {item.finalSale ? (
-                  <p className="mb-2 text-xs text-muted-foreground">
-                    {finalSaleLabel}
-                  </p>
-                ) : null}
-                {item.purchaseType === "preorder" && (
-                  <div className="mb-2 space-y-1 text-xs font-medium text-status-on-info">
-                    <p>
-                      {formatPreorderDate(item.preorderReleaseDate)
-                        ? `Pre-order - ships around ${formatPreorderDate(
-                            item.preorderReleaseDate,
-                          )}`
-                        : "Pre-order"}
-                    </p>
-                    {preorderPayment ? (
-                      <p className="text-muted-foreground">
-                        Due now {formatPrice(preorderPayment.dueNow)} /
-                        later {formatPrice(preorderPayment.dueLater)}
-                      </p>
-                    ) : null}
-                  </div>
                 )}
 
                 {/* Quantity stepper — the same control as the product page,
@@ -391,11 +461,19 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                 </div>
               </div>
 
-              {/* Line Total */}
+              {/* Line Total with Compare-At Strikethrough */}
               <div className="flex flex-col items-end justify-between shrink-0">
-                <span className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-sm font-semibold tabular-nums text-foreground">
-                  <AnimatedPrice amount={item.price * item.quantity} />
-                </span>
+                <div className="flex flex-col items-end gap-0.5">
+                  {typeof item.compareAtPrice === "number" &&
+                  item.compareAtPrice > item.price ? (
+                    <span className="text-[11px] text-muted-foreground line-through tabular-nums">
+                      {formatPrice(item.compareAtPrice * item.quantity)}
+                    </span>
+                  ) : null}
+                  <span className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-sm font-semibold tabular-nums text-foreground">
+                    <AnimatedPrice amount={item.price * item.quantity} />
+                  </span>
+                </div>
                 {isRemoving ? (
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                 ) : null}
@@ -554,8 +632,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                   {cartQuantityBlockedText(t)}
                 </p>
               ) : null}
-              {/* The logos alone: the cart page and checkout carry the rest. */}
-              <CartProtection allFinalSale={false} compact />
+
 
               {/* Continue Shopping */}
               <button

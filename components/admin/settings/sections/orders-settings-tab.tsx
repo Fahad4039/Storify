@@ -88,6 +88,13 @@ export function OrdersSettingsTab(props: {
   // store saved before these settings existed carries none of them, and the
   // defaults are the behaviour it already has.
   const returns = orders.returns ?? {};
+  const milestoneReward = orders.orderMilestoneReward ?? {
+    enabled: true,
+    targetOrders: 5,
+    title: "Complete 5 orders to unlock a free Credit Card",
+    description:
+      "Keep shopping to unlock a free virtual store credit card for fast online payments.",
+  };
   const unlimited = returns.windowUnlimited === true;
   const daysUnit = t("windowOverrideDaysUnit");
 
@@ -193,6 +200,91 @@ export function OrdersSettingsTab(props: {
                 </SettingRow>
               </>
             )}
+          </SettingList>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Order Complete Reward Card</CardTitle>
+          <CardDescription>
+            Encourage customers to come back by showing a milestone progress card after checkout.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SettingList>
+            <SettingSwitchItem
+              title="Show milestone reward on Order Complete page"
+              description="Displays animated order checkboxes and your repeat-order perk after every order."
+              checked={milestoneReward.enabled !== false}
+              onCheckedChange={(checked) =>
+                updateNestedField("orders.orderMilestoneReward.enabled", checked)
+              }
+            />
+            {milestoneReward.enabled !== false ? (
+              <>
+                <SettingRow
+                  inputId="milestoneTargetOrders"
+                  label="Orders needed"
+                  hint="How many completed orders unlock this reward (between 2 and 10)."
+                >
+                  <NumberInput
+                    id="milestoneTargetOrders"
+                    className="w-24"
+                    min={2}
+                    max={10}
+                    step={1}
+                    value={milestoneReward.targetOrders ?? 5}
+                    whenEmpty={5}
+                    onValueChange={(next) =>
+                      updateNestedField(
+                        "orders.orderMilestoneReward.targetOrders",
+                        Math.max(2, Math.min(10, Math.round(next ?? 5))),
+                      )
+                    }
+                  />
+                  <SettingUnit>orders</SettingUnit>
+                </SettingRow>
+                <SettingRow
+                  inputId="milestoneTitle"
+                  label="Reward headline"
+                  hint="Shown in bold on the Order Complete reward card."
+                  align="start"
+                >
+                  <Input
+                    id="milestoneTitle"
+                    className="w-full max-w-md"
+                    maxLength={140}
+                    value={milestoneReward.title ?? ""}
+                    placeholder="Complete 5 orders to unlock a free Credit Card"
+                    onChange={(e) =>
+                      updateNestedField("orders.orderMilestoneReward.title", e.target.value)
+                    }
+                  />
+                </SettingRow>
+                <SettingRow
+                  inputId="milestoneDescription"
+                  label="Reward note"
+                  hint="Short line explaining what customers get when they complete the goal."
+                  align="start"
+                >
+                  <Textarea
+                    id="milestoneDescription"
+                    className="w-full max-w-md"
+                    rows={2}
+                    maxLength={260}
+                    value={milestoneReward.description ?? ""}
+                    placeholder="Keep shopping to unlock a free virtual store credit card for fast online payments."
+                    onChange={(e) =>
+                      updateNestedField(
+                        "orders.orderMilestoneReward.description",
+                        e.target.value,
+                      )
+                    }
+                  />
+                </SettingRow>
+              </>
+            ) : null}
           </SettingList>
         </CardContent>
       </Card>

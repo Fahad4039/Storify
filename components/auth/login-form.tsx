@@ -103,6 +103,13 @@ export function useLoginForm({
   };
 
   const redirectAfterLogin = async (userRole?: string) => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("storify_recent_auth_at", String(Date.now()));
+      } catch {
+        // Ignore storage errors
+      }
+    }
     if (redirectTo) {
       onSuccess?.();
       router.push(redirectTo);

@@ -53,6 +53,7 @@ import {
   Pencil,
   Undo2,
   ArrowRight,
+  Award,
   Bookmark,
   Check,
   Mail,
@@ -88,6 +89,8 @@ import {
 } from "@/components/checkout/checkout-contact-edit-sheet";
 import { CheckoutBillingMapSheet } from "@/components/checkout/checkout-billing-map-sheet";
 import { CheckoutSummaryCarousel } from "@/components/checkout/checkout-summary-carousel";
+import { CheckoutSummaryHighlights } from "@/components/checkout/checkout-summary-highlights";
+import { CheckoutSwipePayButton } from "@/components/checkout/checkout-swipe-pay-button";
 import {
   Sheet,
   SheetContent,
@@ -585,6 +588,7 @@ function CheckoutForm({
     currency: string;
     points: number;
     debt: number;
+    tier?: string;
     policy: RedeemPolicy;
   } | null>(null);
   const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false);
@@ -601,6 +605,7 @@ function CheckoutForm({
           currency: String(data.data.currency || "USD"),
           points: Math.max(0, Math.floor(Number(data.data.points) || 0)),
           debt: Math.max(0, Math.floor(Number(data.data.debt) || 0)),
+          tier: typeof data.data.tier === "string" ? data.data.tier : "bronze",
           policy: data.data.policy as RedeemPolicy,
         });
       })
@@ -1468,6 +1473,15 @@ function CheckoutForm({
     (fulfillmentMethod === "pickup" && !pickupAvailable)
   );
 
+  // Deterministic cart fingerprint so adding/changing items resets checkout to Step 1
+  const currentCartSignature = useMemo(() => {
+    if (!items || items.length === 0) return "";
+    return items
+      .map((item) => `${item.productId}:${item.variantId || ""}:${item.quantity}`)
+      .sort()
+      .join("|");
+  }, [items]);
+
   // Persist checkout progress & filled fields across reloads/reopens until order completion
   const checkoutProgressKey = `storify_checkout_progress_v1_${user?.id || "guest"}`;
   const checkoutProgressRestoredRef = useRef<string | null>(null);
@@ -1482,16 +1496,24 @@ function CheckoutForm({
   }, [checkoutProgressKey]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || authLoading) return;
+    if (typeof window === "undefined" || authLoading || !currentCartSignature) return;
     if (checkoutProgressRestoredRef.current === checkoutProgressKey) return;
     checkoutProgressRestoredRef.current = checkoutProgressKey;
     try {
+      const recentAuthAtRaw = window.localStorage.getItem("storify_recent_auth_at");
+      const recentAuthAt = recentAuthAtRaw ? Number(recentAuthAtRaw) : 0;
+      if (recentAuthAtRaw) {
+        window.localStorage.removeItem("storify_recent_auth_at");
+      }
+
       const raw =
         window.localStorage.getItem(checkoutProgressKey) ||
         window.localStorage.getItem("storify_checkout_progress_v1_guest");
       if (!raw) return;
       const saved = JSON.parse(raw) as {
         step?: number;
+        cartSignature?: string;
+        savedAt?: number;
         fulfillmentMethod?: CheckoutFulfillmentMethod;
         selectedPickupLocationId?: string | null;
         selectedSavedAddressIndex?: number | null;
@@ -1554,7 +1576,17 @@ function CheckoutForm({
       ) {
         setDeliveryMapPin(saved.deliveryMapPin);
       }
-      if (
+      const cartChanged =
+        Boolean(saved.cartSignature) &&
+        saved.cartSignature !== currentCartSignature;
+      const authIsFresh =
+        Number.isFinite(recentAuthAt) &&
+        recentAuthAt > 0 &&
+        (!saved.savedAt || recentAuthAt >= saved.savedAt - 5_000);
+
+      if (cartChanged || authIsFresh) {
+        setCheckoutStep(0);
+      } else if (
         typeof saved.step === "number" &&
         saved.step >= 0 &&
         saved.step <= 5
@@ -1569,16 +1601,25 @@ function CheckoutForm({
     } catch {
       // Ignore malformed stored progress
     }
-  }, [authLoading, checkoutProgressKey, countryAvailability, form, isDigitalOnly]);
+  }, [
+    authLoading,
+    checkoutProgressKey,
+    countryAvailability,
+    currentCartSignature,
+    form,
+    isDigitalOnly,
+  ]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || authLoading) return;
+    if (typeof window === "undefined" || authLoading || !currentCartSignature) return;
     if (checkoutProgressRestoredRef.current !== checkoutProgressKey) return;
     const persist = () => {
       try {
         const v = form.getValues();
         const snapshot = {
           step: checkoutStep,
+          cartSignature: currentCartSignature,
+          savedAt: Date.now(),
           fulfillmentMethod,
           selectedPickupLocationId,
           selectedSavedAddressIndex,
@@ -1623,6 +1664,7 @@ function CheckoutForm({
     authLoading,
     checkoutProgressKey,
     checkoutStep,
+    currentCartSignature,
     deliveryAddressMode,
     deliveryMapPin,
     form,
@@ -2061,11 +2103,14 @@ function CheckoutForm({
 
     form.setValue("firstName", resolvedFirst, { shouldValidate: true, shouldDirty: true });
     form.setValue("lastName", resolvedLast, { shouldValidate: true, shouldDirty: true });
-    form.setValue("address", values.address, { shouldValidate: true, shouldDirty: true });
+    const resolvedCity = values.city || values.state || values.address || "";
+    const resolvedState = values.state || resolvedCity;
+    const resolvedPostal = values.postalCode || "00000";
+    form.setValue("address", values.address || resolvedCity, { shouldValidate: true, shouldDirty: true });
     form.setValue("apartment", values.apartment, { shouldValidate: true, shouldDirty: true });
-    form.setValue("city", values.city || values.state || "", { shouldValidate: true, shouldDirty: true });
-    form.setValue("state", values.state, { shouldValidate: true, shouldDirty: true });
-    form.setValue("postalCode", values.postalCode, { shouldValidate: true, shouldDirty: true });
+    form.setValue("city", resolvedCity, { shouldValidate: true, shouldDirty: true });
+    form.setValue("state", resolvedState, { shouldValidate: true, shouldDirty: true });
+    form.setValue("postalCode", resolvedPostal, { shouldValidate: true, shouldDirty: true });
     form.setValue("country", resolvedCountry, { shouldValidate: true, shouldDirty: true });
     form.setValue("phone", fallbackPhone, { shouldValidate: true, shouldDirty: true });
     if (
@@ -4260,11 +4305,40 @@ function CheckoutForm({
         form.setValue("phone", fallbackPhone, { shouldDirty: false });
       }
     }
+    const hasSelectedLocation =
+      Boolean((form.getValues("address") || "").trim()) ||
+      Boolean((form.getValues("city") || "").trim()) ||
+      Boolean((form.getValues("state") || "").trim()) ||
+      Boolean(deliveryMapPin) ||
+      selectedSavedAddressIndex !== null;
+
     if (!(form.getValues("city") || "").trim()) {
-      const fallbackCity = (form.getValues("state") || "").trim();
+      const fallbackCity =
+        (form.getValues("state") || "").trim() ||
+        (form.getValues("address") || "").trim();
       if (fallbackCity) {
         form.setValue("city", fallbackCity, { shouldDirty: false });
       }
+    }
+    if (!(form.getValues("address") || "").trim() && hasSelectedLocation) {
+      const fallbackStreet =
+        (form.getValues("city") || "").trim() ||
+        (form.getValues("state") || "").trim() ||
+        (deliveryMapPin
+          ? `${deliveryMapPin[1].toFixed(5)}, ${deliveryMapPin[0].toFixed(5)}`
+          : "");
+      if (fallbackStreet) {
+        form.setValue("address", fallbackStreet, { shouldDirty: false });
+      }
+    }
+    if (!(form.getValues("state") || "").trim() && hasSelectedLocation) {
+      const fallbackState = (form.getValues("city") || "").trim();
+      if (fallbackState) {
+        form.setValue("state", fallbackState, { shouldDirty: false });
+      }
+    }
+    if (!(form.getValues("postalCode") || "").trim() && hasSelectedLocation) {
+      form.setValue("postalCode", "00000", { shouldDirty: false });
     }
     if (!(form.getValues("country") || "").trim() && defaultCountry) {
       form.setValue("country", defaultCountry, { shouldDirty: false });
@@ -5225,6 +5299,46 @@ function CheckoutForm({
                     <h3 className="mt-1 max-w-full truncate text-2xl font-bold tracking-tight text-foreground">
                       {contactDraftOverride.name || user?.name || "Customer"}
                     </h3>
+                    {(() => {
+                      const rawTier = String(loyaltyFetched?.tier || "bronze").toLowerCase();
+                      const tierMeta: Record<
+                        string,
+                        { label: string; className: string }
+                      > = {
+                        platinum: {
+                          label: "Platinum Member",
+                          className:
+                            "border-slate-400/50 bg-linear-to-r from-slate-200/80 via-white to-slate-200/80 text-slate-900 dark:from-slate-800 dark:via-slate-700 dark:to-slate-800 dark:text-slate-100",
+                        },
+                        gold: {
+                          label: "Gold Member",
+                          className:
+                            "border-amber-500/45 bg-linear-to-r from-amber-500/15 via-yellow-400/20 to-amber-500/15 text-amber-800 dark:text-amber-300",
+                        },
+                        silver: {
+                          label: "Silver Member",
+                          className:
+                            "border-zinc-400/45 bg-linear-to-r from-zinc-400/15 via-slate-300/20 to-zinc-400/15 text-zinc-700 dark:text-zinc-200",
+                        },
+                        bronze: {
+                          label: "Bronze Member",
+                          className:
+                            "border-orange-500/35 bg-linear-to-r from-orange-500/12 via-amber-600/15 to-orange-500/12 text-orange-800 dark:text-orange-300",
+                        },
+                      };
+                      const badge = tierMeta[rawTier] ?? tierMeta.bronze;
+                      return (
+                        <span
+                          className={cn(
+                            "mt-2 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold tracking-wide shadow-xs",
+                            badge.className,
+                          )}
+                        >
+                          <Award className="h-3.5 w-3.5 shrink-0" />
+                          <span>{badge.label}</span>
+                        </span>
+                      );
+                    })()}
 
                     <div className="mt-4 w-full rounded-2xl border border-border/60 bg-background/85 p-3.5 text-left shadow-sm">
                       <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-border/50 pb-2">
@@ -6077,9 +6191,9 @@ function CheckoutForm({
                       type="button"
                       onClick={() => void handleContinueFromDelivery()}
                       disabled={
-                        fulfillmentBlocked ||
                         (fulfillmentMethod === "pickup" &&
-                          (pickupAvailability.loading || pickupSelectionRequired))
+                          (fulfillmentBlocked || pickupAvailability.loading || pickupSelectionRequired)) ||
+                        (fulfillmentMethod === "delivery" && !deliveryAvailable && pickupAvailable)
                       }
                       className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
@@ -6381,10 +6495,6 @@ function CheckoutForm({
 
                   {/* Step 2 Navigation: Back (left) + Next (right) */}
                   <div className="space-y-3 pt-1">
-                    <EarnPointsNote
-                      variant="order"
-                      amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
-                    />
                     <div className="flex items-center gap-2">
                       <Button
                         type="button"
@@ -6433,10 +6543,18 @@ function CheckoutForm({
                     nextStepLabel="Payment"
                   />
 
-                  {/* Horizontal Auto-Scrolling Order Items Carousel (15s interval) */}
+                  {/* Horizontal Auto-Scrolling Order Items Carousel (10s system-only interval) */}
                   <CheckoutSummaryCarousel
                     items={items.map((item) => {
-                      const checkoutItem = item as CheckoutCartItem;
+                      const checkoutItem = item as CheckoutCartItem & {
+                        featured?: boolean;
+                        isDigital?: boolean;
+                        customBadges?: Array<{
+                          text: string;
+                          bgColor?: string;
+                          textColor?: string;
+                        }>;
+                      };
                       return {
                         productId: item.productId,
                         variantId: item.variantId,
@@ -6452,6 +6570,11 @@ function CheckoutForm({
                         finalSale: Boolean(
                           (checkoutItem as { finalSale?: boolean }).finalSale,
                         ),
+                        featured: Boolean(checkoutItem.featured),
+                        isDigital: Boolean(checkoutItem.isDigital),
+                        customBadges: Array.isArray(checkoutItem.customBadges)
+                          ? checkoutItem.customBadges
+                          : undefined,
                         purchaseType: checkoutItem.purchaseType,
                         preorderReleaseDate: checkoutItem.preorderReleaseDate,
                         preorderDepositType: (
@@ -6466,7 +6589,7 @@ function CheckoutForm({
                     editCartLabel="View Cart"
                     onViewCart={() => setCartDrawerOpen(true)}
                     formatPrice={formatPrice}
-                    autoAdvanceMs={15_000}
+                    autoAdvanceMs={10_000}
                   />
 
                   {/* Collapsible Promo / Coupon Code (closed by default, opens on click) */}
@@ -6640,12 +6763,41 @@ function CheckoutForm({
                     ) : null}
                   </div>
 
-                  {/* Coins / Loyalty points earned on this order */}
-                  <EarnPointsNote
-                    variant="order"
-                    amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
-                    className="rounded-2xl border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs font-medium text-foreground shadow-sm"
-                  />
+                  {/* Rotating 10-second Order Highlights Ticker (Digital, Savings, Featured, Pre-order, Points) */}
+                  {(() => {
+                    const hasDigitalItems = items.some((it) =>
+                      Boolean((it as { isDigital?: boolean }).isDigital),
+                    );
+                    const hasFeaturedItems = items.some((it) =>
+                      Boolean((it as { featured?: boolean }).featured),
+                    );
+                    const hasPreorderItems = items.some(
+                      (it) => it.purchaseType === "preorder",
+                    );
+                    const itemDiscountSavings = items.reduce((sum, it) => {
+                      const cmp = (it as { compareAtPrice?: number | null }).compareAtPrice;
+                      if (typeof cmp === "number" && cmp > it.price) {
+                        return sum + (cmp - it.price) * it.quantity;
+                      }
+                      return sum;
+                    }, 0);
+                    const totalSavings =
+                      itemDiscountSavings + Math.max(0, discount) + Math.max(0, loyaltyAmountApplied);
+                    return (
+                      <CheckoutSummaryHighlights
+                        hasDigitalItems={hasDigitalItems}
+                        hasFeaturedItems={hasFeaturedItems}
+                        hasPreorderItems={hasPreorderItems}
+                        totalSavings={totalSavings}
+                        pointsBaseAmount={Math.max(
+                          0,
+                          subtotal - discount - loyaltyAmountApplied,
+                        )}
+                        formatPrice={formatPrice}
+                        intervalMs={10_000}
+                      />
+                    );
+                  })()}
 
                   {/* Step 3 Navigation: Back (left) + Sleek Single-Line CTA (right) */}
                   <div className="flex items-center gap-2 pt-1">
@@ -7480,58 +7632,46 @@ function CheckoutForm({
                     </div>
                   ) : null}
 
-                  {/* Golden-coin Points Preview before placing order */}
-                  <EarnPointsNote
-                    variant="order"
-                    amount={Math.max(0, subtotal - discount - loyaltyAmountApplied)}
-                  />
+                  {/* Step 4 Final Action: Realistic Swipe-to-Complete Slider (no Back button, no points line) */}
+                  {(() => {
+                    const activePaymentOption = paymentMethods.find(
+                      (m) => m.value === selectedPayment,
+                    );
+                    const selectedMethodName = storeCreditCoversAll
+                      ? "Store Credit"
+                      : redirectPaymentProviderName || activePaymentOption?.label || "";
+                    const swipeLabel = codAdvancePaying && codAdvanceOffered
+                      ? `Swipe to Pay ${formatPrice(codAdvanceOffered.quote.online)}`
+                      : selectedMethodName
+                        ? `Swipe to Continue with ${selectedMethodName}`
+                        : "Swipe to Complete Order";
 
-                  {/* Step 3 Action Row: Back (left) + Animated Complete Order (right) */}
-                  <div className="flex items-center gap-2.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="lg"
-                      onClick={() => {
-                        setCheckoutStep(3);
-                        scrollCheckoutTop();
-                      }}
-                      className="h-12 shrink-0 gap-1.5 rounded-2xl border-border/70 bg-background/70 px-4 text-sm font-semibold backdrop-blur-md"
-                    >
-                      <Undo2 className="h-4 w-4 shrink-0" />
-                      <span>{t("common.back")}</span>
-                    </Button>
-                    <AnimatedCompleteOrderButton
-                      isSubmitting={isSubmitting}
-                      disabled={
-                        isSubmitting ||
-                        fulfillmentBlocked ||
-                        (!isDigitalOnly && pickupAvailability.loading) ||
-                        shippingUnavailable ||
-                        shippingRateFailed ||
-                        shippingQuotePending ||
-                        pickupSelectionRequired ||
-                        (noPaymentMethodAvailable && !storeCreditCoversAll)
-                      }
-                    >
-                      {isSubmitting ? (
-                        <span>{t("common.loading")}</span>
-                      ) : codAdvancePaying && codAdvanceOffered ? (
-                        <span>
-                          {tr("checkout.codAdvance.placeOrderPaying", "Pay {amount} and place order", {
-                            amount: formatPrice(codAdvanceOffered.quote.online),
-                          })}
-                        </span>
-                      ) : redirectPaymentProvider ? (
-                        <>
-                          <PaymentProviderLogo provider={redirectPaymentProvider} />
-                          <span>Continue with {redirectPaymentProviderName}</span>
-                        </>
-                      ) : (
-                        <span>{t("checkout.completeOrder")}</span>
-                      )}
-                    </AnimatedCompleteOrderButton>
-                  </div>
+                    return (
+                      <CheckoutSwipePayButton
+                        label={swipeLabel}
+                        submittingLabel={t("common.loading")}
+                        leadingIcon={
+                          redirectPaymentProvider ? (
+                            <PaymentProviderLogo provider={redirectPaymentProvider} />
+                          ) : undefined
+                        }
+                        isSubmitting={isSubmitting}
+                        disabled={
+                          isSubmitting ||
+                          fulfillmentBlocked ||
+                          (!isDigitalOnly && pickupAvailability.loading) ||
+                          shippingUnavailable ||
+                          shippingRateFailed ||
+                          shippingQuotePending ||
+                          pickupSelectionRequired ||
+                          (noPaymentMethodAvailable && !storeCreditCoversAll)
+                        }
+                        onConfirm={() => {
+                          void form.handleSubmit(onSubmit, onInvalid)();
+                        }}
+                      />
+                    );
+                  })()}
 
                   {checkoutSettings.trust.supportText.trim() ? (
                     <p className="pt-1 text-center text-xs text-muted-foreground">

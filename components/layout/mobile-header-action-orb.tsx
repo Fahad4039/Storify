@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Forward, Moon, ShoppingCart, Sun } from "lucide-react";
+import { Moon, ShoppingCart, Sun } from "lucide-react";
+import { SpotlightShareIcon } from "@/components/ui/spotlight-share-icon";
 import { CART_FLY_EVENT } from "@/components/layout/cart-fly-animator";
 import { useCart } from "@/hooks/use-cart";
 import { useWishlist } from "@/hooks/use-wishlist";
@@ -251,11 +252,11 @@ export function MobileHeaderActionOrb({
     };
   }, [effectiveActions]);
 
-  // Smooth continuous auto-cycle while header is visible (never holds on any single icon)
+  // Smooth 10-second auto-cycle while header is visible; resets to 0 on click or swipe
   useEffect(() => {
     if (!headerVisible || effectiveActions.length <= 1) return;
-    const requestedMs = Math.round(cycleIntervalMs || 4200);
-    const ms = Math.min(5500, Math.max(2500, requestedMs > 6000 ? 4200 : requestedMs));
+    const requestedMs = Math.round(cycleIntervalMs || 10_000);
+    const ms = Math.max(3000, requestedMs);
     const id = window.setInterval(() => {
       setDirection(1);
       setActiveIndex((prev) => (prev + 1) % effectiveActions.length);
@@ -333,6 +334,8 @@ export function MobileHeaderActionOrb({
     if (!activeAction) {
       return;
     }
+    timerResetKey.current += 1;
+    setCycleTick(timerResetKey.current);
     runAction(activeAction);
   };
 
@@ -341,7 +344,7 @@ export function MobileHeaderActionOrb({
       act.id === "__cart_fly__" ? (
         <ShoppingCart className={iconClass} aria-hidden="true" />
       ) : act.type === "share" ? (
-        <Forward className={iconClass} aria-hidden="true" />
+        <SpotlightShareIcon className={iconClass} />
       ) : act.type === "theme" ? (
         isDark ? (
           <Sun className={iconClass} aria-hidden="true" />

@@ -603,6 +603,13 @@ interface IOrderSettings {
   loyaltyTierPlatinumBonus?: number;
   commission: ICommissionSettings;
   returns: IReturnPolicySettings;
+  /** Post-order milestone reward card shown on the Order Complete page (Storify v3.5.3). */
+  orderMilestoneReward?: {
+    enabled?: boolean;
+    targetOrders?: number;
+    title?: string;
+    description?: string;
+  };
 }
 
 type ShippingRateType =
@@ -2679,6 +2686,33 @@ const SettingsSchema = new Schema<ISettings>(
             default: DEFAULT_LOYALTY_TIER_BONUS_PERCENT,
             min: 0,
             max: MAX_LOYALTY_TIER_BONUS_PERCENT,
+          },
+          orderMilestoneReward: {
+            type: new Schema(
+              {
+                enabled: { type: Boolean, default: true },
+                targetOrders: { type: Number, default: 5, min: 2, max: 10 },
+                title: {
+                  type: String,
+                  default: "Complete 5 orders to unlock a free Credit Card",
+                  maxlength: 140,
+                },
+                description: {
+                  type: String,
+                  default:
+                    "Keep shopping to unlock a free virtual store credit card for fast online payments.",
+                  maxlength: 260,
+                },
+              },
+              { _id: false },
+            ),
+            default: () => ({
+              enabled: true,
+              targetOrders: 5,
+              title: "Complete 5 orders to unlock a free Credit Card",
+              description:
+                "Keep shopping to unlock a free virtual store credit card for fast online payments.",
+            }),
           },
           commission: {
             type: new Schema(

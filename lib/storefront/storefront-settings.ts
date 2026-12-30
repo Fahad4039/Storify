@@ -99,6 +99,19 @@ export const getStorefrontSettings = unstable_cache(
       addressCheckAtCheckout: resolveAddressHoldSettings(
         settings.shipping?.addressHold,
       ).suggestAtCheckout,
+      orderMilestoneReward: {
+        enabled: settings.orders?.orderMilestoneReward?.enabled !== false,
+        targetOrders: Math.max(
+          2,
+          Math.min(10, Math.floor(Number(settings.orders?.orderMilestoneReward?.targetOrders) || 5)),
+        ),
+        title:
+          settings.orders?.orderMilestoneReward?.title?.trim() ||
+          `Complete 5 orders to unlock a free ${general?.storeName?.trim() || appConfig.name} Credit Card`,
+        description:
+          settings.orders?.orderMilestoneReward?.description?.trim() ||
+          "Keep shopping to unlock a free virtual store credit card for fast online payments.",
+      },
       storeName: general?.storeName?.trim() || appConfig.name,
       storeDescription: general?.storeDescription?.trim() || "",
       storeEmail: general?.storeEmail?.trim() || "",

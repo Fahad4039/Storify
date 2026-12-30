@@ -82,8 +82,8 @@ export default async function AuthLayout({ children, params }: LayoutProps) {
           ctx={groupCtx}
           className="contents"
         />
-        <main className="flex min-h-[calc(100svh-4rem)] items-center justify-center p-4 md:min-h-[calc(100svh-7.25rem)]">
-          <div className="auth-stage w-full max-w-5xl [&>*:not(.auth-wide)]:mx-auto [&>*:not(.auth-wide)]:max-w-md">
+        <main className="flex flex-1 min-h-[calc(100svh-4rem)] items-center justify-center px-4 pt-24 pb-16 sm:pt-28 sm:pb-20 md:min-h-[calc(100svh-7.25rem)]">
+          <div className="auth-stage w-full max-w-5xl [&>*:not(.auth-wide)]:mx-auto [&>*:not(.auth-wide)]:max-w-[420px]">
             {children}
           </div>
         </main>

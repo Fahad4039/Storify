@@ -15,7 +15,6 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
-  Forward,
   Star,
   Store,
 } from "lucide-react";
@@ -24,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { AppImage } from "@/components/ui/app-image";
 import { SpotlightCard } from "@/components/ui/spotlight-card";
+import { SpotlightShareIcon } from "@/components/ui/spotlight-share-icon";
 import { StorifyShareSheet } from "@/components/store/storify-share-sheet";
 import { StorefrontChatButton } from "@/components/chat/storefront-chat-button";
 import { useAuth } from "@/hooks/use-auth";
@@ -293,18 +293,18 @@ function VendorCard({
     <>
       <SpotlightCard
         theme={isDark ? "dark" : "light"}
-        spotlightColor="var(--primary)"
-        intensity={0.42}
-        spotlightSize={360}
-        softness={0.75}
+        spotlightColor={isDark ? "#ffffff" : "#18181b"}
+        intensity={0.15}
+        spotlightSize={240}
+        softness={0.7}
         shape="circle"
-        borderGlow={0.95}
-        proximity={220}
-        smoothing={0.45}
+        borderGlow={0.6}
+        proximity={80}
+        smoothing={0.3}
         grain={0}
         ambient
         flare
-        className="group flex h-full flex-col !p-3 sm:!p-3.5"
+        className="group flex h-full flex-col !p-3.5 sm:!p-4"
       >
         {/* 1. Store Banner */}
         <Link
@@ -349,14 +349,14 @@ function VendorCard({
             )}
           </Link>
 
-          {/* Modern Forward Share Icon Button (theme-adaptive) */}
+          {/* Official React Bits Spotlight Share Icon Button */}
           <button
             type="button"
             onClick={() => setShareOpen(true)}
             aria-label={`Share ${vendor.storeName}`}
-            className="absolute right-0.5 top-2 grid h-9 w-9 place-items-center rounded-full border border-primary/25 bg-primary/10 text-primary backdrop-blur-sm transition-all hover:bg-primary hover:text-primary-foreground active:scale-95"
+            className="absolute right-0.5 top-2 grid h-9 w-9 place-items-center rounded-full border border-border/70 bg-background/85 text-foreground shadow-xs backdrop-blur-sm transition-all hover:bg-foreground hover:text-background active:scale-95"
           >
-            <Forward className="h-4 w-4" />
+            <SpotlightShareIcon className="h-4 w-4" />
           </button>
 
           {/* 3. Store Name + New Store / Verified Store Status with Icon */}

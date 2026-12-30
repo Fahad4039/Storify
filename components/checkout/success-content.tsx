@@ -5,20 +5,31 @@ import { useEffect, useState } from "react";
 import Link from "@/components/language/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { motion } from "motion/react";
 import {
   ArrowRight,
-  CheckCircle2,
+  Check,
   CircleAlert,
   Clock3,
+  Copy,
   Download,
   Loader2,
   Package,
+  ShoppingBag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast-notification";
 import { WarningBanner } from "@/components/ui/warning-banner";
 import { OrderDownloads } from "@/components/account/order-downloads";
+import {
+  OrderConfirmedHeroAnimation,
+  OrderMilestoneRewardCard,
+  type OrderMilestoneRewardConfig,
+} from "@/components/checkout/order-complete-animations";
+import { RelatedProductsCarousel } from "@/components/products/related-products-carousel";
+import type { ModernProduct } from "@/components/products/modern-product-card";
+import type { Locale } from "@/config/i18n.config";
 import { useCartActions } from "@/hooks/use-cart";
 import { useAuth } from "@/hooks/use-auth";
 import { useCurrency } from "@/providers/currency-provider";
@@ -158,7 +169,19 @@ function isFailedCheckoutSessionStatus(status: string) {
   return status === "unpaid";
 }
 
-export function CheckoutSuccessContent() {
+export interface CheckoutSuccessContentProps {
+  locale?: Locale;
+  storeName?: string;
+  milestoneReward?: OrderMilestoneRewardConfig;
+  trendingProducts?: ModernProduct[];
+}
+
+export function CheckoutSuccessContent({
+  locale = "en" as Locale,
+  storeName = "Storify",
+  milestoneReward,
+  trendingProducts = [],
+}: CheckoutSuccessContentProps) {
   const t = useTranslations();
   const searchParams = useSearchParams();
   const { refreshCart } = useCartActions();
@@ -249,6 +272,43 @@ export function CheckoutSuccessContent() {
   const [refundDetails, setRefundDetails] =
     useState<PaymentRefundDetails | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [copiedOrder, setCopiedOrder] = useState(false);
+  const [completedOrdersCount, setCompletedOrdersCount] = useState(1);
+
+  useEffect(() => {
+    if (verificationState !== "confirmed" || !isAuthenticated) return;
+    let cancelled = false;
+    fetch("/api/orders?limit=1", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (cancelled || !payload) return;
+        const total = Number(
+          payload?.pagination?.total ??
+            payload?.data?.pagination?.total ??
+            payload?.total ??
+            1,
+        );
+        if (Number.isFinite(total) && total >= 1) {
+          setCompletedOrdersCount(Math.floor(total));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [verificationState, isAuthenticated]);
+
+  const handleCopyOrderNumber = async () => {
+    if (!verifiedOrder) return;
+    try {
+      await navigator.clipboard.writeText(verifiedOrder);
+      setCopiedOrder(true);
+      toast.success("Order ID copied");
+      window.setTimeout(() => setCopiedOrder(false), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
 
   useEffect(() => {
     if (verificationState === "confirmed") {
@@ -1332,102 +1392,184 @@ export function CheckoutSuccessContent() {
     );
   }
 
+  const effectiveMilestone: OrderMilestoneRewardConfig = milestoneReward ?? {
+    enabled: true,
+    targetOrders: 5,
+    title: `Complete 5 orders to unlock a free ${storeName} Credit Card`,
+    description:
+      "Keep shopping to unlock a free virtual store credit card for fast online payments.",
+  };
+
   return (
-    <div className="container mx-auto px-4 py-16">
-      <Card className="max-w-lg mx-auto text-center">
-        <CardContent className="pt-8 pb-8">
-          <div className="mb-6">
-            <CheckCircle2 className="h-20 w-20 mx-auto text-green-500" />
-          </div>
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
+      <div className="mx-auto max-w-lg space-y-5">
+        {/* Main Order Confirmed Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Card className="overflow-hidden rounded-[28px] border-border/60 bg-background/95 text-center shadow-xl shadow-black/5">
+            <CardContent className="space-y-5 px-5 pt-7 pb-7 sm:px-7">
+              {/* Stage 1 Animation: Green Checkmark + Congratulations Burst */}
+              <OrderConfirmedHeroAnimation storeName={storeName} />
 
-          <h1 className="text-2xl font-bold mb-2">
-            {t("checkout.orderSuccess")}
-          </h1>
-          <p className="text-muted-foreground mb-6">
-            {t("checkout.orderSuccessDescription")}
-          </p>
-
-          {refundDetails && refundDetails.refundedAmount > 0 && (
-            <WarningBanner className="mb-6 text-start">
-              {t("checkout.itemsDroppedRefunded", {
-                amount: formatPrice(refundDetails.refundedAmount),
-              })}
-            </WarningBanner>
-          )}
-
-          {verifiedOrder && (
-            <div className="bg-muted/50 rounded-lg p-4 mb-6">
-              <div className="flex items-center justify-center gap-2 text-sm">
-                <Package className="h-4 w-4" />
-                <span>
-                  {t("checkout.orderNumber")}
-                  : <strong>{verifiedOrder}</strong>
-                </span>
+              <div className="space-y-1.5">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                  {t("checkout.orderSuccess")}
+                </h1>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {t("checkout.orderSuccessDescription")}
+                </p>
               </div>
-              {/* Cash on delivery with part paid now: the shopper keeps the
-                  rest ready for the courier. */}
-              {codAdvanceReceipt ? (
-                <div className="mt-3 space-y-1 border-t pt-3 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">
-                      {t.has("checkout.codAdvance.paidNow")
-                        ? t("checkout.codAdvance.paidNow")
-                        : "Paid now"}
-                    </span>
-                    <span>{formatPrice(codAdvanceReceipt.paidNow)}</span>
-                  </div>
-                  <div className="flex items-center justify-between font-medium">
-                    <span>
-                      {t.has("checkout.codAdvance.dueOnDelivery")
-                        ? t("checkout.codAdvance.dueOnDelivery")
-                        : "Due on delivery"}
-                    </span>
-                    <span>{formatPrice(codAdvanceReceipt.dueOnDelivery)}</span>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )}
 
-          {(orderId || verifiedOrder) && (
-            <Button
-              variant="outline"
-              className="mb-4 w-full sm:w-auto"
-              onClick={handleDownloadInvoice}
-              disabled={isDownloading}
-            >
-              {isDownloading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" />
+              {refundDetails && refundDetails.refundedAmount > 0 && (
+                <WarningBanner className="text-start">
+                  {t("checkout.itemsDroppedRefunded", {
+                    amount: formatPrice(refundDetails.refundedAmount),
+                  })}
+                </WarningBanner>
               )}
-              {t("checkout.downloadInvoice")}
-            </Button>
-          )}
 
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Button asChild>
-              <Link href="/account/orders">
-                {t("orders.viewOrders")}
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/products">
-                {t("cart.continueShopping")}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
+              {/* Order ID Box with Copy + COD Advance Breakdown */}
+              {verifiedOrder && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.2, duration: 0.3 }}
+                  className="rounded-2xl border border-border/60 bg-muted/40 p-4"
+                >
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Package className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span className="truncate text-muted-foreground">
+                        {t("checkout.orderNumber")}:{" "}
+                        <strong className="font-mono text-foreground">{verifiedOrder}</strong>
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyOrderNumber()}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/70 bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted"
+                    >
+                      {copiedOrder ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {codAdvanceReceipt ? (
+                    <div className="mt-3 space-y-1 border-t border-border/50 pt-3 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">
+                          {t.has("checkout.codAdvance.paidNow")
+                            ? t("checkout.codAdvance.paidNow")
+                            : "Paid now"}
+                        </span>
+                        <span className="font-semibold tabular-nums">
+                          {formatPrice(codAdvanceReceipt.paidNow)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between font-medium">
+                        <span>
+                          {t.has("checkout.codAdvance.dueOnDelivery")
+                            ? t("checkout.codAdvance.dueOnDelivery")
+                            : "Due on delivery"}
+                        </span>
+                        <span className="font-semibold tabular-nums">
+                          {formatPrice(codAdvanceReceipt.dueOnDelivery)}
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+                </motion.div>
+              )}
+
+              {/* Stage 2 Animation: Repeat-Order Milestone Reward Card with Cheeky Animated Checkboxes */}
+              {effectiveMilestone.enabled ? (
+                <OrderMilestoneRewardCard
+                  config={effectiveMilestone}
+                  completedOrders={completedOrdersCount}
+                  storeName={storeName}
+                />
+              ) : null}
+
+              {/* 3 Animated Bottom Action Options */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.45, duration: 0.35 }}
+                className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-3"
+              >
+                {(orderId || verifiedOrder) ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleDownloadInvoice}
+                    disabled={isDownloading}
+                    className="h-11 rounded-2xl border-border/70 text-xs font-semibold transition-transform active:scale-[0.98]"
+                  >
+                    {isDownloading ? (
+                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="mr-1.5 h-4 w-4" />
+                    )}
+                    {t("checkout.downloadInvoice")}
+                  </Button>
+                ) : null}
+
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-11 rounded-2xl border-border/70 text-xs font-semibold transition-transform active:scale-[0.98]"
+                >
+                  <Link href="/account/orders">
+                    <ShoppingBag className="mr-1.5 h-4 w-4" />
+                    {t("orders.viewOrders")}
+                  </Link>
+                </Button>
+
+                <Button
+                  asChild
+                  className="h-11 rounded-2xl text-xs font-semibold transition-transform active:scale-[0.98]"
+                >
+                  <Link href="/products">
+                    {t("cart.continueShopping")}
+                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                  </Link>
+                </Button>
+              </motion.div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Digital files bought with this order — downloadable right away */}
+        {(orderId || verifiedOrder) && (
+          <div className="text-left">
+            <OrderDownloads orderId={orderId || verifiedOrder!} />
           </div>
-        </CardContent>
-      </Card>
+        )}
+      </div>
 
-      {/* Digital files bought with this order — downloadable right away.
-          Renders nothing for orders without digital items. */}
-      {(orderId || verifiedOrder) && (
-        <div className="max-w-lg mx-auto mt-6 text-left">
-          <OrderDownloads orderId={orderId || verifiedOrder!} />
+      {/* Top Trending Horizontal Product Row (like product page "You might also like") */}
+      {trendingProducts.length > 0 ? (
+        <div className="mt-12">
+          <RelatedProductsCarousel
+            products={trendingProducts}
+            locale={locale}
+            title="Top Trending"
+            appearance="electronics"
+          />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -1121,6 +1121,15 @@ export interface CartItem {
   variantId?: Types.ObjectId | string;
   quantity: number;
   price: number;
+  compareAtPrice?: number;
+  featured?: boolean;
+  isDigital?: boolean;
+  customBadges?: Array<{
+    badgeId?: string;
+    name: string;
+    color?: string;
+    textColor?: string;
+  }>;
   name: string;
   variantName?: string;
   image?: string;

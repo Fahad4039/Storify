@@ -51,9 +51,16 @@ export interface DetectedLocationResult {
   accuracy?: number;
 }
 
-const FALLBACK_OSM_BASE: MapBase = {
-  rasterTileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-  attribution: "© OpenStreetMap contributors",
+const FALLBACK_HD_VECTOR_BASE: MapBase = {
+  styleUrl: "https://tiles.openfreemap.org/styles/liberty",
+  styleUrlDark: "https://tiles.openfreemap.org/styles/positron",
+  attribution: "© OpenFreeMap · OpenMapTiles · OpenStreetMap",
+};
+
+const SATELLITE_HD_BASE: MapBase = {
+  rasterTileUrl:
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  attribution: "Tiles © Esri — Maxar, Earthstar Geographics",
 };
 
 // Default center (neutral regional fallback until GPS or pin is set)
@@ -76,7 +83,7 @@ async function fetchStoreMapBase(): Promise<MapBase> {
   } catch {
     // Fallback to OSM raster tiles
   }
-  cachedMapBase = FALLBACK_OSM_BASE;
+  cachedMapBase = FALLBACK_HD_VECTOR_BASE;
   return cachedMapBase;
 }
 
@@ -439,7 +446,8 @@ export function CheckoutMapCanvas({
   label = "Delivery location map",
 }: CheckoutMapCanvasProps) {
   const { resolvedTheme } = useAppTheme();
-  const [base, setBase] = useState<MapBase>(cachedMapBase ?? FALLBACK_OSM_BASE);
+  const [base, setBase] = useState<MapBase>(cachedMapBase ?? FALLBACK_HD_VECTOR_BASE);
+  const [mapGraphicsMode, setMapGraphicsMode] = useState<"3d" | "satellite">("3d");
 
   useEffect(() => {
     let active = true;
@@ -478,10 +486,10 @@ export function CheckoutMapCanvas({
       )}
     >
       <MapCanvas
-        base={base}
+        base={mapGraphicsMode === "satellite" ? SATELLITE_HD_BASE : base}
         theme={resolvedTheme === "dark" ? "dark" : "light"}
         center={pin ?? DEFAULT_CENTER}
-        zoom={pin ? 15 : 11}
+        zoom={pin ? 16 : 12}
         fit={false}
         focus={focus}
         handles={handles}
@@ -491,9 +499,9 @@ export function CheckoutMapCanvas({
         className="h-full w-full"
       />
 
-      {/* Top floating guidance pill */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between gap-2">
-        <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-background/85 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-md">
+      {/* Top floating guidance pill + HD 3D / Satellite switcher */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 right-12 z-10 flex items-center justify-between gap-2">
+        <span className="inline-flex max-w-[68%] items-center gap-1.5 rounded-full border border-border/60 bg-background/88 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-md">
           {loading ? (
             <>
               <Loader2 className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />
@@ -506,6 +514,32 @@ export function CheckoutMapCanvas({
             </>
           )}
         </span>
+        <div className="pointer-events-auto inline-flex items-center rounded-full border border-border/70 bg-background/90 p-0.5 text-[10px] font-semibold shadow-sm backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setMapGraphicsMode("3d")}
+            className={cn(
+              "rounded-full px-2 py-0.5 transition-colors",
+              mapGraphicsMode === "3d"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            3D HD
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapGraphicsMode("satellite")}
+            className={cn(
+              "rounded-full px-2 py-0.5 transition-colors",
+              mapGraphicsMode === "satellite"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Satellite
+          </button>
+        </div>
       </div>
     </div>
   );

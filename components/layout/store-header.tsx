@@ -3017,11 +3017,17 @@ function StoreHeaderBar({
                     isProductPage={isProductPage}
                     isVendorPage={/^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:vendors|store)\/[^/]+/i.test(pathname)}
                     headerVisible={mobileHeaderVisible}
-                    showShareButton={mobileShowShareButton || /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:vendors|store)\/[^/]+/i.test(pathname)}
+                    showShareButton={
+                      mobileShowShareButton ||
+                      pathname === "/" ||
+                      pathname === `/${locale}` ||
+                      pathname === `/${locale}/` ||
+                      /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:vendors|store)\/[^/]+/i.test(pathname)
+                    }
                     size={mobileSize}
                     glassy={mobileGlassy}
                     bgOpacity={mobileBgOpacity}
-                    cycleIntervalMs={mobileCycleIntervalMs}
+                    cycleIntervalMs={10_000}
                     surfaceStyle={mobileCapsuleBgStyle}
                     surfaceClassName={mobileGlassSurfaceClass}
                     onToggleTheme={handleThemeToggle}

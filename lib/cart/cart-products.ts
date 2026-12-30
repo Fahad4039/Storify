@@ -115,6 +115,17 @@ export type CartProductFacts = {
    * the line may hold (`maxQuantity` on the cart's read).
    */
   purchasable?: number;
+  /** Product or variant original price before discount, for Cart & Checkout visuals. */
+  compareAtPrice?: number;
+  /** Whether the product is marked as Featured. */
+  featured?: boolean;
+  /** Admin/seller custom badges configured on the product. */
+  customBadges?: Array<{
+    badgeId?: string;
+    name: string;
+    color?: string;
+    textColor?: string;
+  }>;
   /** Read only for the app's cart: see `CartLineAppFacts`. */
   app?: CartLineAppFacts;
 };
@@ -149,6 +160,13 @@ type CartProductRow = OrderQuantityPolicySource & {
   slug?: string;
   stock?: number;
   comparePrice?: number;
+  featured?: boolean;
+  customBadges?: Array<{
+    badgeId?: string;
+    name?: string;
+    color?: string;
+    textColor?: string;
+  }>;
   inventory?: { tracked?: boolean; continueSellingWhenOutOfStock?: boolean };
   shipping?: {
     isPhysicalProduct?: boolean;
@@ -261,11 +279,13 @@ export async function readCartProducts(
           "returns.finalSale": 1,
           collectionIds: 1,
           vendorId: 1,
+          comparePrice: 1,
+          "variants.comparePrice": 1,
+          featured: 1,
+          customBadges: 1,
           ...(forApp
             ? {
                 slug: 1,
-                comparePrice: 1,
-                "variants.comparePrice": 1,
               }
             : {}),
         },
@@ -415,6 +435,18 @@ export function cartProductFacts(
       quantityPolicy:
         quantityPolicy && hasOrderQuantityRule(quantityPolicy) ? quantityPolicy : undefined,
       purchasable,
+      compareAtPrice: (variant ? variant.comparePrice : product.comparePrice) || undefined,
+      featured: Boolean(product.featured) || undefined,
+      customBadges: Array.isArray(product.customBadges)
+        ? product.customBadges
+            .filter((b): b is { badgeId?: string; name: string; color?: string; textColor?: string } => Boolean(b && typeof b.name === "string" && b.name.trim()))
+            .map((b) => ({
+              badgeId: b.badgeId,
+              name: b.name.trim(),
+              color: b.color,
+              textColor: b.textColor,
+            }))
+        : undefined,
       app: forApp
         ? {
             slug: product.slug ?? "",
