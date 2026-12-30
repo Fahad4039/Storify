@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  AlertTriangle,
   Store,
   Truck,
 } from "lucide-react";
@@ -417,12 +418,15 @@ export function PurchasePriceRow() {
       currentStock > 0 &&
       currentStock < 10 ? (
         <p
-          className="w-full text-center text-sm font-medium text-status-on-warning"
+          className="inline-flex w-full items-center justify-center gap-1.5 text-center text-sm font-medium text-status-on-warning"
           style={sty.lowStockColor ? { color: sty.lowStockColor } : undefined}
         >
-          {tf("product.lowStock", "Only {count} left in stock", {
-            count: currentStock,
-          })}
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {tf("product.lowStock", "Only {count} left in stock", {
+              count: currentStock,
+            })}
+          </span>
         </p>
       ) : null}
       {collectionAtBranch ? (

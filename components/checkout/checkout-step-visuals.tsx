@@ -156,14 +156,7 @@ export function CheckoutProfileIntroOverlay({
             ) : null}
           </motion.div>
 
-          <div className="mt-6 h-1 w-28 overflow-hidden rounded-full bg-border/60">
-            <motion.div
-              initial={{ x: "-100%" }}
-              animate={{ x: "100%" }}
-              transition={{ repeat: Infinity, duration: 0.9, ease: "easeInOut" }}
-              className="h-full w-1/2 rounded-full bg-primary/80"
-            />
-          </div>
+
         </motion.div>
       ) : null}
     </AnimatePresence>

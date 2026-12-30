@@ -1047,12 +1047,21 @@ export function ProductMobileBottomBar() {
       if (!t) return;
       const dx = t.clientX - specSwipeStart.current.x;
       const dy = t.clientY - specSwipeStart.current.y;
-      if (Math.abs(dy) >= 16 && Math.abs(dy) > Math.abs(dx) * 1.1) {
-        if (e.cancelable) e.preventDefault();
-        specDidSwipe.current = true;
-        // Swipe Up (dy < 0) -> previous/old (-1); Swipe Down (dy > 0) -> next/new (+1)
-        goStepRef.current(dy < 0 ? -1 : 1);
-        specSwipeStart.current = { x: t.clientX, y: t.clientY };
+      // Horizontal overflow swipe: let inner options scroll naturally; once at either edge, swiping past moves to Next (+1) or Previous (-1)
+      if (Math.abs(dx) >= 34 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        const scroller = optionScrollRef.current;
+        const atRightEnd =
+          !scroller || scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 4;
+        const atLeftStart = !scroller || scroller.scrollLeft <= 4;
+        if (dx < 0 && atRightEnd) {
+          specDidSwipe.current = true;
+          goStepRef.current(1);
+          specSwipeStart.current = null;
+        } else if (dx > 0 && atLeftStart) {
+          specDidSwipe.current = true;
+          goStepRef.current(-1);
+          specSwipeStart.current = null;
+        }
       }
     };
 
@@ -1481,11 +1490,11 @@ export function ProductMobileBottomBar() {
             onPointerMove={(e) => {
               if (e.pointerType === "touch") return;
               if (!specSwipeStart.current || steps.length <= 1) return;
-              const dy = e.clientY - specSwipeStart.current.y;
-              if (Math.abs(dy) >= 18) {
+              const dx = e.clientX - specSwipeStart.current.x;
+              if (Math.abs(dx) >= 36) {
                 specDidSwipe.current = true;
-                goStep(dy < 0 ? -1 : 1);
-                specSwipeStart.current = { x: e.clientX, y: e.clientY };
+                goStep(dx < 0 ? 1 : -1);
+                specSwipeStart.current = null;
               }
             }}
             onPointerUp={() => {
@@ -1569,8 +1578,8 @@ export function ProductMobileBottomBar() {
                               className={cn(
                                 "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95",
                                 selected
-                                  ? "border-[1.5px] shadow-xs"
-                                  : "border-border/40 bg-foreground/[0.07] text-foreground/85 hover:bg-foreground/12",
+                                  ? "border shadow-xs"
+                                  : "border-border/25 bg-foreground/[0.06] text-foreground/85 hover:bg-foreground/10",
                               )}
                             >
                               {isColor && swatch ? (

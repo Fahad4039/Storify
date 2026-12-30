@@ -29,7 +29,9 @@ import { EarnPointsNote } from "@/components/loyalty/earn-points-note";
 import { StoreBreadcrumb } from "@/components/store/store-breadcrumb";
 import { WishlistButton } from "@/components/products/wishlist-button";
 import { ChevronDown, Clock3, Loader2, Lock, ShoppingBag, Trash2, Truck } from "lucide-react";
-import { CartProtection } from "@/components/checkout/payment-protection";
+import { AutoScrollText } from "@/components/ui/auto-scroll-text";
+import { EmptyStateDiscoveryRows } from "@/components/store/empty-state-discovery-rows";
+import type { Locale } from "@/config/i18n.config";
 import {
   formatPreorderDate,
   getPreorderPaymentLabel,
@@ -154,6 +156,7 @@ export function CartPageContent() {
             <Link href="/products">{t("common.shopNow")}</Link>
           </Button>
         </div>
+        <EmptyStateDiscoveryRows locale={locale as Locale} />
       </div>
     );
   }
@@ -273,11 +276,52 @@ export function CartPageContent() {
           <div className="min-w-0 pr-1 pt-1">
             <div className="min-w-0">
               <NameHeading
-                className="break-words [overflow-wrap:anywhere] text-[15px] font-semibold leading-5 text-foreground sm:text-[16px]"
+                className="text-[15px] font-semibold leading-5 text-foreground sm:text-[16px]"
                 title={item.name}
               >
-                {item.name}
+                <AutoScrollText title={item.name}>{item.name}</AutoScrollText>
               </NameHeading>
+
+              {(hasComparePrice ||
+                item.featured ||
+                item.finalSale ||
+                item.purchaseType === "preorder" ||
+                (item.customBadges && item.customBadges.length > 0)) ? (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  {hasComparePrice && comparePrice ? (
+                    <span className="inline-flex items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
+                      {Math.round(((comparePrice - item.price) / comparePrice) * 100)}% OFF
+                    </span>
+                  ) : null}
+                  {item.featured ? (
+                    <span className="inline-flex items-center rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
+                      Featured
+                    </span>
+                  ) : null}
+                  {item.purchaseType === "preorder" ? (
+                    <span className="inline-flex items-center rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
+                      Pre-order
+                    </span>
+                  ) : null}
+                  {item.finalSale ? (
+                    <span className="inline-flex items-center rounded-full bg-black px-2 py-0.5 text-[10px] font-bold text-white">
+                      {finalSaleLabel}
+                    </span>
+                  ) : null}
+                  {item.customBadges?.map((badge, bIdx) => (
+                    <span
+                      key={`${badge.badgeId || badge.name}-${bIdx}`}
+                      style={{
+                        backgroundColor: badge.color || "var(--primary)",
+                        color: badge.textColor || "#ffffff",
+                      }}
+                      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                    >
+                      {badge.name}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               {item.purchaseType === "preorder" && (
                 <div className="mt-2 space-y-1 text-[13px] font-semibold leading-5 text-status-on-info">
                   <p>
@@ -628,7 +672,7 @@ export function CartPageContent() {
               {quantityBlockedText}
             </p>
           ) : null}
-          <CartProtection allFinalSale={allFinalSale} className="mt-3" />
+
 
           <Link
             href="/products"

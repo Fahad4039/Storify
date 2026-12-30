@@ -42,7 +42,7 @@ export function RelatedProductsCarousel({
 }: RelatedProductsCarouselProps) {
   const t = useTranslations();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
-  useAutoScrollRail(scrollerRef, { enabled: products.length > 1, intervalMs: 3800 });
+  useAutoScrollRail(scrollerRef, { enabled: products.length > 1, intervalMs: 10000, pauseAfterInteractionMs: 10000 });
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 

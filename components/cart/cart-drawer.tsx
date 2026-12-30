@@ -32,6 +32,7 @@ import { refusalMessage } from "@/lib/api/client";
 import { analyticsItemsFromCart, trackCartView } from "@/lib/analytics/events";
 import { formatPreorderReleaseDate } from "@/lib/products/preorder-date";
 import { AnimatedPrice } from "@/components/ui/animated-price";
+import { AutoScrollText } from "@/components/ui/auto-scroll-text";
 import {
   cartChangeErrorText,
   cartLineFixText,
@@ -273,13 +274,13 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                 )}
               </div>
 
-              {/* Product Details */}
+              {/* Product Details: 1) Title (auto-scroll) -> 2) Badges -> 3) Specs row by row -> 4) Qty +/- & Price */}
               <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-semibold leading-snug text-foreground mb-1 break-words">
-                  {item.name}
+                <h3 className="mb-1.5 text-sm font-semibold leading-snug text-foreground">
+                  <AutoScrollText title={item.name}>{item.name}</AutoScrollText>
                 </h3>
 
-                {/* Unit price, real compare-at strikethrough & savings */}
+                {/* Real product-page & admin badges */}
                 {(() => {
                   const hasDiscount =
                     typeof item.compareAtPrice === "number" &&
@@ -294,27 +295,12 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                       : 0;
                   return (
                     <>
-                      <div className="mb-1.5 flex flex-wrap items-baseline gap-1.5 text-xs tabular-nums">
-                        <span className="font-semibold text-foreground">
-                          {formatPrice(item.price)}
-                        </span>
-                        {hasDiscount && item.compareAtPrice ? (
-                          <span className="text-muted-foreground line-through">
-                            {formatPrice(item.compareAtPrice)}
-                          </span>
-                        ) : null}
-                        <span className="text-muted-foreground">
-                          each{item.quantity > 1 ? ` × ${item.quantity}` : ""}
-                        </span>
-                      </div>
-
-                      {/* Real product-page & admin badges */}
                       {(hasDiscount ||
                         item.featured ||
                         item.finalSale ||
                         item.purchaseType === "preorder" ||
                         (item.customBadges && item.customBadges.length > 0)) ? (
-                        <div className="mb-2 flex flex-wrap items-center gap-1">
+                        <div className="mb-1.5 flex flex-wrap items-center gap-1">
                           {hasDiscount && unitSavings > 0 ? (
                             <span className="inline-flex items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
                               {pctOff > 0 ? `${pctOff}% OFF · ` : ""}Save {formatPrice(unitSavings)}
@@ -357,6 +343,17 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                         </div>
                       ) : null}
 
+                      {/* Row-by-row Specifications (Colour, Size, Storage, etc.) */}
+                      {variantLines.length > 0 ? (
+                        <div className="mb-2 space-y-0.5 text-xs text-muted-foreground">
+                          {variantLines.map((line, lIdx) => (
+                            <AutoScrollText key={`spec-${lIdx}`} title={line}>
+                              {line}
+                            </AutoScrollText>
+                          ))}
+                        </div>
+                      ) : null}
+
                       {item.purchaseType === "preorder" && preorderPayment ? (
                         <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">
                           Due now {formatPrice(preorderPayment.dueNow)} / later {formatPrice(preorderPayment.dueLater)}
@@ -366,17 +363,9 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                   );
                 })()}
 
-                {/* What was chosen on this line: "Color: White · Size: M" */}
-                {variantLines.length > 0 && (
-                  <p className="text-xs text-muted-foreground mb-2 leading-relaxed">
-                    {variantLines.join(" · ")}
-                  </p>
-                )}
-
-                {/* Quantity stepper — the same control as the product page,
-                    so a shopper adjusts the line without opening a keyboard. */}
-                <div className="mt-2">
-                  <div className="inline-flex h-9 items-center justify-between rounded-md border border-input bg-background px-1">
+                {/* Bottom row: Quantity +/- stepper (left) + Price (right) */}
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="inline-flex h-8 items-center justify-between rounded-lg border border-input bg-background px-1">
                     <button
                       type="button"
                       onClick={() =>
@@ -392,14 +381,14 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                           ? t("common.decreaseQuantity")
                           : "Decrease quantity"
                       }
-                      className="inline-flex h-full w-8 items-center justify-center rounded-sm text-foreground transition hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
+                      className="inline-flex h-full w-7 items-center justify-center rounded-sm text-foreground transition hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
                     >
-                      <Minus className="h-4 w-4" />
+                      <Minus className="h-3.5 w-3.5" />
                     </button>
                     <span
                       aria-live="polite"
                       aria-label={t("cart.quantity")}
-                      className="min-w-6 text-center text-sm font-semibold tabular-nums text-foreground"
+                      className="min-w-6 text-center text-xs font-semibold tabular-nums text-foreground"
                     >
                       {item.quantity}
                     </span>
@@ -421,50 +410,48 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                           ? t("common.increaseQuantity")
                           : "Increase quantity"
                       }
-                      className="inline-flex h-full w-8 items-center justify-center rounded-sm text-foreground transition hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
+                      className="inline-flex h-full w-7 items-center justify-center rounded-sm text-foreground transition hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
                     >
-                      <Plus className="h-4 w-4" />
+                      <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  {issueText ? (
-                    <div className="mt-2 space-y-1 text-xs">
-                      <p className="font-medium text-destructive">{issueText}</p>
-                      {suggested !== null && suggested !== item.quantity ? (
-                        <button
-                          type="button"
-                          disabled={isRemoving}
-                          onClick={() =>
-                            void handleQuantityChange(
-                              productId,
-                              suggested,
-                              variantId,
-                            )
-                          }
-                          className="font-medium text-foreground underline underline-offset-2 hover:no-underline disabled:opacity-40"
-                        >
-                          {cartLineFixText(t, suggested)}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
 
-              {/* Line Total with Compare-At Strikethrough */}
-              <div className="flex flex-col items-end justify-between shrink-0">
-                <div className="flex flex-col items-end gap-0.5">
-                  {typeof item.compareAtPrice === "number" &&
-                  item.compareAtPrice > item.price ? (
-                    <span className="text-[11px] text-muted-foreground line-through tabular-nums">
-                      {formatPrice(item.compareAtPrice * item.quantity)}
+                  <div className="flex items-center gap-1.5 tabular-nums">
+                    {isRemoving ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                    ) : null}
+                    {typeof item.compareAtPrice === "number" &&
+                    item.compareAtPrice > item.price ? (
+                      <span className="text-[11px] text-muted-foreground line-through">
+                        {formatPrice(item.compareAtPrice * item.quantity)}
+                      </span>
+                    ) : null}
+                    <span className="text-sm font-bold text-foreground">
+                      <AnimatedPrice amount={item.price * item.quantity} />
                     </span>
-                  ) : null}
-                  <span className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-sm font-semibold tabular-nums text-foreground">
-                    <AnimatedPrice amount={item.price * item.quantity} />
-                  </span>
+                  </div>
                 </div>
-                {isRemoving ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+
+                {issueText ? (
+                  <div className="mt-2 space-y-1 text-xs">
+                    <p className="font-medium text-destructive">{issueText}</p>
+                    {suggested !== null && suggested !== item.quantity ? (
+                      <button
+                        type="button"
+                        disabled={isRemoving}
+                        onClick={() =>
+                          void handleQuantityChange(
+                            productId,
+                            suggested,
+                            variantId,
+                          )
+                        }
+                        className="font-medium text-foreground underline underline-offset-2 hover:no-underline disabled:opacity-40"
+                      >
+                        {cartLineFixText(t, suggested)}
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
             </div>

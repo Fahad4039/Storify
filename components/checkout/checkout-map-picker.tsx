@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BookmarkCheck,
   Check,
@@ -479,16 +480,19 @@ export function CheckoutMapCanvas({
   useEffect(() => {
     if (!fullscreenOpen) return;
     const q = searchQuery.trim();
-    if (q.length < 2) {
+    if (q.length < 1) {
       setSuggestions([]);
+      setSearching(false);
       return;
     }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setSearching(true);
       try {
+        const center = pin ?? DEFAULT_CENTER;
+        const viewbox = `${(center[0] - 0.6).toFixed(4)},${(center[1] + 0.6).toFixed(4)},${(center[0] + 0.6).toFixed(4)},${(center[1] - 0.6).toFixed(4)}`;
         const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q=${encodeURIComponent(q)}`,
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&dedupe=0&limit=12&viewbox=${viewbox}&q=${encodeURIComponent(q)}`,
           {
             headers: { Accept: "application/json" },
             signal: controller.signal,
@@ -518,7 +522,7 @@ export function CheckoutMapCanvas({
       } finally {
         setSearching(false);
       }
-    }, 320);
+    }, 220);
 
     return () => {
       window.clearTimeout(timer);
@@ -590,84 +594,90 @@ export function CheckoutMapCanvas({
         </button>
       </div>
 
-      {/* Full-Screen Real-Time Searchable Map Modal */}
-      {fullscreenOpen ? (
-        <div className="fixed inset-0 z-[160] flex flex-col bg-background">
-          {/* Top Real-Time Search Bar */}
-          <div className="relative z-20 flex items-center gap-2 border-b border-border/60 bg-background/95 px-3 py-3 shadow-sm backdrop-blur-md">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search street, area, city, or landmark..."
-                autoFocus
-                className="h-11 w-full rounded-full border border-border/70 bg-muted/40 pr-9 pl-10 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
-              />
-              {searching ? (
-                <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-              ) : searchQuery ? (
-                <button
+      {/* Full-Screen Real-Time Searchable Map Portal (renders true full-screen below Checkout header logo even when opened from inside Saved Addresses popup) */}
+      {fullscreenOpen && typeof document !== "undefined"
+        ? createPortal(
+            <div className="fixed inset-x-0 top-[56px] bottom-0 z-[220] flex flex-col bg-background">
+              {/* Top Real-Time Search Bar right below Checkout header logo */}
+              <div className="relative z-20 flex items-center gap-2 border-b border-border/60 bg-background px-3 py-2.5 shadow-sm">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search any street, shop, block, area, or city..."
+                    autoFocus
+                    className="h-10 w-full rounded-full border border-border/70 bg-muted/40 pr-9 pl-10 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+                  />
+                  {searching ? (
+                    <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+                  ) : searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setSuggestions([]);
+                      }}
+                      aria-label="Clear search"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </div>
+                <Button
                   type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setSuggestions([]);
-                  }}
-                  aria-label="Clear search"
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setFullscreenOpen(false)}
+                  aria-label="Close full-screen map"
+                  className="h-10 shrink-0 gap-1 rounded-full px-3.5 text-xs font-semibold"
                 >
-                  <X className="h-4 w-4" />
-                </button>
+                  <X className="h-3.5 w-3.5" />
+                  <span>Close</span>
+                </Button>
+              </div>
+
+              {/* Live Search Suggestions Dropdown */}
+              {suggestions.length > 0 ? (
+                <div className="absolute top-[60px] right-3 left-3 z-30 max-h-72 overflow-y-auto rounded-2xl border border-border/70 bg-background/98 p-1.5 shadow-xl backdrop-blur-md">
+                  {suggestions.map((item) => (
+                    <button
+                      key={item.placeId}
+                      type="button"
+                      onClick={() => handleSelectSuggestion(item)}
+                      className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs transition hover:bg-muted"
+                    >
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span className="line-clamp-2 font-medium text-foreground">
+                        {item.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               ) : null}
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setFullscreenOpen(false)}
-              className="h-11 shrink-0 rounded-full px-4 text-xs font-semibold"
-            >
-              Done
-            </Button>
-          </div>
 
-          {/* Live Search Suggestions Dropdown */}
-          {suggestions.length > 0 ? (
-            <div className="absolute top-[68px] right-3 left-3 z-30 max-h-64 overflow-y-auto rounded-2xl border border-border/70 bg-background/98 p-1.5 shadow-xl backdrop-blur-md">
-              {suggestions.map((item) => (
-                <button
-                  key={item.placeId}
-                  type="button"
-                  onClick={() => handleSelectSuggestion(item)}
-                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs transition hover:bg-muted"
-                >
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  <span className="line-clamp-2 font-medium text-foreground">
-                    {item.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {/* Full-Screen Interactive Map Canvas */}
-          <div className="relative flex-1">
-            <MapCanvas
-              base={base}
-              theme={resolvedTheme === "dark" ? "dark" : "light"}
-              center={pin ?? DEFAULT_CENTER}
-              zoom={pin ? 16 : 12}
-              fit={false}
-              focus={fullFocus}
-              handles={handles}
-              onMapClick={handleMapClick}
-              onHandleDrag={handleDrag}
-              label="Full-screen searchable delivery map"
-              className="h-full w-full"
-            />
-          </div>
-        </div>
-      ) : null}
+              {/* Full-Screen Interactive Map Canvas */}
+              <div className="relative flex-1">
+                <MapCanvas
+                  base={base}
+                  theme={resolvedTheme === "dark" ? "dark" : "light"}
+                  center={pin ?? DEFAULT_CENTER}
+                  zoom={pin ? 16 : 12}
+                  fit={false}
+                  focus={fullFocus}
+                  handles={handles}
+                  onMapClick={handleMapClick}
+                  onHandleDrag={handleDrag}
+                  label="Full-screen searchable delivery map"
+                  className="h-full w-full"
+                />
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
@@ -1010,7 +1020,7 @@ export function SavedAddressesMapSheet({
                             onChange={(e) =>
                               setEditDraft({ ...editDraft, apartment: e.target.value })
                             }
-                            placeholder="Apartment, suite, floor (optional)"
+                            placeholder="House number, building, street"
                             className="h-9 rounded-xl text-xs"
                           />
 

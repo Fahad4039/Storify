@@ -108,17 +108,41 @@ export function CheckoutContactEditSheet({
     }
   };
 
+  const normalizePhoneDigits = (raw: string): string => {
+    const digits = raw.replace(/\D/g, "");
+    if (!digits) return "";
+    // Compare last 10 digits when >= 10 digits so +923010387638 and 03010387638 match cleanly
+    return digits.length >= 10 ? digits.slice(-10) : digits.replace(/^0+/, "");
+  };
+
   const handleSubmit = async () => {
+    const next: CheckoutContactDraft = {
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      image: image.trim(),
+      secondaryPhone: showSecondary ? secondaryPhone.trim() : "",
+      secondaryEmail: showSecondary ? secondaryEmail.trim() : "",
+    };
+
+    if (
+      next.secondaryEmail &&
+      next.email &&
+      next.secondaryEmail.toLowerCase() === next.email.toLowerCase()
+    ) {
+      toast.error("This email is already added as your primary email.");
+      return;
+    }
+
+    const primaryPhoneNorm = normalizePhoneDigits(next.phone);
+    const secondaryPhoneNorm = normalizePhoneDigits(next.secondaryPhone);
+    if (secondaryPhoneNorm && primaryPhoneNorm && secondaryPhoneNorm === primaryPhoneNorm) {
+      toast.error("This phone number is already added as your primary phone.");
+      return;
+    }
+
     setSaving(true);
     try {
-      const next: CheckoutContactDraft = {
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        image: image.trim(),
-        secondaryPhone: showSecondary ? secondaryPhone.trim() : "",
-        secondaryEmail: showSecondary ? secondaryEmail.trim() : "",
-      };
 
       if (isAuthenticated) {
         try {

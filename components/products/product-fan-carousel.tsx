@@ -667,7 +667,7 @@ export function ProductFanCarousel({
                   }}
                   style={{ willChange: "transform", touchAction: "none" }}
                   className={cn(
-                    "absolute -bottom-4 right-2.5 inline-flex cursor-grab select-none items-center gap-1.5 rounded-full border border-border/60 bg-background/95 px-2.5 py-1.5 text-[11px] font-bold text-foreground shadow-[0_8px_22px_rgba(0,0,0,0.18)] active:cursor-grabbing dark:border-white/20 dark:bg-zinc-900/95 dark:shadow-[0_8px_24px_rgba(0,0,0,0.55)]",
+                    "absolute -bottom-4 right-2.5 inline-flex cursor-grab select-none items-center gap-1.5 rounded-full border-0 bg-background/95 px-2.5 py-1.5 text-[11px] font-bold text-foreground shadow-[0_8px_22px_rgba(0,0,0,0.18)] active:cursor-grabbing dark:bg-zinc-900/95 dark:shadow-[0_8px_24px_rgba(0,0,0,0.55)]",
                     isDraggingRatingPill ? "z-[9999]" : "z-50",
                   )}
                 >
@@ -751,7 +751,7 @@ export function ProductFanCarousel({
 
       <div className="relative mt-1 flex min-h-[24px] w-full items-center justify-center">
         {count >= 1 ? (
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-border/45 bg-background/80 px-3 py-1 dark:border-white/12 dark:bg-zinc-900/80">
+          <div className="inline-flex items-center gap-1.5 rounded-full border-0 bg-background/80 px-3 py-1 dark:bg-zinc-900/80">
             {count <= 8 ? (
               media.map((m, idx) => (
                 <button

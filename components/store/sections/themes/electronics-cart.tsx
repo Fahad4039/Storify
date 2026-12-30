@@ -49,14 +49,16 @@ import {
   useCartPageState,
   type CartLineMetadata,
 } from "@/components/cart/use-cart-page-state";
-import { CartProtection } from "@/components/checkout/payment-protection";
+import { AutoScrollText } from "@/components/ui/auto-scroll-text";
+import { EmptyStateDiscoveryRows } from "@/components/store/empty-state-discovery-rows";
+import type { Locale } from "@/config/i18n.config";
 
 /**
  * One template string, used by the header row and every line, so the columns
  * can never drift apart: tile / name / price / qty / subtotal / toss-out.
  */
 const LINE_GRID =
-  "md:grid-cols-[112px_minmax(0,1fr)_108px_124px_116px_104px]";
+  "md:grid-cols-[112px_minmax(0,1fr)_108px_124px_116px]";
 
 function SummaryRow({
   label,
@@ -225,6 +227,7 @@ export function ElectronicsCart() {
             </Link>
           </Button>
         </div>
+        <EmptyStateDiscoveryRows locale={locale as Locale} />
       </div>
     );
   }
@@ -277,17 +280,7 @@ export function ElectronicsCart() {
       });
     };
 
-    const tossOutButton = (extraClasses: string) => (
-      <button
-        type="button"
-        aria-label={`Toss out — ${item.name}`}
-        onClick={() => requestTossConfirm(-1)}
-        className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-destructive/25 bg-destructive/8 px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/15 active:scale-95 ${extraClasses}`}
-      >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden />
-        <span>Toss out</span>
-      </button>
-    );
+
 
     return (
       <div key={itemKey} className="relative overflow-hidden border-b border-border">
@@ -356,15 +349,63 @@ export function ElectronicsCart() {
             <div className="flex items-start justify-between gap-2 md:block">
               <div className="min-w-0">
                 <NameHeading
-                  className="line-clamp-2 text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground"
+                  className="text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground"
                   title={item.name}
                 >
-                  {item.name}
+                  <AutoScrollText title={item.name}>{item.name}</AutoScrollText>
                 </NameHeading>
+
+                {/* Real product-page & admin badges */}
+                {(hasComparePrice ||
+                  item.featured ||
+                  item.finalSale ||
+                  item.purchaseType === "preorder" ||
+                  (item.customBadges && item.customBadges.length > 0)) ? (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    {hasComparePrice && comparePrice ? (
+                      <span className="inline-flex items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
+                        {Math.round(((comparePrice - item.price) / comparePrice) * 100)}% OFF
+                      </span>
+                    ) : null}
+                    {item.featured ? (
+                      <span className="inline-flex items-center rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
+                        Featured
+                      </span>
+                    ) : null}
+                    {item.purchaseType === "preorder" ? (
+                      <span className="inline-flex items-center rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
+                        Pre-order
+                      </span>
+                    ) : null}
+                    {item.finalSale ? (
+                      <span className="inline-flex items-center rounded-full bg-black px-2 py-0.5 text-[10px] font-bold text-white">
+                        {finalSaleLabel}
+                      </span>
+                    ) : null}
+                    {item.customBadges?.map((badge, bIdx) => (
+                      <span
+                        key={`${badge.badgeId || badge.name}-${bIdx}`}
+                        style={{
+                          backgroundColor: badge.color || "var(--primary)",
+                          color: badge.textColor || "#ffffff",
+                        }}
+                        className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                      >
+                        {badge.name}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+
+                {/* Row-by-row Specifications */}
                 {variantLines.length > 0 ? (
-                  <p className="mt-1 truncate text-[12.5px] leading-4 text-muted-foreground">
-                    {variantLines.join(" · ")}
-                  </p>
+                  <div className="mt-1.5 space-y-0.5 text-[12.5px] leading-4 text-muted-foreground">
+                    {variantLines.map((line, lIdx) => (
+                      <AutoScrollText key={`ec-spec-${lIdx}`} title={line}>
+                        {line}
+                      </AutoScrollText>
+                    ))}
+                  </div>
                 ) : null}
                 {item.purchaseType === "preorder" && (
                   <div className="mt-1.5 space-y-0.5 text-[12.5px] leading-4">
@@ -448,7 +489,6 @@ export function ElectronicsCart() {
                   handleUpdateQuantity(productId, quantity, variantId)
                 }
               />
-              {tossOutButton("md:hidden")}
             </div>
             <span className="text-[15px] font-bold leading-5 tabular-nums text-foreground md:hidden">
               {formatCartPrice(item.price * item.quantity)}
@@ -459,9 +499,7 @@ export function ElectronicsCart() {
             {formatCartPrice(item.price * item.quantity)}
           </div>
 
-          <div className="hidden md:flex md:justify-end">
-            {tossOutButton("")}
-          </div>
+
         </motion.article>
       </div>
     );
@@ -722,7 +760,7 @@ export function ElectronicsCart() {
               {quantityBlockedText}
             </p>
           ) : null}
-          <CartProtection allFinalSale={allFinalSale} className="mt-3" />
+
 
           <div className="my-3.5 flex items-center gap-3 text-[12px] leading-4 text-muted-foreground">
             <span className="h-px flex-1 bg-border" aria-hidden />

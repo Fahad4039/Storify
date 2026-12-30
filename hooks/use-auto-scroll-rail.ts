@@ -28,8 +28,8 @@ export function useAutoScrollRail<T extends HTMLElement>(
   ref: RefObject<T | null>,
   {
     enabled = true,
-    intervalMs = 3400,
-    pauseAfterInteractionMs = 3600,
+    intervalMs = 10000,
+    pauseAfterInteractionMs = 10000,
     stepPx,
   }: UseAutoScrollRailOptions = {},
 ) {

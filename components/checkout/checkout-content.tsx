@@ -129,6 +129,8 @@ import {
   normalizeFailureCode,
 } from "@/lib/payments/failure-codes";
 import { CheckoutSkeleton } from "@/components/checkout/checkout-skeleton";
+import { EmptyStateDiscoveryRows } from "@/components/store/empty-state-discovery-rows";
+import type { Locale } from "@/config/i18n.config";
 import {
   AddressReviewDialog,
   checkoutAddressKey,
@@ -513,6 +515,7 @@ function CheckoutForm({
   const [locationPermissionPrompt, setLocationPermissionPrompt] = useState<"denied" | "unavailable" | null>(null);
   const [contactEditOpen, setContactEditOpen] = useState(false);
   const [billingMapSheetOpen, setBillingMapSheetOpen] = useState(false);
+  const [billingAddressSheetOpen, setBillingAddressSheetOpen] = useState(false);
   const [promoCodeOpen, setPromoCodeOpen] = useState(false);
   const [selectedBillingSavedIndex, setSelectedBillingSavedIndex] = useState<number | null>(null);
   const [locatingAddress, setLocatingAddress] = useState(false);
@@ -544,7 +547,7 @@ function CheckoutForm({
     if (authLoading || isLoading) return;
     const timer = window.setTimeout(() => {
       setShowProfileIntro(false);
-    }, 800);
+    }, 240);
     return () => window.clearTimeout(timer);
   }, [authLoading, isLoading]);
   useEffect(() => {
@@ -592,8 +595,6 @@ function CheckoutForm({
     policy: RedeemPolicy;
   } | null>(null);
   const [useLoyaltyPoints] = useState(false);
-  // v3.5.4: Manual order agreement checkbox (18+ & Terms & Conditions) — always starts unchecked on every order
-  const [orderAgreementAccepted, setOrderAgreementAccepted] = useState(false);
   const loyaltyInfo = isAuthenticated && loyaltyEnabled ? loyaltyFetched : null;
   useEffect(() => {
     // Nothing to ask while the store has loyalty switched off.
@@ -4242,10 +4243,6 @@ function CheckoutForm({
   };
 
   const handleContinueFromContact = async () => {
-    if (!orderAgreementAccepted) {
-      toast.error("Please confirm you are 18+ and accept the Terms & Conditions to continue.");
-      return;
-    }
     const fieldsToCheck: Array<keyof CheckoutFormData> = [];
     if (!isAuthenticated && collects.email) {
       fieldsToCheck.push("email");
@@ -4471,7 +4468,7 @@ function CheckoutForm({
   // Require login on Checkout: show clean Sign In / Create Account prompt and trigger VIP AuthBottomSheet.
   if (!authLoading && !isAuthenticated) {
     return (
-      <div className="container mx-auto max-w-md px-4 py-14 text-center">
+      <div className="container mx-auto flex min-h-[calc(100svh-12rem)] max-w-md flex-col items-center justify-center px-4 py-10 text-center">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <Lock className="h-6 w-6" />
         </div>
@@ -4529,18 +4526,21 @@ function CheckoutForm({
 
   if (items.length === 0) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold mb-4">
-          {t("cart.emptyCart")}
-        </h1>
-        <p className="text-muted-foreground mb-6">
-          {t("checkout.emptyCartMessage")}
-        </p>
-        <Button asChild className="rounded-2xl">
-          <Link href="/products">
-            {t("common.shopNow")}
-          </Link>
-        </Button>
+      <div className="container mx-auto flex min-h-[calc(100svh-12rem)] flex-col items-center justify-center px-4 py-10 text-center">
+        <div className="mx-auto max-w-md">
+          <h1 className="mb-3 text-2xl font-bold">
+            {t("cart.emptyCart")}
+          </h1>
+          <p className="mb-6 text-muted-foreground">
+            {t("checkout.emptyCartMessage")}
+          </p>
+          <Button asChild className="rounded-2xl">
+            <Link href="/products">
+              {t("common.shopNow")}
+            </Link>
+          </Button>
+        </div>
+        <EmptyStateDiscoveryRows locale={locale as Locale} />
       </div>
     );
   }
@@ -5408,43 +5408,12 @@ function CheckoutForm({
                       </div>
                     </div>
 
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      These details will be used for your order confirmation and delivery updates.
+                    <p className="mt-3.5 text-xs leading-relaxed text-muted-foreground">
+                      Your information will be used to process your order and provide order confirmation and delivery updates. By continuing with your purchase, you agree to our{" "}
+                      <strong className="font-semibold text-foreground">Refund Policy</strong>,{" "}
+                      <strong className="font-semibold text-foreground">Privacy Policy</strong>, and{" "}
+                      <strong className="font-semibold text-foreground">Terms of Service</strong>.
                     </p>
-
-                    {/* Mandatory manual agreement checkbox — never pre-checked */}
-                    <div className="mt-3.5 w-full rounded-xl border border-border/70 bg-background/90 p-3 text-left">
-                      <label
-                        htmlFor="checkout-order-agreement"
-                        className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground"
-                      >
-                        <Checkbox
-                          id="checkout-order-agreement"
-                          checked={orderAgreementAccepted}
-                          onCheckedChange={(checked) => setOrderAgreementAccepted(checked === true)}
-                          className="mt-0.5 shrink-0"
-                        />
-                        <span>
-                          I confirm that I am at least 18 years old and agree to the{" "}
-                          <Link
-                            href={`/${locale}/terms`}
-                            target="_blank"
-                            className="font-semibold underline underline-offset-2 hover:text-primary"
-                          >
-                            Terms &amp; Conditions
-                          </Link>{" "}
-                          and{" "}
-                          <Link
-                            href={`/${locale}/privacy`}
-                            target="_blank"
-                            className="font-semibold underline underline-offset-2 hover:text-primary"
-                          >
-                            Privacy Policy
-                          </Link>{" "}
-                          to continue with this order.
-                        </span>
-                      </label>
-                    </div>
                   </div>
 
                   {/* Contact Section — skipped for authenticated shoppers because their real DP & account menu live in the checkout header.
@@ -5634,9 +5603,8 @@ function CheckoutForm({
                   <div className="pt-1">
                     <Button
                       type="button"
-                      disabled={!orderAgreementAccepted}
                       onClick={() => void handleContinueFromContact()}
-                      className="h-11 w-full gap-1.5 rounded-xl px-4 text-[13px] font-semibold whitespace-nowrap sm:text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                      className="h-11 w-full gap-1.5 rounded-xl px-4 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>
                         {isDigitalOnly
@@ -6090,15 +6058,13 @@ function CheckoutForm({
                         "shipping address-line1",
                       )}
 
-                      {/* Apartment */}
-                      {addressFieldShown("apartment")
-                        ? renderFloatingField(
-                            "apartment",
-                            addressFieldLabel("apartment", t("checkout.apartment")),
-                            "text",
-                            "shipping address-line2",
-                          )
-                        : null}
+                      {/* House number, building, street (required, min 10 chars) */}
+                      {renderFloatingField(
+                        "apartment",
+                        "House number, building, street",
+                        "text",
+                        "shipping address-line2",
+                      )}
 
                       {/* City + Postal code */}
                       <div
@@ -6213,6 +6179,16 @@ function CheckoutForm({
                         </Sheet>
                     </div>
 
+                    {/* House number, building, street — always required manually (min 10 characters) */}
+                    <div className="pt-1">
+                      {renderFloatingField(
+                        "apartment",
+                        "House number, building, street",
+                        "text",
+                        "shipping address-line2",
+                      )}
+                    </div>
+
                     {customFieldsAt("delivery").length > 0 ? (
                       <div className="space-y-3">
                         {customFieldsAt("delivery").map(renderCustomField)}
@@ -6221,61 +6197,93 @@ function CheckoutForm({
                   </section>
                   )}
 
-                  {/* Billing Address */}
-                  <section className="space-y-3">
-                    <ElectronicsSectionHeading
-                      title={t("checkout.billingAddress")}
-                      as="h2"
-                      className="text-left text-[17px] leading-snug sm:text-[19px]"
-                    />
-                    <FormField
-                      control={form.control}
-                      name="billingSameAsShipping"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <RadioGroup
-                              value={field.value}
-                              onValueChange={field.onChange}
-                            >
-                              <div className="rounded-lg border overflow-hidden">
-                                {!isDigitalOnly && (
-                                <>
-                                <div
-                                  className={cn(
-                                    "flex items-center gap-3 p-4 transition-colors",
-                                    field.value === "same" && "bg-selection text-selection-foreground",
-                                  )}
-                                >
-                                  <RadioGroupItem value="same" id="bill_same" />
-                                  <Label
-                                    htmlFor="bill_same"
-                                    className="cursor-pointer font-normal"
-                                  >
-                                    {t("checkout.billingSame")}
-                                  </Label>
-                                </div>
-                                <div className="border-t" />
-                                <div
-                                  className={cn(
-                                    "flex items-center gap-3 p-4 transition-colors",
-                                    field.value === "different" && "bg-selection text-selection-foreground",
-                                  )}
-                                >
-                                  <RadioGroupItem
-                                    value="different"
-                                    id="bill_diff"
-                                  />
-                                  <Label
-                                    htmlFor="bill_diff"
-                                    className="cursor-pointer font-normal"
-                                  >
-                                    {t("checkout.billingDifferent")}
-                                  </Label>
-                                </div>
-                                </>
+                  {/* Compact Billing Address Selector (Horizontal toggle + Popup Sheet) */}
+                  <section className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <ElectronicsSectionHeading
+                        title={t("checkout.billingAddress")}
+                        as="h2"
+                        className="text-left text-[15px] leading-snug sm:text-[17px]"
+                      />
+                      {!isDigitalOnly ? (
+                        <FormField
+                          control={form.control}
+                          name="billingSameAsShipping"
+                          render={({ field }) => (
+                            <div className="inline-flex rounded-full border border-border/70 bg-muted/40 p-0.5">
+                              <button
+                                type="button"
+                                onClick={() => field.onChange("same")}
+                                className={cn(
+                                  "rounded-full px-3 py-1 text-[11px] font-semibold transition",
+                                  field.value === "same"
+                                    ? "bg-foreground text-background shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground",
                                 )}
-                                {effectiveBillingMode === "different" ? (
+                              >
+                                Same
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  field.onChange("different");
+                                  setBillingAddressSheetOpen(true);
+                                }}
+                                className={cn(
+                                  "rounded-full px-3 py-1 text-[11px] font-semibold transition",
+                                  field.value === "different"
+                                    ? "bg-foreground text-background shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground",
+                                )}
+                              >
+                                Different
+                              </button>
+                            </div>
+                          )}
+                        />
+                      ) : null}
+                    </div>
+
+                    {effectiveBillingMode === "different" ? (
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/80 px-3.5 py-2.5 text-xs">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {[form.getValues("billingAddress"), form.getValues("billingApartment")]
+                              .filter(Boolean)
+                              .join(", ") || "Tap Edit to enter billing address"}
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {[form.getValues("billingCity"), form.getValues("billingCountry")]
+                              .filter(Boolean)
+                              .join(", ")}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setBillingAddressSheetOpen(true)}
+                          className="h-8 shrink-0 rounded-lg px-3 text-xs font-semibold"
+                        >
+                          Edit
+                        </Button>
+                      </div>
+                    ) : null}
+
+                    <Sheet open={billingAddressSheetOpen} onOpenChange={setBillingAddressSheetOpen}>
+                      <SheetContent
+                        side="bottom"
+                        className="mx-auto max-h-[85dvh] w-full max-w-xl overflow-hidden rounded-t-3xl border-t border-border/60 bg-background/95 p-0 backdrop-blur-xl"
+                      >
+                        <div className="flex max-h-[85dvh] flex-col">
+                          <SheetHeader className="border-b border-border/50 px-5 pb-3 pt-4 text-left">
+                            <SheetTitle className="text-base font-bold">{t("checkout.billingAddress")}</SheetTitle>
+                            <SheetDescription className="text-xs text-muted-foreground">
+                              Enter your separate billing address details.
+                            </SheetDescription>
+                          </SheetHeader>
+                          <div className="flex-1 overflow-y-auto px-4 pb-5 pt-2">
+                            {effectiveBillingMode === "different" ? (
                                   <div
                                     className={cn(
                                       "space-y-3 bg-background p-4",
@@ -6438,14 +6446,12 @@ function CheckoutForm({
                                       "text",
                                       "billing address-line1",
                                     )}
-                                    {addressFieldShown("apartment")
-                                      ? renderFloatingField(
-                                          "billingApartment",
-                                          addressFieldLabel("apartment", t("checkout.apartment")),
-                                          "text",
-                                          "billing address-line2",
-                                        )
-                                      : null}
+                                    {renderFloatingField(
+                                      "billingApartment",
+                                      "House number, building, street",
+                                      "text",
+                                      "billing address-line2",
+                                    )}
 
                                     <div
                                       className={cn(
@@ -6502,13 +6508,21 @@ function CheckoutForm({
                                       : null}
                                   </div>
                                 ) : null}
-                              </div>
-                            </RadioGroup>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+
+                            <div className="mt-4 px-1">
+                              <Button
+                                type="button"
+                                size="lg"
+                                className="h-11 w-full rounded-2xl font-semibold"
+                                onClick={() => setBillingAddressSheetOpen(false)}
+                              >
+                                Save Billing Address
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </SheetContent>
+                    </Sheet>
                   </section>
 
                   {/* Step 1 Navigation: Compact Back (left) + Sleek Single-Line CTA (right) */}
@@ -6532,7 +6546,9 @@ function CheckoutForm({
                       disabled={
                         (fulfillmentMethod === "pickup" &&
                           (fulfillmentBlocked || pickupAvailability.loading || pickupSelectionRequired)) ||
-                        (fulfillmentMethod === "delivery" && !deliveryAvailable && pickupAvailable)
+                        (fulfillmentMethod === "delivery" &&
+                          ((!deliveryAvailable && pickupAvailable) ||
+                            (watchedApartment || "").trim().length < 10))
                       }
                       className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
@@ -7576,7 +7592,7 @@ function CheckoutForm({
                         </p>
                         <p>
                           {[
-                            form.getValues("street"),
+                            form.getValues("address"),
                             form.getValues("apartment"),
                           ]
                             .filter(Boolean)
@@ -7594,43 +7610,39 @@ function CheckoutForm({
                         </p>
                       </div>
                     ) : null}
-                    <div className={cn("space-y-1 text-xs leading-relaxed text-muted-foreground", !isDigitalOnly && "border-t border-border/50 pt-2.5")}>
-                      <p className="font-semibold uppercase tracking-wider text-[10px] text-foreground/80">
-                        Billing Address
-                      </p>
-                      {effectiveBillingMode === "different" ? (
-                        <>
-                          <p className="text-foreground">
-                            {[
-                              form.getValues("billingFirstName"),
-                              form.getValues("billingLastName"),
-                            ]
-                              .filter(Boolean)
-                              .join(" ")}
-                          </p>
-                          <p>
-                            {[
-                              form.getValues("billingStreet"),
-                              form.getValues("billingApartment"),
-                            ]
-                              .filter(Boolean)
-                              .join(", ")}
-                          </p>
-                          <p>
-                            {[
-                              form.getValues("billingCity"),
-                              form.getValues("billingState"),
-                              form.getValues("billingPostalCode"),
-                              form.getValues("billingCountry"),
-                            ]
-                              .filter(Boolean)
-                              .join(", ")}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-foreground">Same as shipping address</p>
-                      )}
-                    </div>
+                    {effectiveBillingMode === "different" ? (
+                      <div className={cn("space-y-1 text-xs leading-relaxed text-muted-foreground", !isDigitalOnly && "border-t border-border/50 pt-2.5")}>
+                        <p className="font-semibold uppercase tracking-wider text-[10px] text-foreground/80">
+                          Billing Address
+                        </p>
+                        <p className="text-foreground">
+                          {[
+                            form.getValues("billingFirstName"),
+                            form.getValues("billingLastName"),
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                        </p>
+                        <p>
+                          {[
+                            form.getValues("billingAddress"),
+                            form.getValues("billingApartment"),
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </p>
+                        <p>
+                          {[
+                            form.getValues("billingCity"),
+                            form.getValues("billingState"),
+                            form.getValues("billingPostalCode"),
+                            form.getValues("billingCountry"),
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </p>
+                      </div>
+                    ) : null}
                   </section>
 
                   {hasPreorderItems && (
