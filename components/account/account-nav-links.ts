@@ -1,47 +1,111 @@
 import {
-  LayoutDashboard,
-  ShoppingBag,
-  User,
-  MapPin,
-  Shield,
-  Settings2,
   Coins,
-  Wallet,
-  Gift,
   FileText,
-  Handshake,
+  Gift,
+  Wallet,
+  LayoutDashboard,
+  MapPin,
   MessageSquare,
+  Package,
+  Settings2,
+  Shield,
+  User,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import type { LoyaltyTier } from "@/types";
 
-/**
- * Navigation map shared between the account sidebar and mobile account chrome.
- * Notifications and Wishlist are intentionally excluded here — they open live
- * in real time exclusively from Header Box 3.
- */
-export interface AccountNavItem {
-  href: string;
-  labelKey: string;
-  fallbackLabel?: string;
-  icon: LucideIcon;
-  exact?: boolean;
-  /** Feature flags that hide the item when the corresponding program is off. */
-  gate?: "loyalty" | "referrals" | "quotes" | "affiliates";
-  /** Which sidebar stat feeds the live unread badge. */
-  badge?: "inbox";
+export interface AccountStats {
+  ordersCount?: number;
+  wishlistCount?: number;
+  addressesCount?: number;
+  notificationsCount?: number;
+  loyaltyTier?: LoyaltyTier;
+  loyaltyPoints?: number;
 }
 
-export const ACCOUNT_NAV_ITEMS: AccountNavItem[] = [
-  { href: "/account", labelKey: "account.overview", fallbackLabel: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/account/orders", labelKey: "account.orders", fallbackLabel: "Orders", icon: ShoppingBag },
-  { href: "/account/inbox", labelKey: "account.inbox.title", fallbackLabel: "Inbox", icon: MessageSquare, badge: "inbox" },
-  { href: "/account/store-credit", labelKey: "account.storeCredit", fallbackLabel: "Store Credits", icon: Wallet },
-  { href: "/account/points", labelKey: "account.points", fallbackLabel: "Points", icon: Coins, gate: "loyalty" },
-  { href: "/account/quotes", labelKey: "account.quotes", fallbackLabel: "Quotes", icon: FileText, gate: "quotes" },
-  { href: "/account/refer", labelKey: "account.referrals", fallbackLabel: "Referrals", icon: Gift, gate: "referrals" },
-  { href: "/account/affiliate", labelKey: "account.affiliate", fallbackLabel: "Affiliate", icon: Handshake, gate: "affiliates" },
-  { href: "/account/profile", labelKey: "account.profile", fallbackLabel: "Profile", icon: User },
-  { href: "/account/addresses", labelKey: "account.addresses", fallbackLabel: "Addresses", icon: MapPin },
-  { href: "/account/security", labelKey: "account.security", fallbackLabel: "Security", icon: Shield },
-  { href: "/account/preferences", labelKey: "customerProfile.preferences", fallbackLabel: "Preferences", icon: Settings2 },
+export interface AccountNavLink {
+  labelKey: string;
+  labelFallback?: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  countKey?: keyof AccountStats;
+  /**
+   * Reached from elsewhere, so the sidebar leaves it out; the top bar still
+   * names the page after it.
+   */
+  hideInSidebar?: boolean;
+  /** Shown only while the store runs loyalty points (Settings → Loyalty). */
+  requiresLoyalty?: boolean;
+}
+
+/**
+ * Notifications and Wishlist are intentionally excluded from Profile navigation —
+ * they open live in real time exclusively from Header Box 3.
+ */
+export const dashboardLinks: AccountNavLink[] = [
+  {
+    labelKey: "common.overview",
+    href: "/account",
+    icon: LayoutDashboard,
+  },
+  {
+    labelKey: "account.orders",
+    href: "/account/orders",
+    icon: Package,
+    countKey: "ordersCount",
+  },
+  {
+    labelKey: "account.inbox.title",
+    labelFallback: "Inbox",
+    href: "/account/inbox",
+    icon: MessageSquare,
+  },
+  {
+    labelKey: "account.quotes",
+    labelFallback: "Quotes",
+    href: "/account/quotes",
+    icon: FileText,
+  },
+  {
+    labelKey: "account.storeCredit",
+    labelFallback: "Store credit",
+    href: "/account/store-credit",
+    icon: Wallet,
+  },
+  {
+    labelKey: "account.points",
+    labelFallback: "Points",
+    href: "/account/points",
+    icon: Coins,
+    requiresLoyalty: true,
+  },
+  {
+    labelKey: "account.refer.navTitle",
+    labelFallback: "Refer a friend",
+    href: "/account/refer",
+    icon: Gift,
+  },
+];
+
+export const settingsLinks: AccountNavLink[] = [
+  {
+    labelKey: "account.profile",
+    href: "/account/profile",
+    icon: User,
+  },
+  {
+    labelKey: "customerProfile.preferences",
+    href: "/account/preferences",
+    icon: Settings2,
+  },
+  {
+    labelKey: "account.addresses",
+    href: "/account/addresses",
+    icon: MapPin,
+    countKey: "addressesCount",
+  },
+  {
+    labelKey: "account.security",
+    href: "/account/security",
+    icon: Shield,
+  },
 ];

@@ -39,7 +39,9 @@ import {
 } from "@/lib/products/badge-icons";
 import { cn } from "@/lib/utils";
 
-interface ProductBadgeItem {
+export type AdminProductBadge = ProductBadgeItem;
+
+export interface ProductBadgeItem {
   _id: string;
   name: string;
   slug: string;
