@@ -2428,7 +2428,7 @@ body {
 
 /* Relaxing, clean typography across the storefront (never slanted/harsh) */
 .store-surface {
-  font-family: "Plus Jakarta Sans", "DM Sans", var(--font-inter), system-ui, sans-serif;
+  font-family: var(--theme-font-body, "Plus Jakarta Sans"), "Plus Jakarta Sans", system-ui, sans-serif;
 }
 .store-surface :is(h1, h2, h3, h4) {
   font-style: normal;
