@@ -3,7 +3,7 @@
 import { posthogClient } from "@/lib/analytics/posthog-client";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useWishlist } from "@/hooks/use-wishlist";
+import { useWishlistItem } from "@/hooks/use-wishlist";
 import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -21,10 +21,8 @@ export function WishlistButton({
   size = "md",
   className,
 }: WishlistButtonProps) {
-  const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
+  const { inWishlist, addToWishlist, removeFromWishlist } = useWishlistItem(productId);
   const [isLoading, setIsLoading] = useState(false);
-
-  const inWishlist = isInWishlist(productId);
 
   const handleClick = async (e: React.MouseEvent) => {
     e.preventDefault();

@@ -1,39 +1,25 @@
-import { Mail, Phone, User } from "lucide-react";
-
 /**
- * Seamless Profile Loading Screen (Storify v3.5.5):
- * Replaces the single-line progress bar permanently with a default profile avatar
- * silhouette and clean label-only words (no fake numbers or filled details) that
- * cross-fade smoothly into the shopper's real details as soon as hydration finishes.
+ * Genuine Checkout Loading Effect (Storify v3.5.7):
+ * Pure shimmer shapes with zero placeholder names or fake text details.
  */
 export function CheckoutSkeleton() {
   return (
     <div
       role="status"
-      aria-label="Preparing your checkout"
-      className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-background/96 px-6 text-center"
+      aria-label="Loading"
+      className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-background/95 px-6"
     >
-      <div className="mb-4 flex size-24 items-center justify-center rounded-full bg-muted/80 text-muted-foreground/75 ring-2 ring-border/60 shadow-md animate-pulse">
-        <User className="h-10 w-10" aria-hidden="true" />
-      </div>
-
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-        Preparing your checkout
-      </p>
-
-      <h2 className="mt-1.5 text-xl font-bold tracking-tight text-foreground/65 animate-pulse">
-        Your Name
-      </h2>
-
-      <div className="mt-2.5 flex flex-col items-center gap-1.5 text-sm text-muted-foreground/70 animate-pulse">
-        <span className="inline-flex items-center gap-1.5">
-          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Email address</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Phone number</span>
-        </span>
+      <div className="w-full max-w-md space-y-5">
+        <div className="mx-auto size-20 rounded-full bg-muted/80 animate-pulse ring-1 ring-border/50" />
+        <div className="space-y-2.5">
+          <div className="mx-auto h-5 w-44 rounded-full bg-muted/80 animate-pulse" />
+          <div className="mx-auto h-3.5 w-60 rounded-full bg-muted/60 animate-pulse" />
+        </div>
+        <div className="space-y-3 pt-2">
+          <div className="h-12 w-full rounded-2xl bg-muted/70 animate-pulse" />
+          <div className="h-12 w-full rounded-2xl bg-muted/60 animate-pulse" />
+          <div className="h-24 w-full rounded-2xl bg-muted/50 animate-pulse" />
+        </div>
       </div>
     </div>
   );

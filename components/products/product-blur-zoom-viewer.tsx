@@ -49,6 +49,17 @@ export function ProductBlurZoomViewer({
   const [holdProgress, setHoldProgress] = useState(0);
 
   const mediaBoxRef = useRef<HTMLDivElement | null>(null);
+  const liveScaleRef = useRef(1);
+  const liveOffsetRef = useRef({ x: 0, y: 0 });
+
+  const applyGpuTransform = useCallback((x: number, y: number, s: number, immediate: boolean) => {
+    liveScaleRef.current = s;
+    liveOffsetRef.current = { x, y };
+    const el = mediaBoxRef.current;
+    if (!el) return;
+    el.style.transition = immediate ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${s.toFixed(3)})`;
+  }, []);
   const hideTimerRef = useRef<number | null>(null);
   const autoRafRef = useRef<number | null>(null);
   const holdRafRef = useRef<number | null>(null);
@@ -99,6 +110,7 @@ export function ProductBlurZoomViewer({
     cancelHoldAuto();
     clearHideTimer();
     setAutoMode(false);
+    applyGpuTransform(0, 0, 1, false);
     setScale(1);
     setOffset({ x: 0, y: 0 });
     onClose();
@@ -120,6 +132,7 @@ export function ProductBlurZoomViewer({
   // Reset state & start 5s auto-hide timer when viewer opens
   useEffect(() => {
     if (!open) return;
+    applyGpuTransform(0, 0, 1, false);
     setScale(1);
     setOffset({ x: 0, y: 0 });
     setAutoMode(false);
@@ -182,8 +195,7 @@ export function ProductBlurZoomViewer({
       const nextX = Math.sin(panAngle) * panAmpX;
       const nextY = Math.sin(panAngle * 2) * panAmpY * 0.65;
 
-      setScale(nextScale);
-      setOffset({ x: nextX, y: nextY });
+      applyGpuTransform(nextX, nextY, nextScale, true);
 
       autoRafRef.current = window.requestAnimationFrame(step);
     };
@@ -238,19 +250,19 @@ export function ProductBlurZoomViewer({
 
     if (e.touches.length === 2) {
       pinchStartDistRef.current = getTouchDist(e.touches[0], e.touches[1]);
-      pinchStartScaleRef.current = scale;
+      pinchStartScaleRef.current = liveScaleRef.current;
       dragStartRef.current = null;
       swipeStartXRef.current = null;
-      setControlsVisible(false);
+      if (controlsVisible) setControlsVisible(false);
     } else if (e.touches.length === 1) {
       pinchStartDistRef.current = null;
       const touch = e.touches[0];
-      if (scale > 1.05) {
+      if (liveScaleRef.current > 1.05) {
         dragStartRef.current = {
           x: touch.clientX,
           y: touch.clientY,
-          ox: offset.x,
-          oy: offset.y,
+          ox: liveOffsetRef.current.x,
+          oy: liveOffsetRef.current.y,
         };
         swipeStartXRef.current = null;
       } else {
@@ -268,21 +280,22 @@ export function ProductBlurZoomViewer({
         1,
         Math.min(4, pinchStartScaleRef.current * (dist / pinchStartDistRef.current)),
       );
-      setScale(nextScale);
-      if (nextScale <= 1.02) {
-        setOffset({ x: 0, y: 0 });
-      } else {
-        setOffset((prev) => clampOffset(prev.x, prev.y, nextScale));
-      }
-      setControlsVisible(false);
-    } else if (e.touches.length === 1 && dragStartRef.current && scale > 1.05) {
+      const nextOff =
+        nextScale <= 1.02
+          ? { x: 0, y: 0 }
+          : clampOffset(liveOffsetRef.current.x, liveOffsetRef.current.y, nextScale);
+      applyGpuTransform(nextOff.x, nextOff.y, nextScale, true);
+    } else if (e.touches.length === 1 && dragStartRef.current && liveScaleRef.current > 1.05) {
       movedRef.current = true;
       const touch = e.touches[0];
       const dx = touch.clientX - dragStartRef.current.x;
       const dy = touch.clientY - dragStartRef.current.y;
-      setOffset(
-        clampOffset(dragStartRef.current.ox + dx, dragStartRef.current.oy + dy, scale),
+      const nextOff = clampOffset(
+        dragStartRef.current.ox + dx,
+        dragStartRef.current.oy + dy,
+        liveScaleRef.current,
       );
+      applyGpuTransform(nextOff.x, nextOff.y, liveScaleRef.current, true);
     } else if (e.touches.length === 1 && swipeStartXRef.current !== null) {
       if (Math.abs(e.touches[0].clientX - swipeStartXRef.current) > 12) {
         movedRef.current = true;
@@ -294,10 +307,18 @@ export function ProductBlurZoomViewer({
     if (e.touches.length < 2) {
       pinchStartDistRef.current = null;
     }
+    if (e.touches.length === 0) {
+      // Commit final GPU pinch/pan state to React once gesture completes (0 re-renders during motion)
+      const finalScale = liveScaleRef.current <= 1.03 ? 1 : liveScaleRef.current;
+      const finalOff = finalScale === 1 ? { x: 0, y: 0 } : liveOffsetRef.current;
+      if (finalScale === 1) applyGpuTransform(0, 0, 1, false);
+      setScale(finalScale);
+      setOffset(finalOff);
+    }
     if (
       e.touches.length === 0 &&
       swipeStartXRef.current !== null &&
-      scale <= 1.05 &&
+      liveScaleRef.current <= 1.05 &&
       count > 1 &&
       e.changedTouches.length > 0
     ) {
@@ -341,6 +362,7 @@ export function ProductBlurZoomViewer({
         setControlsVisible(true);
         scheduleHideUi();
       } else {
+        applyGpuTransform(0, 0, 2.4, false);
         setScale(2.4);
         setOffset({ x: 0, y: 0 });
         setControlsVisible(false);
@@ -379,7 +401,7 @@ export function ProductBlurZoomViewer({
           uiShown ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs text-white backdrop-blur-sm">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-zinc-900/75 border border-white/15 px-3.5 py-1.5 text-xs text-white ">
           <span className="shrink-0 font-bold tabular-nums text-white/90">
             {safeIndex + 1}/{count}
           </span>
@@ -396,7 +418,7 @@ export function ProductBlurZoomViewer({
         <button
           type="button"
           onClick={handleClose}
-          className="shrink-0 rounded-full bg-white/12 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95"
+          className="shrink-0 rounded-full bg-zinc-900/80 border border-white/15 px-4 py-1.5 text-xs font-semibold text-white  transition hover:bg-white/20 active:scale-95"
         >
           Close
         </button>
@@ -456,7 +478,7 @@ export function ProductBlurZoomViewer({
             }}
             aria-label="Previous image"
             className={cn(
-              "absolute left-3 top-1/2 z-30 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-all duration-300 hover:bg-white/20 active:scale-90",
+              "absolute left-3 top-1/2 z-30 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-zinc-900/75 border border-white/15 text-white  transition-all duration-300 hover:bg-white/20 active:scale-90",
               uiShown ? "opacity-100" : "pointer-events-none opacity-0",
             )}
           >
@@ -471,7 +493,7 @@ export function ProductBlurZoomViewer({
             }}
             aria-label="Next image"
             className={cn(
-              "absolute right-3 top-1/2 z-30 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-all duration-300 hover:bg-white/20 active:scale-90",
+              "absolute right-3 top-1/2 z-30 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-zinc-900/75 border border-white/15 text-white  transition-all duration-300 hover:bg-white/20 active:scale-90",
               uiShown ? "opacity-100" : "pointer-events-none opacity-0",
             )}
           >
@@ -489,7 +511,7 @@ export function ProductBlurZoomViewer({
         )}
       >
         {count > 1 && uiShown ? (
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-sm">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900/75 border border-white/15 px-3 py-1.5 ">
             {media.slice(0, 10).map((m, idx) => (
               <button
                 key={m.id}
@@ -538,7 +560,7 @@ export function ProductBlurZoomViewer({
                 scheduleHideUi();
               }
             }}
-            className="relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-white/12 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95"
+            className="relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-zinc-900/80 border border-white/15 px-4 py-2 text-xs font-semibold text-white  transition hover:bg-white/20 active:scale-95"
           >
             {holdProgress > 0 && !autoMode ? (
               <span

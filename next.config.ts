@@ -75,7 +75,9 @@ const nextConfig: NextConfig = {
   cacheHandler: path.join(process.cwd(), "cache-handler.cjs"),
   // Memory for those pages and data: PAGE_CACHE_MEMORY_MB, unset 50 (Next's
   // own default). 0 caches nothing.
-  cacheMaxMemorySize: envMegabytes("PAGE_CACHE_MEMORY_MB", 50),
+  cacheMaxMemorySize: envMegabytes("PAGE_CACHE_MEMORY_MB", 128),
+  compress: true,
+  poweredByHeader: false,
   // No React Compiler; it was on through 2.3. Measured on this codebase
   // (2026-09-28), it spent about a third of the build's CPU in Babel workers
   // that BUILD_MAX_CPUS does not limit, and added 19–30 KB of compressed
@@ -156,9 +158,21 @@ const nextConfig: NextConfig = {
     // rejected by config validation) and cuts that window by an order of
     // magnitude; the refetch is a server render from the `unstable_cache`
     // layer, so it costs a round trip, not a database query.
+    optimizePackageImports: [
+      "lucide-react",
+      "motion",
+      "recharts",
+      "date-fns",
+      "zod",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-dropdown-menu",
+      "@radix-ui/react-popover",
+      "@radix-ui/react-select",
+      "@radix-ui/react-tabs",
+    ],
     staleTimes: {
-      dynamic: 0,
-      static: 30,
+      dynamic: 30,
+      static: 180,
     },
   },
   outputFileTracingIncludes: {
@@ -261,6 +275,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    formats: ["image/avif", "image/webp"],
     // Single source of truth shared with AppImage's trusted-host check
     // (lib/remote-image-domains.ts) so the optimizer whitelist and the
     // client-side "can the optimizer load this?" decision never drift apart.

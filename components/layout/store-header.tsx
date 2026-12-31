@@ -1036,10 +1036,15 @@ function StoreHeaderBar({
   useEffect(() => {
     if (!overlapLayout) return;
     let frame = 0;
+    let prevAtTop: boolean | null = null;
     const update = () => {
       frame = 0;
       // A few pixels of slack: a rubber-band bounce must not flip it.
-      setAtTop(window.scrollY <= 8);
+      const nextAtTop = window.scrollY <= 8;
+      if (nextAtTop !== prevAtTop) {
+        prevAtTop = nextAtTop;
+        setAtTop(nextAtTop);
+      }
     };
     update();
     const onScroll = () => {
@@ -1073,7 +1078,8 @@ function StoreHeaderBar({
       if (performance.now() < settleUntil) return;
       // Near the top the header is always whole; the zone is wide enough
       // that a fold's own reflow cannot bounce back across it.
-      setPastTop(y >= TOP_ZONE);
+      const nextPast = y >= TOP_ZONE;
+      setPastTop((prev) => (prev === nextPast ? prev : nextPast));
       let next: boolean | null = null;
       if (y < TOP_ZONE) {
         travel = 0;

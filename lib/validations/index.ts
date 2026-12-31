@@ -558,7 +558,7 @@ export const CreateProductSchema = z.object({
         textColor: z.string().trim().optional(),
       }),
     )
-    .max(12)
+    .max(3)
     .optional(),
 });
 

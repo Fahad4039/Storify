@@ -99,9 +99,25 @@ export function AutoMarqueeLine({
         return;
       }
       const startTime = performance.now();
+      let winScrolling = false;
+      let winScrollClear: number | null = null;
+      const onWinScroll = () => {
+        winScrolling = true;
+        if (winScrollClear !== null) window.clearTimeout(winScrollClear);
+        winScrollClear = window.setTimeout(() => { winScrolling = false; }, 220);
+      };
+      window.addEventListener("scroll", onWinScroll, { passive: true });
+      const cleanupWinScroll = () => {
+        window.removeEventListener("scroll", onWinScroll);
+        if (winScrollClear !== null) window.clearTimeout(winScrollClear);
+      };
       const tick = (now: number) => {
-        if (cancelled) return;
-        if (userInteractingRef.current) {
+        if (cancelled) {
+          cleanupWinScroll();
+          return;
+        }
+        if (userInteractingRef.current || winScrolling) {
+          cleanupWinScroll();
           timerId = window.setTimeout(() => runCycle(target === 0 ? overflowPx : 0), 2500);
           return;
         }
@@ -111,6 +127,7 @@ export function AutoMarqueeLine({
         if (t < 1) {
           rafId = window.requestAnimationFrame(tick);
         } else {
+          cleanupWinScroll();
           onDone();
         }
       };

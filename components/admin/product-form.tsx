@@ -2670,8 +2670,8 @@ export function ProductForm({
                             ),
                           );
                         } else {
-                          if (selected.length >= 12) {
-                            toast.error("A product can have up to 12 badges");
+                          if (selected.length >= 3) {
+                            toast.error("A product can have up to 3 badges");
                             return;
                           }
                           field.onChange([
@@ -2687,8 +2687,11 @@ export function ProductForm({
                       };
                       return (
                         <FormItem className="space-y-2 rounded-lg border p-3">
-                          <FormLabel className="text-sm font-medium">
-                            Product Badges
+                          <FormLabel className="flex items-center justify-between text-sm font-medium">
+                            <span>Product Badges</span>
+                            <span className="text-xs font-normal text-muted-foreground">
+                              {selected.length}/3 max
+                            </span>
                           </FormLabel>
                           <div className="flex flex-wrap gap-1.5">
                             {availableBadges.map((b) => {
@@ -2701,6 +2704,7 @@ export function ProductForm({
                                 <button
                                   key={b._id}
                                   type="button"
+                                  disabled={!active && selected.length >= 3}
                                   onClick={() => toggleBadge(b)}
                                   style={
                                     active

@@ -858,11 +858,7 @@ export function StoreFooter({
   };
 
   return (
-    <motion.footer
-      initial={{ opacity: 0, y: 10 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+    <footer
       className="border-0 bg-transparent px-3 pb-[calc(var(--storify-bottom-nav-offset,0px)+1rem)] pt-3 text-left text-foreground sm:px-4 sm:pb-[calc(var(--storify-bottom-nav-offset,0px)+1.5rem)]"
       style={{
         ...footerStyle,
@@ -932,7 +928,7 @@ export function StoreFooter({
           );
         })()}
       </div>
-    </motion.footer>
+    </footer>
   );
 }
 

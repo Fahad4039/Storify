@@ -469,7 +469,7 @@ export function ProfileLanyardCard({
   ]);
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
+    <section className="relative overflow-hidden rounded-3xl border-0 bg-transparent shadow-none">
       {/* Exact Official React Bits Three.js 3D Lanyard Stage */}
       <div className="relative h-[430px] w-full sm:h-[470px]">
         <Lanyard
@@ -490,22 +490,22 @@ export function ProfileLanyardCard({
         />
 
         {/* Subtle interactive badge hint */}
-        <span className="pointer-events-none absolute right-3.5 top-3.5 rounded-full border border-border/60 bg-background/80 px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
+        <span className="pointer-events-none absolute right-3.5 top-3.5 rounded-full border border-border/40 bg-transparent px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
           Drag or spin 3D badge
         </span>
       </div>
 
       {/* Bottom Action & Balance Strip (1-tap Photo Upload + Quick Balance) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-muted/25 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/30 bg-transparent px-2 py-3 sm:px-4">
         <div className="flex flex-wrap items-center gap-2">
           {creditValue ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-3 py-1 text-xs font-semibold text-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/40 bg-transparent px-3 py-1 text-xs font-semibold text-foreground">
               <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
               <span>{creditValue}</span>
             </span>
           ) : null}
           {loyaltyEnabled && typeof loyaltyPoints === "number" ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-3 py-1 text-xs font-semibold text-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/40 bg-transparent px-3 py-1 text-xs font-semibold text-foreground">
               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
               <span>{loyaltyPoints.toLocaleString()} pts</span>
             </span>

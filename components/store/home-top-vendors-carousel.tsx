@@ -26,6 +26,7 @@ import { SpotlightCard } from "@/components/ui/spotlight-card";
 import { SpotlightShareIcon } from "@/components/ui/spotlight-share-icon";
 import { StorifyShareSheet } from "@/components/store/storify-share-sheet";
 import { StorefrontChatButton } from "@/components/chat/storefront-chat-button";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { useAuth } from "@/hooks/use-auth";
 import { useSavedStores } from "@/hooks/use-saved-stores";
 import { useCurrency } from "@/providers/currency-provider";
@@ -148,63 +149,71 @@ export function LegacyTopVendorsGrid({
       }
     >
       <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between gap-6">
-          <div className="min-w-0">
-            <h2 className="text-[length:var(--sec-title,1.125rem)] font-bold tracking-tight sm:text-[length:var(--sec-title-lg,1.5rem)]">
-              {title}
-            </h2>
-            {subtitle ? (
-              <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
-            ) : null}
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            {viewAll ? (
-              <Link
-                href={viewAll.href}
-                className="whitespace-nowrap text-xs font-semibold text-store-link hover:underline sm:text-sm"
-              >
-                {viewAll.label}
-              </Link>
-            ) : null}
-            {isCarousel ? (
-              <div className="hidden items-center gap-2 [@media(hover:hover)]:flex">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 rounded-full sm:h-9 sm:w-9"
-                  onClick={() => scrollByAmount(-1)}
-                  disabled={!canScrollLeft}
-                  aria-label={labels.scrollLeft}
+        <div className="flex flex-col items-center text-center">
+          <ElectronicsSectionHeading
+            title={title}
+            className="text-[length:var(--sec-title,1.375rem)] sm:text-[length:var(--sec-title-lg,1.75rem)]"
+          />
+          {subtitle ? (
+            <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">{subtitle}</p>
+          ) : null}
+          {viewAll || (isCarousel && vendors.length > 1) ? (
+            <div className="mt-2.5 flex items-center justify-center gap-3">
+              {viewAll ? (
+                <Link
+                  href={viewAll.href}
+                  className="whitespace-nowrap text-xs font-semibold text-store-link hover:underline sm:text-sm"
                 >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 rounded-full sm:h-9 sm:w-9"
-                  onClick={() => scrollByAmount(1)}
-                  disabled={!canScrollRight}
-                  aria-label={labels.scrollRight}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            ) : null}
-          </div>
+                  {viewAll.label}
+                </Link>
+              ) : null}
+              {isCarousel && vendors.length > 1 ? (
+                <div className="hidden items-center gap-2 [@media(hover:hover)]:flex">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 rounded-full sm:h-9 sm:w-9"
+                    onClick={() => scrollByAmount(-1)}
+                    disabled={!canScrollLeft}
+                    aria-label={labels.scrollLeft}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 rounded-full sm:h-9 sm:w-9"
+                    onClick={() => scrollByAmount(1)}
+                    disabled={!canScrollRight}
+                    aria-label={labels.scrollRight}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {isCarousel ? (
           <div
             ref={scrollerRef}
             style={columnVars(display.desktopColumns)}
-            className="-mx-3 mt-1 -mb-5 flex gap-3.5 overflow-x-auto px-3 pt-3 pb-14 scroll-smooth sm:mt-5 sm:gap-5 sm:pb-16 lg:-mb-8 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className={cn(
+              "-mx-3 mt-1 -mb-5 flex gap-3.5 overflow-x-auto px-3 pt-3 pb-14 scroll-smooth sm:mt-5 sm:gap-5 sm:pb-16 lg:-mb-8 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+              vendors.length === 1 && "justify-center",
+              vendors.length <= 2 && "sm:justify-center",
+            )}
           >
             {vendors.map((vendor) => (
               <div
                 key={vendor.id}
-                className="shrink-0 basis-[78%] sm:basis-[calc((100%_-_1.25rem)/2)] md:basis-[calc((100%_-_(var(--tv-cols-md)_-_1)*1.25rem)/var(--tv-cols-md))] lg:basis-[calc((100%_-_(var(--tv-cols-lg)_-_1)*1.25rem)/var(--tv-cols-lg))]"
+                className={cn(
+                  "shrink-0 basis-[82%] max-w-[360px] sm:max-w-none sm:basis-[calc((100%_-_1.25rem)/2)] md:basis-[calc((100%_-_(var(--tv-cols-md)_-_1)*1.25rem)/var(--tv-cols-md))] lg:basis-[calc((100%_-_(var(--tv-cols-lg)_-_1)*1.25rem)/var(--tv-cols-lg))]",
+                  vendors.length === 1 && "mx-auto w-full max-w-[360px] sm:max-w-[380px]",
+                )}
               >
                 <VendorCard vendor={vendor} locale={locale} labels={labels} />
               </div>
@@ -213,15 +222,21 @@ export function LegacyTopVendorsGrid({
         ) : (
           <div
             style={columnVars(display.desktopColumns)}
-            className="mt-4 grid grid-cols-1 gap-3.5 sm:mt-8 sm:grid-cols-2 sm:gap-5 md:grid-cols-[repeat(var(--tv-cols-md),minmax(0,1fr))] lg:grid-cols-[repeat(var(--tv-cols-lg),minmax(0,1fr))]"
+            className={cn(
+              "mt-4 flex flex-wrap justify-center gap-3.5 sm:mt-8 sm:gap-5",
+            )}
           >
             {vendors.map((vendor) => (
-              <VendorCard
+              <div
                 key={vendor.id}
-                vendor={vendor}
-                locale={locale}
-                labels={labels}
-              />
+                className="w-full max-w-[360px] sm:w-[calc((100%_-_1.25rem)/2)] sm:max-w-[380px] md:w-[calc((100%_-_(var(--tv-cols-md)_-_1)*1.25rem)/var(--tv-cols-md))] lg:w-[calc((100%_-_(var(--tv-cols-lg)_-_1)*1.25rem)/var(--tv-cols-lg))]"
+              >
+                <VendorCard
+                  vendor={vendor}
+                  locale={locale}
+                  labels={labels}
+                />
+              </div>
             ))}
           </div>
         )}

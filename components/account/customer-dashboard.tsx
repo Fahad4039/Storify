@@ -181,7 +181,7 @@ export function CustomerDashboard({
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <Link
               href="/account/orders"
-              className="flex items-center gap-2.5 rounded-2xl border border-border/60 bg-background/60 p-3 transition hover:bg-muted/40"
+              className="flex items-center gap-2.5 rounded-2xl border border-border/35 bg-transparent p-3 transition hover:bg-muted/40"
             >
               <ShoppingBag className="h-4 w-4 shrink-0 bg-transparent text-foreground/80" />
               <div className="min-w-0">
@@ -193,7 +193,7 @@ export function CustomerDashboard({
                 </p>
               </div>
             </Link>
-            <div className="flex items-center gap-2.5 rounded-2xl border border-border/60 bg-background/60 p-3">
+            <div className="flex items-center gap-2.5 rounded-2xl border border-border/35 bg-transparent p-3">
               <Wallet className="h-4 w-4 shrink-0 bg-transparent text-foreground/80" />
               <div className="min-w-0">
                 <p className="truncate text-base font-bold tabular-nums text-foreground">
@@ -204,7 +204,7 @@ export function CustomerDashboard({
                 </p>
               </div>
             </div>
-            <div className="col-span-2 flex items-center gap-2.5 rounded-2xl border border-border/60 bg-background/60 p-3 sm:col-span-1">
+            <div className="col-span-2 flex items-center gap-2.5 rounded-2xl border border-border/35 bg-transparent p-3 sm:col-span-1">
               <Coins className="h-4 w-4 shrink-0 bg-transparent text-amber-500" />
               <div className="min-w-0">
                 <p className="text-base font-bold tabular-nums text-foreground">
@@ -218,7 +218,7 @@ export function CustomerDashboard({
           </div>
 
           {recentOrders.length > 0 ? (
-            <div className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-background/60">
+            <div className="divide-y divide-border/50 rounded-2xl border border-border/35 bg-transparent">
               {recentOrders.slice(0, 3).map((order) => (
                 <OrderRow key={order._id} order={order} locale={locale} />
               ))}
@@ -238,7 +238,7 @@ export function CustomerDashboard({
       badge: livePoints > 0 ? livePoints.toLocaleString() : undefined,
       renderContent: () => (
         <div className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-background/60 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-transparent p-3.5">
             <div>
               <p className="text-xs text-muted-foreground">Available Points</p>
               <p className="text-xl font-bold tabular-nums text-foreground">
@@ -253,7 +253,7 @@ export function CustomerDashboard({
             </div>
           </div>
 
-          <div className="space-y-2.5 rounded-2xl border border-border/60 bg-background/60 p-3.5">
+          <div className="space-y-2.5 rounded-2xl border border-border/35 bg-transparent p-3.5">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
               <ArrowRightLeft className="h-3.5 w-3.5 bg-transparent" />
               Exchange Points to Real Store Credit (usable as real money on new orders)
@@ -412,7 +412,7 @@ export function CustomerDashboard({
       />
 
       {/* Footer-Style Single-Open Accordion Rows (one open at a time, transparent icons, Top Selling gradient texture) */}
-      <div className="divide-y divide-border/60 rounded-2xl border border-border/60 bg-background/70 px-4 backdrop-blur-sm">
+      <div className="divide-y divide-border/35 bg-transparent px-1">
         {accordionSections.map((sec) => {
           const Icon = sec.icon;
           const isOpen = openSection === sec.key;

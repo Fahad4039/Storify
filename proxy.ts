@@ -130,7 +130,7 @@ const PROTECTED_API_PREFIXES = [
   "/api/user",
   "/api/rider-application",
 ];
-const MAINTENANCE_SETTINGS_TTL_MS = 15_000;
+const MAINTENANCE_SETTINGS_TTL_MS = 60_000;
 
 type MaintenanceSnapshot = {
   maintenance: ReturnType<typeof normalizeMaintenanceSettings>;

@@ -1,24 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import type { ComponentProps } from "react";
-
-/**
- * Lazy boundaries for the listing grids (paged and infinite).
- * See product-details-lazy.tsx: a client component a section imports is
- * otherwise in the first-load JS of every storefront page, rendered or not.
- */
-const ProductGridClient = dynamic(() =>
-  import("@/components/products/product-grid-client").then(
-    (module) => module.ProductGridClient,
-  ),
-);
-
-const ProductGridInfinite = dynamic(() =>
-  import("@/components/products/product-grid-infinite").then(
-    (module) => module.ProductGridInfinite,
-  ),
-);
+import { ProductGridClient } from "@/components/products/product-grid-client";
+import { ProductGridInfinite } from "@/components/products/product-grid-infinite";
 
 export function ProductGridClientLazy(
   props: ComponentProps<typeof ProductGridClient>,

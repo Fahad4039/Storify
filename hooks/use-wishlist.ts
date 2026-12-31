@@ -221,3 +221,45 @@ export function useWishlist() {
 
   return { ...state, items, isInWishlist, hydrated };
 }
+
+/**
+ * v100.0.0: Fine-grained selector hook for product cards.
+ * Subscribes ONLY to a single boolean for `productId` instead of the whole
+ * wishlist store, preventing all 40-60 cards on screen from re-rendering when
+ * the user taps a heart or when the wishlist finishes hydrating.
+ */
+export function useWishlistItem(productId: string) {
+  const hydrated = useHydrated();
+  const inStore = useWishlistStore(
+    useCallback(
+      (state) => state.items.some((item) => item.productId === productId),
+      [productId],
+    ),
+  );
+
+  useEffect(() => {
+    if (
+      !wishlistHydrationStarted &&
+      !useWishlistStore.persist.hasHydrated()
+    ) {
+      wishlistHydrationStarted = true;
+      void useWishlistStore.persist.rehydrate();
+    }
+  }, []);
+
+  const addToWishlist = useCallback(
+    (id: string) => useWishlistStore.getState().addToWishlist(id),
+    [],
+  );
+  const removeFromWishlist = useCallback(
+    (id: string) => useWishlistStore.getState().removeFromWishlist(id),
+    [],
+  );
+
+  return {
+    inWishlist: hydrated ? inStore : false,
+    addToWishlist,
+    removeFromWishlist,
+    hydrated,
+  };
+}

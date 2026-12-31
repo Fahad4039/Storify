@@ -105,6 +105,46 @@ interface CartActions {
  * `useCartActions()` a new value and re-renders all of those components
  * again (pinned by tests/cart-context-split.test.tsx).
  */
+const CART_CACHE_KEY = "storify_cart_cache_v1";
+
+interface CartCacheSnapshot {
+  items: CartItem[];
+  hasShippableItems: boolean;
+  hasDigitalItems: boolean;
+  shippableSubtotal: number;
+  totalWeight: number;
+  sellerCount: number;
+  anySellerOffersPickup: boolean;
+  ts: number;
+}
+
+function readCartCache(): CartCacheSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(CART_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CartCacheSnapshot;
+    if (!parsed || !Array.isArray(parsed.items)) return null;
+    // Valid for 10 minutes as instant UI cache while background /api/cart reconciles
+    if (Date.now() - (parsed.ts || 0) > 10 * 60 * 1000) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCartCache(snapshot: Omit<CartCacheSnapshot, "ts">) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      CART_CACHE_KEY,
+      JSON.stringify({ ...snapshot, ts: Date.now() }),
+    );
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
 const CartStateContext = createContext<CartState | undefined>(undefined);
 const CartActionsContext = createContext<CartActions | undefined>(undefined);
 
@@ -158,13 +198,29 @@ export function CartProvider({
           anySellerOffersPickup?: boolean;
         }>("/api/cart")
         .then((data) => {
-          setItems(data?.items || []);
-          setHasShippableItems(data?.hasShippableItems !== false);
-          setHasDigitalItems(data?.hasDigitalItems === true);
-          setShippableSubtotal(data?.shippableSubtotal ?? 0);
-          setTotalWeight(data?.totalWeight ?? 0);
-          setSellerCount(data?.sellerCount ?? 0);
-          setAnySellerOffersPickup(Boolean(data?.anySellerOffersPickup));
+          const nextItems = data?.items || [];
+          const nextShippable = data?.hasShippableItems !== false;
+          const nextDigital = data?.hasDigitalItems === true;
+          const nextShipSub = data?.shippableSubtotal ?? 0;
+          const nextWeight = data?.totalWeight ?? 0;
+          const nextSellers = data?.sellerCount ?? 0;
+          const nextPickup = Boolean(data?.anySellerOffersPickup);
+          setItems(nextItems);
+          setHasShippableItems(nextShippable);
+          setHasDigitalItems(nextDigital);
+          setShippableSubtotal(nextShipSub);
+          setTotalWeight(nextWeight);
+          setSellerCount(nextSellers);
+          setAnySellerOffersPickup(nextPickup);
+          writeCartCache({
+            items: nextItems,
+            hasShippableItems: nextShippable,
+            hasDigitalItems: nextDigital,
+            shippableSubtotal: nextShipSub,
+            totalWeight: nextWeight,
+            sellerCount: nextSellers,
+            anySellerOffersPickup: nextPickup,
+          });
         })
         .catch((error) => {
           console.error("Failed to fetch cart:", error);
@@ -187,6 +243,17 @@ export function CartProvider({
 
   useEffect(() => {
     if (inert) return;
+    const cached = readCartCache();
+    if (cached) {
+      setItems(cached.items);
+      setHasShippableItems(cached.hasShippableItems);
+      setHasDigitalItems(cached.hasDigitalItems);
+      setShippableSubtotal(cached.shippableSubtotal);
+      setTotalWeight(cached.totalWeight);
+      setSellerCount(cached.sellerCount);
+      setAnySellerOffersPickup(cached.anySellerOffersPickup);
+      setIsLoading(false);
+    }
     void loadCart();
   }, [loadCart, inert]);
 

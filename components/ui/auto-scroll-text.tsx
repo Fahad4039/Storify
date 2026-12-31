@@ -84,8 +84,21 @@ export function AutoScrollText({
         const target = toEnd ? overflowPx : 0;
         const delta = target - start;
         const t0 = performance.now();
+        let scrolling = false;
+        let scrollClear: number | null = null;
+        const onWinScroll = () => {
+          scrolling = true;
+          if (scrollClear !== null) window.clearTimeout(scrollClear);
+          scrollClear = window.setTimeout(() => { scrolling = false; }, 220);
+        };
+        window.addEventListener("scroll", onWinScroll, { passive: true });
+        const cleanupScroll = () => {
+          window.removeEventListener("scroll", onWinScroll);
+          if (scrollClear !== null) window.clearTimeout(scrollClear);
+        };
         const tick = (now: number) => {
-          if (cancelled || manualRef.current) {
+          if (cancelled || manualRef.current || scrolling) {
+            cleanupScroll();
             if (!cancelled) step();
             return;
           }
@@ -95,6 +108,7 @@ export function AutoScrollText({
           if (p < 1) {
             rafId = window.requestAnimationFrame(tick);
           } else {
+            cleanupScroll();
             toEnd = !toEnd;
             step();
           }

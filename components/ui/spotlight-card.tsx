@@ -134,6 +134,15 @@ const SpotlightCard = ({
     if (!root || !light || !noise || !edge) return undefined;
 
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const isCoarsePointer = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false;
+    // On mobile/touch devices, skip the 60fps radial-gradient rAF + getBoundingClientRect loop completely
+    // so fast scrolling and pinch-zoom stay locked at 60/120fps with zero layout thrashing.
+    if (isCoarsePointer) {
+      light.style.opacity = '0';
+      edge.style.opacity = '0';
+      noise.style.opacity = '0';
+      return undefined;
+    }
     const state = { x: 0, y: 0, presence: 0, flare: 0, time: Math.random() * 60, pressed: false, visible: true };
     const pointer = { x: 0, y: 0, active: false };
     const drawn = { light: '', edge: '', noise: '' };
@@ -141,6 +150,7 @@ const SpotlightCard = ({
     let raf = 0;
     let last = 0;
     let alive = true;
+    let cachedRect: DOMRect | null = null;
 
     const gradient = (s: Settings, size: number, x: number, y: number, stops: string) => {
       if (s.shape === 'beam') {
@@ -180,7 +190,7 @@ const SpotlightCard = ({
       const s = settingsRef.current;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
-      const rect = root.getBoundingClientRect();
+      const rect = cachedRect ?? (cachedRect = root.getBoundingClientRect());
       let tx = state.x;
       let ty = state.y;
       let target = 0;
@@ -223,6 +233,7 @@ const SpotlightCard = ({
     };
 
     const wake = () => {
+      cachedRect = null;
       if (raf || !alive) return;
       last = performance.now();
       raf = requestAnimationFrame(tick);

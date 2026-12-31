@@ -472,7 +472,7 @@ export function ClosingTiles({
     const frame = (now: number) => {
       const o = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const dpr = Math.min(devicePixelRatio || 1, window.innerWidth < 768 ? 1.35 : 2);
       const w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
       if (w && h) {
         const hot = el.matches(":hover, :focus-visible") ? 1 : 0;

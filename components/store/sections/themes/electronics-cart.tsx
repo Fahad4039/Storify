@@ -32,7 +32,9 @@ import { WishlistButton } from "@/components/products/wishlist-button";
 import { formatVariantOptionLines } from "@/lib/cart/variant-options";
 import {
   ArrowRight,
+  Award,
   CalendarClock,
+  Download,
   Clock3,
   Loader2,
   Lock,
@@ -50,6 +52,7 @@ import {
   type CartLineMetadata,
 } from "@/components/cart/use-cart-page-state";
 import { AutoScrollText } from "@/components/ui/auto-scroll-text";
+import { BadgeIcon } from "@/lib/products/badge-icons";
 import { EmptyStateDiscoveryRows } from "@/components/store/empty-state-discovery-rows";
 import type { Locale } from "@/config/i18n.config";
 
@@ -210,8 +213,8 @@ export function ElectronicsCart() {
   if (items.length === 0) {
     return (
       <div className="container mx-auto px-4 py-16">
-        <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border border-primary/20 bg-background/68 px-8 py-14 text-center shadow-[0_12px_36px_-14px_color-mix(in_srgb,var(--primary)_24%,rgba(0,0,0,0.14))] backdrop-blur-xl dark:border-white/15 dark:bg-zinc-950/68">
-          <span className="grid h-[76px] w-[76px] place-items-center rounded-[20px] bg-muted text-muted-foreground">
+        <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border-0 bg-transparent px-8 py-14 text-center shadow-none">
+          <span className="grid h-[76px] w-[76px] place-items-center rounded-[20px] border border-border/40 bg-transparent text-muted-foreground">
             <ShoppingBag className="h-9 w-9" aria-hidden />
           </span>
           <h1 className="text-2xl font-bold tracking-[-0.03em]">
@@ -283,7 +286,7 @@ export function ElectronicsCart() {
 
 
     return (
-      <div key={itemKey} className="relative overflow-hidden border-b border-border">
+      <div key={itemKey} className="relative overflow-hidden rounded-2xl border border-border/75 bg-card/85 shadow-xs dark:border-white/12 dark:bg-zinc-900/80">
         {/* Revealed Toss-Out backdrop when swiping sideways */}
         <div
           aria-hidden="true"
@@ -321,7 +324,7 @@ export function ElectronicsCart() {
               : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
           }
           transition={{ type: "spring", stiffness: 360, damping: 28 }}
-          className={`relative z-10 grid grid-cols-[100px_minmax(0,1fr)] items-start gap-x-4 gap-y-3 bg-background/95 py-4 md:items-center md:gap-x-0 ${LINE_GRID}`}
+          className={`relative z-10 grid grid-cols-[100px_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-2xl bg-card/95 p-3.5 md:items-center md:gap-x-0 md:px-4 md:py-4 ${LINE_GRID}`}
         >
           {/* Full uncut square product image box */}
           <div className="relative h-[100px] w-[100px] overflow-hidden rounded-2xl border border-border/50 bg-muted/30 p-1.5 md:h-[96px] md:w-[96px]">
@@ -360,21 +363,35 @@ export function ElectronicsCart() {
                   item.featured ||
                   item.finalSale ||
                   item.purchaseType === "preorder" ||
+                  item.isDigital ||
                   (item.customBadges && item.customBadges.length > 0)) ? (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1">
                     {hasComparePrice && comparePrice ? (
-                      <span className="inline-flex items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
-                        {Math.round(((comparePrice - item.price) / comparePrice) * 100)}% OFF
-                      </span>
+                      <>
+                        <span className="inline-flex items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
+                          -{Math.round(((comparePrice - item.price) / comparePrice) * 100)}% OFF
+                        </span>
+                        <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                          Save {formatCartPrice((comparePrice - item.price) * item.quantity)}
+                        </span>
+                      </>
                     ) : null}
                     {item.featured ? (
-                      <span className="inline-flex items-center rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
+                        <Award className="h-2.5 w-2.5 shrink-0" aria-hidden />
                         Featured
                       </span>
                     ) : null}
                     {item.purchaseType === "preorder" ? (
-                      <span className="inline-flex items-center rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
+                        <CalendarClock className="h-2.5 w-2.5 shrink-0" aria-hidden />
                         Pre-order
+                      </span>
+                    ) : null}
+                    {item.isDigital ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        <Download className="h-2.5 w-2.5 shrink-0" aria-hidden />
+                        Digital
                       </span>
                     ) : null}
                     {item.finalSale ? (
@@ -382,15 +399,16 @@ export function ElectronicsCart() {
                         {finalSaleLabel}
                       </span>
                     ) : null}
-                    {item.customBadges?.map((badge, bIdx) => (
+                    {item.customBadges?.slice(0, 3).map((badge, bIdx) => (
                       <span
                         key={`${badge.badgeId || badge.name}-${bIdx}`}
                         style={{
                           backgroundColor: badge.color || "var(--primary)",
                           color: badge.textColor || "#ffffff",
                         }}
-                        className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
                       >
+                        <BadgeIcon name={badge.icon} className="h-2.5 w-2.5 shrink-0" />
                         {badge.name}
                       </span>
                     ))}
@@ -505,7 +523,9 @@ export function ElectronicsCart() {
     );
   };
 
-  const renderLineList = (lineItems: CartItem[]) => lineItems.map(renderCartLine);
+  const renderLineList = (lineItems: CartItem[]) => (
+    <div className="space-y-3">{lineItems.map(renderCartLine)}</div>
+  );
 
   return (
     <div className="mx-auto max-w-[1298px] px-4 pb-16 pt-6 sm:px-6 sm:pt-10 lg:px-8 lg:pt-[42px] xl:px-0">
@@ -554,7 +574,7 @@ export function ElectronicsCart() {
             <span className="text-right">Action</span>
           </div>
 
-          <div className="mt-4 md:mt-0">
+          <div className="mt-4 space-y-4 md:mt-4">
             {sellerGroups.length > 1
               ? sellerGroups.map((group) => (
                   <section key={group.vendorId ?? "unknown-seller"}>
@@ -571,7 +591,7 @@ export function ElectronicsCart() {
 
         <aside
           aria-labelledby="order-summary-heading"
-          className="self-start rounded-3xl border border-primary/20 bg-background/68 p-6 shadow-[0_12px_36px_-14px_color-mix(in_srgb,var(--primary)_24%,rgba(0,0,0,0.14))] backdrop-blur-xl dark:border-white/15 dark:bg-zinc-950/68 lg:sticky lg:top-24"
+          className="self-start rounded-3xl border border-border/75 bg-card/92 p-6 shadow-sm dark:border-white/12 dark:bg-zinc-900/90 lg:sticky lg:top-24"
         >
           <h2
             id="order-summary-heading"

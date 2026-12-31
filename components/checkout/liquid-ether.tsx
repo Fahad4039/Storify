@@ -499,7 +499,7 @@ const LiquidEther = ({
       const cssWidth = Math.max(1, rect.width);
       const cssHeight = Math.max(1, rect.height);
       const ratio = Math.min(
-        window.devicePixelRatio || 1,
+        Math.min(window.devicePixelRatio || 1, window.matchMedia?.('(pointer: coarse)').matches ? 1.35 : 2),
         s.maxRatio,
         Math.sqrt(PIXEL_BUDGET / (cssWidth * cssHeight))
       );

@@ -1332,7 +1332,7 @@ export function PurchaseGallery({
   const { visibility: vis, style: sty } = detail;
   const ribbonBadges: Array<{ label: string; icon?: string; color?: string; textColor?: string }> = [];
   if (discountPercentage > 0) {
-    ribbonBadges.push({ label: `-${discountPercentage}% OFF`, icon: "Percent" });
+    ribbonBadges.push({ label: `-${discountPercentage}% OFF` });
   }
   if (preorderPurchase) {
     ribbonBadges.push({ label: "Pre-Order", icon: "CalendarClock", color: "#2563eb", textColor: "#ffffff" });
@@ -1389,7 +1389,7 @@ export function PurchaseGallery({
         rating: typeof product.rating === "number" ? product.rating : 0,
         reviewCount: typeof product.reviewCount === "number" ? product.reviewCount : 0,
         ratingColor: sty.ratingColor || undefined,
-        ribbonBadges,
+        ribbonBadges: ribbonBadges.slice(0, 3),
         livePreviewUrl,
         inStock,
         productId: String(product._id),

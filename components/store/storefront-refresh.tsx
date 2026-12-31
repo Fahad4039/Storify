@@ -38,8 +38,8 @@ import { usePathname, useRouter } from "@/hooks/use-locale-navigation";
  * `staleTimes` (dynamic: 0, static: 30s), so this component adds zero requests
  * to the main browsing path.
  */
-const BACK_STALE_AFTER_MS = 30_000;
-const FOCUS_STALE_AFTER_MS = 60_000;
+const BACK_STALE_AFTER_MS = 180_000;
+const FOCUS_STALE_AFTER_MS = 300_000;
 /** Back pressed several times in a row refreshes only where the shopper stops. */
 const POPSTATE_SETTLE_MS = 300;
 
@@ -69,7 +69,11 @@ export function StorefrontRefresh() {
 
     const refresh = () => {
       drawnAt.set(currentPage(), Date.now());
-      router.refresh();
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(() => router.refresh(), { timeout: 1500 });
+      } else {
+        router.refresh();
+      }
     };
 
     const refreshIfOlderThan = (maxAgeMs: number) => {

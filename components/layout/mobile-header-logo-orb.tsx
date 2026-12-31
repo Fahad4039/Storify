@@ -95,6 +95,7 @@ export function MobileHeaderLogoOrb({
     if (slides.length <= 1) return;
     const ms = Math.min(15000, Math.max(2800, Math.round(cycleIntervalMs || 5500)));
     const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setDirection(1);
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, ms);

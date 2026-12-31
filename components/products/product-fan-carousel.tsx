@@ -48,135 +48,34 @@ interface ProductFanCarouselProps {
  */
 function HangingDiscountTag({
   badges,
-  active,
-  reducedMotion,
-  boundsRef,
 }: {
   badges: Array<{ label: string; icon?: string; color?: string; textColor?: string }>;
   active: boolean;
   reducedMotion: boolean;
   boundsRef: RefObject<HTMLDivElement | null>;
 }) {
-  const [badgeIdx, setBadgeIdx] = useState(0);
-  const currentBadge = badges[badgeIdx % Math.max(1, badges.length)] ?? badges[0];
-  const fullText = currentBadge?.label || "";
-  const [typedLen, setTypedLen] = useState(1);
-  const [dragging, setDragging] = useState(false);
-
-  useEffect(() => {
-    setBadgeIdx(0);
-  }, [badges.length]);
-
-  const tagX = useMotionValue(0);
-  const tagY = useMotionValue(0);
-  const baseCordLen = 14;
-
-  // Dynamic stretchy cord anchored strictly at the top edge of the carousel card
-  const cordLength = useTransform([tagX, tagY], ([xVal, yVal]: number[]) => {
-    const clampedY = Math.max(0, yVal);
-    return Math.hypot(xVal, baseCordLen + clampedY);
-  });
-  const cordAngle = useTransform([tagX, tagY], ([xVal, yVal]: number[]) => {
-    const clampedY = Math.max(0, yVal);
-    return -(Math.atan2(xVal, baseCordLen + clampedY) * 180) / Math.PI;
-  });
-
-  useEffect(() => {
-    if (reducedMotion || !active) {
-      setTypedLen(fullText.length);
-      return;
-    }
-    let idx = 0;
-    let pauseTimeout: number | null = null;
-    let stepInterval: number | null = null;
-
-    const runCycle = () => {
-      idx = 0;
-      setTypedLen(0);
-      stepInterval = window.setInterval(() => {
-        idx += 1;
-        setTypedLen(idx);
-        if (idx >= fullText.length) {
-          if (stepInterval !== null) window.clearInterval(stepInterval);
-          pauseTimeout = window.setTimeout(() => {
-            if (badges.length > 1) {
-              setBadgeIdx((prev) => (prev + 1) % badges.length);
-            } else {
-              runCycle();
-            }
-          }, 10_000);
-        }
-      }, 95);
-    };
-
-    runCycle();
-    return () => {
-      if (stepInterval !== null) window.clearInterval(stepInterval);
-      if (pauseTimeout !== null) window.clearTimeout(pauseTimeout);
-    };
-  }, [fullText, active, reducedMotion, badges.length]);
-
-  const snapBack = useCallback(() => {
-    setDragging(false);
-    animate(tagX, 0, { type: "spring", stiffness: 520, damping: 24 });
-    animate(tagY, 0, { type: "spring", stiffness: 520, damping: 24 });
-  }, [tagX, tagY]);
+  const visibleBadges = badges.slice(0, 3);
+  if (visibleBadges.length === 0) return null;
 
   return (
     <div
-      aria-label={fullText}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      className="pointer-events-none absolute left-3 top-0 z-30 flex flex-col items-center"
+      className="pointer-events-none absolute left-3 top-3 z-30 flex flex-col items-start gap-1.5"
     >
-      {/* Anchored top stretchy cord ("doori") — color matched to active badge */}
-      <motion.span
-        aria-hidden="true"
-        style={{
-          height: cordLength,
-          rotate: cordAngle,
-          transformOrigin: "top center",
-          ...(currentBadge?.color ? { backgroundColor: currentBadge.color } : {}),
-        }}
-        className="pointer-events-none absolute left-1/2 top-0 w-[2px] -translate-x-1/2 rounded-full bg-store-sale/90 shadow-xs"
-      />
-
-      {/* Single combined badge box: constrained inside carousel box + swipe up/tap to cycle badges */}
-      <motion.div
-        drag={!reducedMotion}
-        dragConstraints={boundsRef}
-        dragElastic={0.05}
-        dragMomentum={false}
-        onDragStart={() => setDragging(true)}
-        onDragEnd={(_, info) => {
-          if (badges.length > 1 && info.offset.y < -10) {
-            setBadgeIdx((prev) => (prev + 1) % badges.length);
-          }
-          snapBack();
-        }}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (badges.length > 1) {
-            setBadgeIdx((prev) => (prev + 1) % badges.length);
-          }
-        }}
-        animate={undefined}
-        style={{
-          x: tagX,
-          y: tagY,
-          marginTop: baseCordLen - 2,
-          transformOrigin: "top center",
-          willChange: "transform",
-          ...(currentBadge?.color ? { backgroundColor: currentBadge.color } : {}),
-          ...(currentBadge?.textColor ? { color: currentBadge.textColor } : {}),
-        }}
-        className="pointer-events-auto relative flex cursor-grab touch-none select-none items-center justify-center rounded-xl rounded-tl-md border-0 bg-store-sale px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.22)] active:cursor-grabbing"
-      >
-        <span className="inline-flex min-w-[54px] items-center justify-center gap-1 text-center whitespace-nowrap tabular-nums">
-          <BadgeIcon name={currentBadge?.icon} className="h-3 w-3 shrink-0" />
-          <span>{fullText.slice(0, Math.max(1, typedLen))}</span>
+      {visibleBadges.map((badge, idx) => (
+        <span
+          key={`${badge.label}-${idx}`}
+          style={{
+            ...(badge.color ? { backgroundColor: badge.color } : {}),
+            ...(badge.textColor ? { color: badge.textColor } : {}),
+          }}
+          className="inline-flex items-center gap-1 rounded-full bg-store-sale px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-store-on-sale shadow-[0_4px_12px_rgba(0,0,0,0.22)] whitespace-nowrap tabular-nums"
+        >
+          {badge.icon ? <BadgeIcon name={badge.icon} className="h-3 w-3 shrink-0" /> : null}
+          <span>{badge.label}</span>
         </span>
-      </motion.div>
+      ))}
     </div>
   );
 }
@@ -271,7 +170,7 @@ export function ProductFanCarousel({
             (b) => b.label.trim().toLowerCase() !== "out of stock",
           ),
         ]
-      : baseRibbonBadges;
+      : baseRibbonBadges.slice(0, 3);
   const [ratiosById, setRatiosById] = useState<Record<string, number>>({});
 
   const count = media.length;

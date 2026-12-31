@@ -101,39 +101,18 @@ export default async function AccountLayout({ children, params }: LayoutProps) {
     redirect(await localeHref(locale, "/"));
   }
 
-  // Fetch stats for sidebar
-  const stats = await getAccountStats(session.user.id);
-  const showAffiliateLink = await resolveShowAffiliateLink(session.user.id);
-
   return (
-    // Orders, addresses and the account's own screens: the three namespaces
-    // the rest of the storefront does without.
     <RouteMessages namespaces={["account", "orders", "checkout"]}>
-      {/* Pages below keep what they fetched for this user between visits (see
-          useSuspenseResource), keyed by the id this session was authorised as. */}
       <ResourceScope owner={session.user.id}>
-        {/* Back in the shop's own chrome: the storefront header and footer
-            carry on around the account area (no `data-account-segment` to
-            hide them), and this is just another `.container`-width page,
-            the way product listings and the blog are. A card sidebar sits
-            beside the content — above it on a phone — instead of the
-            admin/vendor/staff dashboards' own collapsible rail. */}
-        <div className="container mx-auto px-4 py-6 lg:py-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-7">
-            <CustomerSidebar
+        <div className="container mx-auto bg-transparent px-4 py-5 lg:py-8">
+          <main className="mx-auto min-w-0 w-full max-w-4xl space-y-6 bg-transparent">
+            <EmailVerificationNotice
+              email={session.user.email}
+              status={session.user.emailVerificationStatus}
               locale={locale}
-              stats={stats}
-              showAffiliateLink={showAffiliateLink}
             />
-            <main className="min-w-0 flex-1 space-y-6">
-              <EmailVerificationNotice
-                email={session.user.email}
-                status={session.user.emailVerificationStatus}
-                locale={locale}
-              />
-              {children}
-            </main>
-          </div>
+            {children}
+          </main>
         </div>
       </ResourceScope>
     </RouteMessages>

@@ -1396,7 +1396,7 @@ export function ProductMobileBottomBar() {
             ref={specRowRef}
             onTouchStart={pauseStepAutoCycle}
             onPointerDown={pauseStepAutoCycle}
-            className="flex min-h-[42px] w-full select-none items-center border-0 bg-transparent px-0 py-0.5"
+            className="flex min-h-[48px] w-full select-none items-center overflow-visible border-0 bg-transparent px-0 py-0"
           >
             <div
               ref={specCarouselRef}
@@ -1412,7 +1412,7 @@ export function ProductMobileBottomBar() {
                   setStepIndex(nextIdx);
                 }
               }}
-              className="flex w-full min-w-0 snap-x snap-mandatory overflow-x-auto touch-pan-x scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex w-full min-w-0 snap-x snap-mandatory overflow-x-auto touch-pan-x scroll-smooth py-3 -my-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {steps.map((step, sIdx) => (
                 <div
@@ -1424,7 +1424,7 @@ export function ProductMobileBottomBar() {
                       ref={sIdx === safeStepIndex ? optionScrollRef : undefined}
                       onTouchStart={pauseStepAutoCycle}
                       onScroll={pauseStepAutoCycle}
-                      className="flex min-w-0 flex-1 flex-nowrap items-center overflow-x-auto px-1.5 py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      className="flex min-w-0 flex-1 flex-nowrap items-center overflow-x-auto px-2.5 py-3.5 -my-3.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     >
                       <div className="mx-auto flex w-max items-center gap-1.5">
                         <span className="shrink-0 pr-0.5 text-xs font-semibold text-muted-foreground">
@@ -1452,17 +1452,17 @@ export function ProductMobileBottomBar() {
                                     ? {
                                         backgroundColor: `color-mix(in srgb, ${swatch} 22%, transparent)`,
                                         borderColor: swatch,
-                                        boxShadow: `0 0 0 1px ${swatch}, 0 0 14px -2px color-mix(in srgb, ${swatch} 65%, transparent)`,
+                                        boxShadow: `0 0 0 1.5px ${swatch}, 0 0 16px 1px color-mix(in srgb, ${swatch} 75%, transparent), 0 0 28px -2px color-mix(in srgb, ${swatch} 48%, transparent)`,
                                       }
                                     : {
                                         backgroundColor: `color-mix(in srgb, ${accent} 18%, transparent)`,
                                         borderColor: `color-mix(in srgb, ${accent} 82%, transparent)`,
-                                        boxShadow: `0 0 0 1px color-mix(in srgb, ${accent} 60%, transparent), 0 0 14px -3px color-mix(in srgb, ${accent} 55%, transparent)`,
+                                        boxShadow: `0 0 0 1.5px color-mix(in srgb, ${accent} 90%, transparent), 0 0 16px 1px color-mix(in srgb, ${accent} 70%, transparent), 0 0 28px -2px color-mix(in srgb, ${accent} 45%, transparent)`,
                                         color: liveAccentColor || undefined,
                                       }
                                   : {
                                       borderColor: `color-mix(in srgb, ${accent} 34%, transparent)`,
-                                      boxShadow: `0 0 10px -4px color-mix(in srgb, ${accent} 42%, transparent)`,
+                                      boxShadow: `0 0 0 1px color-mix(in srgb, ${accent} 45%, transparent), 0 0 12px 0px color-mix(in srgb, ${accent} 42%, transparent)`,
                                     }
                               }
                               className={cn(
@@ -1492,7 +1492,7 @@ export function ProductMobileBottomBar() {
                       <div
                         style={{
                           borderColor: `color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 38%, transparent)`,
-                          boxShadow: `0 0 10px -4px color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 42%, transparent)`,
+                          boxShadow: `0 0 0 1px color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 48%, transparent), 0 0 14px 0px color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 45%, transparent)`,
                         }}
                         className="inline-flex h-8 items-center gap-1 rounded-full border bg-foreground/[0.05] px-1.5"
                       >
