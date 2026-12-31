@@ -5410,7 +5410,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Iintlawulo zamarhwebeshane",
       "riderApplications": "Izicelo",
-      "riderPayouts": "Iintlawulo"
+      "riderPayouts": "Iintlawulo",
+      "productBadges": "Iibheji Zemveliso"
     },
     "seoChecklist": {
       "title": "Uluhlu Lokuqinisekisa i-SEO",
@@ -9064,6 +9065,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Lawula ababhalisi"
+    },
+    "productBadges": {
+      "defaultTitle": "Iibheji Ezingagqibekanga (Zitshixiwe)",
+      "locked": "Okungagqibekanga · Akucimeki",
+      "createTitle": "Yenza Ibheji Eyenziwe Ngokwezifiso",
+      "badgeText": "Umbhalo Webheji",
+      "selectIcon": "Khetha I-ayikhoni",
+      "customTitle": "Iibheji Ezenziwe Ngokwezifiso",
+      "allowSellers": "Vumela abathengisi",
+      "preview": "Ukujonga Ngqo",
+      "editTitle": "Hlela Ibheji"
     }
   },
   "vendor": {

@@ -116,7 +116,7 @@ export function CustomerSidebar({
         <span
           className={cn(
             "flex size-7 shrink-0 items-center justify-center rounded-md",
-            active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+            active ? "bg-primary/15 text-primary" : "bg-transparent text-foreground/75",
           )}
         >
           <Icon className="size-4" aria-hidden />
@@ -156,7 +156,7 @@ export function CustomerSidebar({
           onClick={() => signOutAndReload(locale)}
           className={cn(rowClassName, "w-full text-left text-destructive hover:bg-destructive/5")}
         >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive">
             <LogOut className="size-4" aria-hidden />
           </span>
           <span className="min-w-0 flex-1 truncate text-sm font-medium">

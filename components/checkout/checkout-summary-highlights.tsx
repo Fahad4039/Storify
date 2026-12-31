@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Coins } from "lucide-react";
+import { Award, CalendarClock, Coins, Download } from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useLoyaltyEarnRule } from "@/hooks/use-loyalty-earn-rule";
 import { useActiveVisibility } from "@/hooks/use-active-visibility";
@@ -24,7 +24,7 @@ interface HighlightLine {
   id: string;
   text: string;
   tip: string;
-  showCoinsIcon?: boolean;
+  icon?: "coins" | "featured" | "digital" | "preorder";
 }
 
 /**
@@ -65,15 +65,16 @@ export function CheckoutSummaryHighlights({
     if (hasDigitalItems) {
       out.push({
         id: "digital",
-        text: "Digital products get instant access",
+        text: "Digital products unlock instant download access",
         tip: "Your digital downloads unlock right away on the Order Complete screen and in your account.",
+        icon: "digital",
       });
     }
 
     if (totalSavings > 0.005) {
       out.push({
         id: "savings",
-        text: `Congratulations! You saved ${formatPrice(totalSavings)} overall`,
+        text: `You save ${formatPrice(totalSavings)} on this order`,
         tip: "Includes all item discounts, promo codes, and applied credits on this order.",
       });
     }
@@ -81,25 +82,27 @@ export function CheckoutSummaryHighlights({
     if (hasFeaturedItems) {
       out.push({
         id: "featured",
-        text: "You're living in the future with Featured items",
+        text: "Includes curated Featured picks",
         tip: "Your bag includes hand-picked Featured products from top-rated stores.",
+        icon: "featured",
       });
     }
 
     if (hasPreorderItems) {
       out.push({
         id: "preorder",
-        text: "Pre-order items need a little extra time to ship",
+        text: "Pre-order items ship on release date",
         tip: "Pre-order items ship as soon as they are released. You'll receive live tracking updates.",
+        icon: "preorder",
       });
     }
 
     if (earnedPoints > 0) {
       out.push({
         id: "points",
-        text: `You'll earn about ${earnedPoints.toLocaleString()} points on this order`,
-        tip: "Points are added after order completion and can be converted into Store Credits.",
-        showCoinsIcon: true,
+        text: `Earn ~${earnedPoints.toLocaleString()} coins on this order`,
+        tip: "Points are added after order completion and can be exchanged into real Store Credit.",
+        icon: "coins",
       });
     }
 
@@ -191,8 +194,14 @@ export function CheckoutSummaryHighlights({
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             className="flex min-w-0 items-center gap-2 whitespace-nowrap"
           >
-            {current.showCoinsIcon ? (
+            {current.icon === "coins" ? (
               <Coins className="h-4 w-4 shrink-0 text-amber-500" />
+            ) : current.icon === "featured" ? (
+              <Award className="h-4 w-4 shrink-0 text-amber-500" />
+            ) : current.icon === "digital" ? (
+              <Download className="h-4 w-4 shrink-0 text-violet-500" />
+            ) : current.icon === "preorder" ? (
+              <CalendarClock className="h-4 w-4 shrink-0 text-blue-500" />
             ) : null}
             <span className="truncate leading-none">{current.text}</span>
           </motion.div>

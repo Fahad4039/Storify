@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useActiveVisibility } from "@/hooks/use-active-visibility";
 import { cn } from "@/lib/utils";
 
@@ -12,8 +12,8 @@ interface AutoScrollTextProps {
 
 /**
  * Single-line text that never cuts off long product titles or attribute rows:
- * when content overflows its container, it smoothly glides horizontally back
- * and forth, pausing automatically when offscreen or when the browser tab is hidden.
+ * when content overflows its container, users can drag/scroll it horizontally
+ * by hand, and when idle it smoothly glides back and forth (paused offscreen).
  */
 export function AutoScrollText({
   children,
@@ -24,7 +24,22 @@ export function AutoScrollText({
   const innerRef = useRef<HTMLSpanElement | null>(null);
   const [overflowPx, setOverflowPx] = useState(0);
   const isVisible = useActiveVisibility(wrapRef, overflowPx > 2);
-  const [offset, setOffset] = useState(0);
+  const manualRef = useRef(false);
+  const resumeRef = useRef<number | null>(null);
+
+  const pauseForManual = useCallback(() => {
+    manualRef.current = true;
+    if (resumeRef.current !== null) window.clearTimeout(resumeRef.current);
+    resumeRef.current = window.setTimeout(() => {
+      manualRef.current = false;
+    }, 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (resumeRef.current !== null) window.clearTimeout(resumeRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -34,7 +49,6 @@ export function AutoScrollText({
     const measure = () => {
       const diff = Math.ceil(inner.scrollWidth - wrap.clientWidth);
       setOverflowPx(diff > 4 ? diff : 0);
-      if (diff <= 4) setOffset(0);
     };
 
     measure();
@@ -50,34 +64,71 @@ export function AutoScrollText({
 
   useEffect(() => {
     if (!isVisible || overflowPx <= 2) return;
-    let atEnd = false;
-    const id = window.setInterval(() => {
-      atEnd = !atEnd;
-      setOffset(atEnd ? -overflowPx : 0);
-    }, 3600);
-    return () => window.clearInterval(id);
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+
+    let rafId: number | null = null;
+    let timerId: number | null = null;
+    let cancelled = false;
+    let toEnd = true;
+    const durationMs = Math.min(7000, Math.max(2200, overflowPx * 28));
+
+    const step = () => {
+      timerId = window.setTimeout(() => {
+        if (cancelled) return;
+        if (manualRef.current) {
+          step();
+          return;
+        }
+        const start = wrap.scrollLeft;
+        const target = toEnd ? overflowPx : 0;
+        const delta = target - start;
+        const t0 = performance.now();
+        const tick = (now: number) => {
+          if (cancelled || manualRef.current) {
+            if (!cancelled) step();
+            return;
+          }
+          const p = Math.min(1, (now - t0) / durationMs);
+          const eased = -(Math.cos(Math.PI * p) - 1) / 2;
+          wrap.scrollLeft = start + delta * eased;
+          if (p < 1) {
+            rafId = window.requestAnimationFrame(tick);
+          } else {
+            toEnd = !toEnd;
+            step();
+          }
+        };
+        rafId = window.requestAnimationFrame(tick);
+      }, 3600);
+    };
+
+    step();
+    return () => {
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
   }, [isVisible, overflowPx]);
 
-  const durationMs = Math.min(7000, Math.max(2200, overflowPx * 28));
+  const overflowing = overflowPx > 2;
 
   return (
     <div
       ref={wrapRef}
       title={title}
-      className={cn("min-w-0 w-full overflow-hidden whitespace-nowrap", className)}
+      onTouchStart={overflowing ? pauseForManual : undefined}
+      onTouchMove={overflowing ? pauseForManual : undefined}
+      onWheel={overflowing ? pauseForManual : undefined}
+      className={cn(
+        "min-w-0 w-full whitespace-nowrap",
+        overflowing
+          ? "overflow-x-auto touch-pan-x [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          : "overflow-hidden",
+        className,
+      )}
     >
-      <span
-        ref={innerRef}
-        className="inline-block whitespace-nowrap will-change-transform"
-        style={
-          overflowPx > 2
-            ? {
-                transform: `translate3d(${offset}px, 0, 0)`,
-                transition: `transform ${durationMs}ms ease-in-out`,
-              }
-            : undefined
-        }
-      >
+      <span ref={innerRef} className="inline-block whitespace-nowrap">
         {children}
       </span>
     </div>

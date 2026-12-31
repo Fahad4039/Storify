@@ -10,6 +10,7 @@ import type {
 } from "@/components/store/header-breadcrumb-bridge";
 import { cn } from "@/lib/utils";
 import { AutoMarqueeLine } from "@/components/products/auto-marquee-line";
+import { useActiveVisibility } from "@/hooks/use-active-visibility";
 
 interface MobileHeaderBreadcrumbProps {
   items: HeaderBreadcrumbItem[];
@@ -57,12 +58,15 @@ export function MobileHeaderBreadcrumb({
   websiteLogoUrl,
   websiteLogoAlt = "Logo",
   headerVisible = true,
-  cycleIntervalMs = 4500,
+  cycleIntervalMs = 10_000,
   className,
 }: MobileHeaderBreadcrumbProps) {
   const reducedMotion = Boolean(useReducedMotion());
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const isScreenActive = useActiveVisibility(boxRef, headerVisible);
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const [timerResetTick, setTimerResetTick] = useState(0);
   const pointerStartY = useRef<number | null>(null);
   const didSwipe = useRef(false);
 
@@ -133,20 +137,14 @@ export function MobileHeaderBreadcrumb({
   // Smooth vertical one-by-one cycle: pauses when header is hidden off-screen,
   // and gives long marquee lines enough time to finish scrolling completely before advancing!
   useEffect(() => {
-    if (!headerVisible || slides.length <= 1) return;
-    const baseMs = Math.min(12000, Math.max(2800, Math.round(cycleIntervalMs || 4500)));
-    const cur = slides[((activeIndex % slides.length) + slides.length) % slides.length];
-    const extraMarqueeMs =
-      cur && !cur.logoOnly && cur.label.length > 18
-        ? Math.min(9000, Math.round((cur.label.length - 14) * 260) + 1800)
-        : 0;
-    const waitMs = baseMs + extraMarqueeMs;
+    if (!headerVisible || !isScreenActive || slides.length <= 1) return;
+    const delay = Math.max(10_000, cycleIntervalMs);
     const id = window.setTimeout(() => {
       setDirection(1);
       setActiveIndex((prev) => (prev + 1) % slides.length);
-    }, waitMs);
+    }, delay);
     return () => window.clearTimeout(id);
-  }, [headerVisible, slides, activeIndex, cycleIntervalMs, slidesSignature]);
+  }, [headerVisible, isScreenActive, slides.length, cycleIntervalMs, activeIndex, timerResetTick]);
 
   const stepSlide = (dir: 1 | -1) => {
     if (slides.length <= 1) return;
@@ -155,6 +153,7 @@ export function MobileHeaderBreadcrumb({
   };
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    setTimerResetTick((t) => t + 1);
     if (slides.length <= 1) return;
     pointerStartY.current = e.clientY;
     didSwipe.current = false;
@@ -220,6 +219,7 @@ export function MobileHeaderBreadcrumb({
 
   return (
     <div
+      ref={boxRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}

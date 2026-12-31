@@ -1819,7 +1819,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Affiliate-uitbetalings",
       "riderApplications": "Aansoeke",
-      "riderPayouts": "Uitbetalings"
+      "riderPayouts": "Uitbetalings",
+      "productBadges": "Produk-kentekens"
     },
     "pos": "Punt van Verkoop",
     "posLocations": "POS Ligginge",
@@ -9394,6 +9395,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Bestuur inskrywers"
+    },
+    "productBadges": {
+      "defaultTitle": "Verstek-kentekens (Gesluit)",
+      "locked": "Verstek · Kan nie verwyder word nie",
+      "createTitle": "Skep pasgemaakte kenteken",
+      "badgeText": "Kentekenteks",
+      "selectIcon": "Kies ikoon",
+      "customTitle": "Pasgemaakte kentekens",
+      "allowSellers": "Laat verkopers toe",
+      "preview": "Regstreekse voorskou",
+      "editTitle": "Wysig kenteken"
     }
   },
   "vendor": {

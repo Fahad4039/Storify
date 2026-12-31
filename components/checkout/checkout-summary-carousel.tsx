@@ -7,11 +7,13 @@ import Link from "@/components/language/link";
 import { useActiveVisibility } from "@/hooks/use-active-visibility";
 import { cn } from "@/lib/utils";
 import { formatPreorderDate } from "@/components/checkout/checkout-helpers";
+import { BadgeIcon } from "@/lib/products/badge-icons";
 
 export interface CheckoutSummaryCarouselBadge {
   badgeId?: string;
   text?: string;
   name?: string;
+  icon?: string;
   bgColor?: string;
   color?: string;
   textColor?: string;
@@ -210,6 +212,7 @@ export function CheckoutSummaryCarousel({
           const hasAnyBadge =
             hasCompareDiscount ||
             Boolean(item.featured) ||
+            Boolean(item.isDigital) ||
             Boolean(item.finalSale) ||
             isPreorder ||
             customBadges.length > 0;
@@ -295,21 +298,37 @@ export function CheckoutSummaryCarousel({
                   <div className="flex h-[22px] items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {hasAnyBadge ? (
                       <>
+                        {hasCompareDiscount && savingsPercent > 0 ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
+                            <BadgeIcon name="Percent" className="h-2.5 w-2.5 shrink-0" />
+                            <span>-{savingsPercent}% OFF</span>
+                          </span>
+                        ) : null}
+
                         {hasCompareDiscount && savingsAmount > 0 ? (
-                          <span className="inline-flex shrink-0 items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
-                            {savingsPercent > 0 ? `${savingsPercent}% OFF · ` : ""}Save {formatPrice(savingsAmount)}
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                            Save {formatPrice(savingsAmount)}
                           </span>
                         ) : null}
 
                         {item.featured ? (
-                          <span className="inline-flex shrink-0 items-center rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
-                            Featured
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
+                            <BadgeIcon name="Award" className="h-2.5 w-2.5 shrink-0" />
+                            <span>Featured</span>
+                          </span>
+                        ) : null}
+
+                        {item.isDigital ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                            <BadgeIcon name="Download" className="h-2.5 w-2.5 shrink-0" />
+                            <span>Digital</span>
                           </span>
                         ) : null}
 
                         {isPreorder ? (
-                          <span className="inline-flex shrink-0 items-center rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
-                            Pre-order{preorderDate ? ` · ${preorderDate}` : ""}
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
+                            <BadgeIcon name="CalendarClock" className="h-2.5 w-2.5 shrink-0" />
+                            <span>Pre-order{preorderDate ? ` · ${preorderDate}` : ""}</span>
                           </span>
                         ) : null}
 
@@ -326,9 +345,10 @@ export function CheckoutSummaryCarousel({
                               backgroundColor: badge.color || badge.bgColor || "var(--primary)",
                               color: badge.textColor || "#ffffff",
                             }}
-                            className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
                           >
-                            {badge.name || badge.text}
+                            <BadgeIcon name={badge.icon} className="h-2.5 w-2.5 shrink-0" />
+                            <span>{badge.name || badge.text}</span>
                           </span>
                         ))}
                       </>

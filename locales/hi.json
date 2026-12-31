@@ -2527,7 +2527,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "एफिलिएट पेआउट",
       "riderApplications": "आवेदन",
-      "riderPayouts": "भुगतान"
+      "riderPayouts": "भुगतान",
+      "productBadges": "उत्पाद बैज"
     },
     "users": "उपयोगकर्ता",
     "usersDesc": "उपयोगकर्ताओं और भूमिकाओं का प्रबंधन करें",
@@ -10668,6 +10669,17 @@
     },
     "blogSubscribersPage": {
       "manage": "सब्सक्राइबर प्रबंधित करें"
+    },
+    "productBadges": {
+      "defaultTitle": "डिफ़ॉल्ट बैज (लॉक)",
+      "locked": "डिफ़ॉल्ट · हटाया नहीं जा सकता",
+      "createTitle": "कस्टम बैज बनाएं",
+      "badgeText": "बैज टेक्स्ट",
+      "selectIcon": "आइकन चुनें",
+      "customTitle": "कस्टम बैज",
+      "allowSellers": "विक्रेताओं को अनुमति दें",
+      "preview": "लाइव प्रीव्यू",
+      "editTitle": "बैज संपादित करें"
     }
   },
   "footer": {

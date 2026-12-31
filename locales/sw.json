@@ -2077,7 +2077,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Malipo ya Washirika",
       "riderApplications": "Maombi",
-      "riderPayouts": "Malipo"
+      "riderPayouts": "Malipo",
+      "productBadges": "Beji za Bidhaa"
     },
     "pos": "Point of Sale",
     "posLocations": "POS Locations",
@@ -10131,6 +10132,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Dhibiti waliojisajili"
+    },
+    "productBadges": {
+      "defaultTitle": "Beji Chaguomsingi (Zimefungwa)",
+      "locked": "Chaguomsingi · Hazifutiki",
+      "createTitle": "Unda Beji Maalum",
+      "badgeText": "Maandishi ya Beji",
+      "selectIcon": "Chagua Aikoni",
+      "customTitle": "Beji Maalum",
+      "allowSellers": "Ruhusu wauzaji kutumia beji hii",
+      "preview": "Hakiki ya Moja kwa Moja",
+      "editTitle": "Hariri Beji"
     }
   },
   "vendor": {

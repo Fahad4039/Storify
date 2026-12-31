@@ -4402,7 +4402,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Affiliate payouts",
       "riderApplications": "Applications",
-      "riderPayouts": "Payouts"
+      "riderPayouts": "Payouts",
+      "productBadges": "Product Badges"
     },
     "pos": "Point of Sale",
     "posLocations": "POS Locations",
@@ -14740,6 +14741,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Manage subscribers"
+    },
+    "productBadges": {
+      "defaultTitle": "Default Storefront Badges (Locked)",
+      "locked": "Default · Cannot delete",
+      "createTitle": "Create Custom Badge",
+      "badgeText": "Badge Text",
+      "selectIcon": "Choose Icon",
+      "customTitle": "Custom Badges",
+      "allowSellers": "Allow sellers to use this badge",
+      "preview": "Live Preview",
+      "editTitle": "Edit Badge"
     }
   },
   "vendor": {

@@ -1,153 +1,90 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  GALLERY_STACK_CLASS,
-  MEDIA_FRAME_CLASS,
-  THUMBNAIL_ROW_CLASS,
-  THUMBNAIL_TILE_CLASS,
-} from "@/components/products/gallery-layout";
-import { cn } from "@/lib/utils";
-import {
-  CARD_GRID_GAP,
-} from "@/components/store/product-grid-columns";
+import { CARD_GRID_GAP } from "@/components/store/product-grid-columns";
 
-// Skeletons for the product detail route. Dimensions mirror the real
-// components (product-details.tsx, product-image-gallery.tsx, reviews-list.tsx,
-// modern-product-card.tsx) so the route-level loading.tsx swaps to real content
-// with minimal layout shift.
-
+/**
+ * Modern live-matching skeleton for the Product Detail page (Storify v3.5.6).
+ * Mirrors the real mobile & desktop layout: rounded gallery stage, centered
+ * title + price row, horizontal spec pills, and rounded action capsule.
+ */
 export function ProductDetailsSkeleton() {
   return (
-    <div className="space-y-14" aria-hidden="true">
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-10 xl:gap-12">
-        {/* Gallery — sticky on lg, matches ProductImageGallery */}
+    <div className="mx-auto w-full max-w-6xl space-y-10" aria-hidden="true">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-10 xl:gap-12">
+        {/* Live-matching rounded fanned gallery stage */}
         <div className="lg:sticky lg:top-[calc(var(--storefront-header-height,4rem)+1.5rem)] lg:self-start">
-          <div className={GALLERY_STACK_CLASS}>
-            <Skeleton className={cn(MEDIA_FRAME_CLASS, "rounded-lg")} />
-            <div className={THUMBNAIL_ROW_CLASS}>
+          <div className="mx-auto w-full max-w-xl">
+            <Skeleton className="aspect-[4/4.3] w-full rounded-[28px] bg-foreground/[0.06]" />
+            <div className="mt-3 flex items-center justify-center gap-1.5">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className={THUMBNAIL_TILE_CLASS} />
+                <Skeleton
+                  key={i}
+                  className={
+                    i === 0
+                      ? "h-1.5 w-6 rounded-full bg-foreground/20"
+                      : "h-1.5 w-1.5 rounded-full bg-foreground/10"
+                  }
+                />
               ))}
             </div>
           </div>
         </div>
 
-        {/* Buy box — same stacked width cap the real column carries */}
-        <div className="mx-auto w-full max-w-xl lg:max-w-none">
-          <div className="space-y-8">
-            <div className="space-y-4">
-              {/* brand */}
-              <Skeleton className="h-4 w-24" />
-              {/* title */}
-              <Skeleton className="h-8 w-3/4 lg:h-9" />
-              {/* rating row */}
-              <div className="flex items-center gap-1.5">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-4 w-4 rounded-sm" />
-                ))}
-                <Skeleton className="ml-1 h-4 w-24" />
-              </div>
-              {/* price + stock badge */}
-              <div className="flex items-center justify-between gap-3">
-                <Skeleton className="h-8 w-32" />
-                <Skeleton className="h-7 w-24 rounded-md" />
-              </div>
-              {/* short description */}
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-full max-w-2xl" />
-                <Skeleton className="h-4 w-4/5 max-w-2xl" />
-              </div>
+        {/* Live-matching buy box */}
+        <div className="mx-auto flex w-full max-w-xl flex-col justify-center space-y-5 lg:max-w-none">
+          {/* Title + price row */}
+          <div className="space-y-3">
+            <Skeleton className="mx-auto h-7 w-4/5 rounded-full bg-foreground/[0.08] lg:mx-0 lg:h-8" />
+            <div className="flex items-center justify-center gap-2.5 lg:justify-start">
+              <Skeleton className="h-7 w-28 rounded-full bg-foreground/[0.08]" />
+              <Skeleton className="h-5 w-16 rounded-full bg-foreground/[0.05]" />
+              <Skeleton className="h-6 w-20 rounded-full bg-foreground/[0.06]" />
             </div>
+          </div>
 
-            {/* options: color swatches + size pills */}
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <Skeleton className="h-5 w-16" />
-                <div className="flex flex-wrap gap-2.5">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Skeleton key={i} className="h-8 w-8 rounded-full" />
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Skeleton className="h-5 w-16" />
-                <div className="flex flex-wrap gap-2">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Skeleton key={i} className="h-10 w-14 rounded-sm" />
-                  ))}
-                </div>
-              </div>
-            </div>
+          {/* Horizontal specification pills row */}
+          <div className="flex items-center justify-center gap-2 py-1 lg:justify-start">
+            <Skeleton className="h-8 w-16 rounded-full bg-foreground/[0.06]" />
+            <Skeleton className="h-8 w-20 rounded-full bg-foreground/[0.08]" />
+            <Skeleton className="h-8 w-18 rounded-full bg-foreground/[0.06]" />
+            <Skeleton className="h-8 w-16 rounded-full bg-foreground/[0.05]" />
+          </div>
 
-            {/* quantity stepper + actions */}
-            <div className="flex flex-wrap items-center gap-3">
-              <Skeleton className="h-12 w-40 rounded-[10px]" />
-              <div className="flex min-w-65 flex-1 items-center gap-3">
-                <Skeleton className="h-12 flex-1 rounded-sm" />
-                <Skeleton className="h-12 flex-1 rounded-sm" />
-              </div>
-            </div>
+          {/* Rounded Cart + Swipe-to-Buy action row */}
+          <div className="flex items-center gap-2.5 pt-1">
+            <Skeleton className="h-[52px] w-[52px] shrink-0 rounded-full bg-foreground/[0.07]" />
+            <Skeleton className="h-[52px] flex-1 rounded-full bg-foreground/[0.09]" />
+          </div>
 
-            {/* share row */}
-            <div className="flex gap-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-9 w-9 rounded-full" />
-              ))}
-            </div>
-
-            {/* collapsible sections */}
-            <div className="space-y-2">
-              {Array.from({ length: 2 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between py-4"
-                >
-                  <Skeleton className="h-5 w-40" />
-                  <Skeleton className="h-5 w-5 rounded-sm" />
-                </div>
-              ))}
-            </div>
+          {/* Info tabs strip */}
+          <div className="flex items-center gap-2 pt-3">
+            <Skeleton className="h-9 w-24 rounded-full bg-foreground/[0.07]" />
+            <Skeleton className="h-9 w-24 rounded-full bg-foreground/[0.05]" />
+            <Skeleton className="h-9 w-28 rounded-full bg-foreground/[0.05]" />
+          </div>
+          <div className="space-y-2 pt-1">
+            <Skeleton className="h-3.5 w-full rounded-full bg-foreground/[0.05]" />
+            <Skeleton className="h-3.5 w-5/6 rounded-full bg-foreground/[0.05]" />
+            <Skeleton className="h-3.5 w-2/3 rounded-full bg-foreground/[0.04]" />
           </div>
         </div>
       </div>
-
-      {/* Tabs + description */}
-      <section className="py-8">
-        <div className="mb-8 flex items-center gap-2">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-9 w-24 rounded-sm" />
-          ))}
-        </div>
-        <div className="max-w-4xl space-y-3">
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-11/12" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-4/5" />
-          <Skeleton className="h-4 w-2/3" />
-        </div>
-      </section>
     </div>
   );
 }
 
-// Mirrors ReviewsListSkeleton in reviews-list.tsx (same heading, summary bar
-// and three-entry thread) so the lazy chunk swapping in does not reshape it.
 export function ReviewsSkeleton() {
   return (
-    <div className="py-8" aria-hidden="true">
-      <Skeleton className="mb-5 h-8 w-36" />
-      <div className="flex items-center gap-4 pt-4">
-        <Skeleton className="h-8 w-24" />
-        <Skeleton className="h-8 w-32" />
-        <Skeleton className="ms-auto h-8 w-56" />
-      </div>
+    <div className="space-y-4 py-6" aria-hidden="true">
+      <Skeleton className="h-7 w-36 rounded-full bg-foreground/[0.08]" />
       <div className="space-y-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="space-y-3 py-8">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-5 w-64" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-4 w-52" />
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div
+            key={i}
+            className="space-y-2.5 rounded-2xl border border-border/40 bg-foreground/[0.02] p-4"
+          >
+            <Skeleton className="h-4 w-32 rounded-full bg-foreground/[0.07]" />
+            <Skeleton className="h-3.5 w-full rounded-full bg-foreground/[0.05]" />
+            <Skeleton className="h-3.5 w-3/4 rounded-full bg-foreground/[0.04]" />
           </div>
         ))}
       </div>
@@ -155,7 +92,6 @@ export function ReviewsSkeleton() {
   );
 }
 
-// Matches the 4-up related-products grid (modern-product-card layout).
 export function RelatedProductsSkeleton() {
   return (
     <div
@@ -163,15 +99,12 @@ export function RelatedProductsSkeleton() {
       aria-hidden="true"
     >
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="overflow-hidden rounded-2xl border bg-card">
-          <Skeleton className="aspect-square w-full rounded-none" />
-          <div className="space-y-3 p-4">
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="h-3 w-1/2" />
-            <div className="flex items-center justify-between pt-2">
-              <Skeleton className="h-5 w-16" />
-              <Skeleton className="h-8 w-18 rounded-full" />
-            </div>
+        <div key={i} className="space-y-2.5">
+          <Skeleton className="aspect-square w-full rounded-[26px] bg-foreground/[0.06]" />
+          <div className="space-y-1.5 px-1">
+            <Skeleton className="h-3.5 w-4/5 rounded-full bg-foreground/[0.08]" />
+            <Skeleton className="h-3 w-1/2 rounded-full bg-foreground/[0.05]" />
+            <Skeleton className="h-4 w-20 rounded-full bg-foreground/[0.08]" />
           </div>
         </div>
       ))}

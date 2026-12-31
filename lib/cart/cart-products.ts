@@ -123,6 +123,7 @@ export type CartProductFacts = {
   customBadges?: Array<{
     badgeId?: string;
     name: string;
+    icon?: string;
     color?: string;
     textColor?: string;
   }>;
@@ -164,6 +165,7 @@ type CartProductRow = OrderQuantityPolicySource & {
   customBadges?: Array<{
     badgeId?: string;
     name?: string;
+    icon?: string;
     color?: string;
     textColor?: string;
   }>;
@@ -439,10 +441,11 @@ export function cartProductFacts(
       featured: Boolean(product.featured) || undefined,
       customBadges: Array.isArray(product.customBadges)
         ? product.customBadges
-            .filter((b): b is { badgeId?: string; name: string; color?: string; textColor?: string } => Boolean(b && typeof b.name === "string" && b.name.trim()))
+            .filter((b): b is { badgeId?: string; name: string; icon?: string; color?: string; textColor?: string } => Boolean(b && typeof b.name === "string" && b.name.trim()))
             .map((b) => ({
               badgeId: b.badgeId,
               name: b.name.trim(),
+              icon: b.icon,
               color: b.color,
               textColor: b.textColor,
             }))

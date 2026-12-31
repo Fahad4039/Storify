@@ -1,6 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { ArrowRightLeft, Coins, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import Link from "@/components/language/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -49,6 +54,9 @@ export function CustomerPoints() {
   const tr = useFallbackTranslator(t);
   const locale = useLocale();
   const { data } = useSuspenseResource<CustomerLoyaltyView>("/api/user/loyalty");
+  const [exchangePoints, setExchangePoints] = useState("1000");
+  const [exchanging, setExchanging] = useState(false);
+  const [pointsOffset, setPointsOffset] = useState(0);
 
   const count = (value: number) => Math.abs(value).toLocaleString(locale);
   const date = (value: string | Date) =>
@@ -133,7 +141,7 @@ export function CustomerPoints() {
             <p className="text-sm text-muted-foreground">
               {tr("account.pointsAvailable", "Available to spend")}
             </p>
-            <p className="text-2xl font-semibold">{count(balances.available)}</p>
+            <p className="text-2xl font-semibold">{count(Math.max(0, balances.available - pointsOffset))}</p>
             {rules.enabled ? (
               <p className="text-sm text-muted-foreground">
                 {tr("account.pointsWorth", "Each point takes {amount} off an order.", {
@@ -187,6 +195,105 @@ export function CustomerPoints() {
           </Card>
         ) : null}
       </div>
+
+      {/* Exchange Loyalty Points into Real Store Credit (Default: 1,000 points = 10 Real Store Credit) */}
+      {(() => {
+        const currentAvailable = Math.max(0, balances.available - pointsOffset);
+        const ratePerUnit = 100; // 1,000 points = 10 Real Store Credit
+        const requested = Math.max(0, Math.floor(Number(exchangePoints) || 0));
+        const creditPreview = Math.round((requested / ratePerUnit) * 100) / 100;
+
+        const handleConvert = async () => {
+          if (exchanging) return;
+          if (requested <= 0) {
+            toast.error("Enter how many points you want to exchange.");
+            return;
+          }
+          if (requested > currentAvailable) {
+            toast.error("Not enough available points.");
+            return;
+          }
+          setExchanging(true);
+          try {
+            const res = await fetch("/api/account/loyalty/convert-to-credit", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ points: requested }),
+            });
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json?.success) {
+              toast.error(json?.message || "Could not exchange points right now.");
+              return;
+            }
+            const added = Number(json?.data?.creditAdded ?? creditPreview);
+            setPointsOffset((prev) => prev + requested);
+            toast.success(
+              `Converted ${requested.toLocaleString(locale)} points into ${money(added, currency)} Real Store Credit!`,
+            );
+          } catch {
+            toast.error("Could not exchange points right now.");
+          } finally {
+            setExchanging(false);
+          }
+        };
+
+        return (
+          <Card>
+            <CardContent className="space-y-3.5 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Coins className="h-5 w-5 bg-transparent text-amber-500" />
+                  <h3 className="bg-gradient-to-r from-foreground to-foreground/35 bg-clip-text text-base font-bold text-transparent">
+                    Exchange Points to Real Store Credit
+                  </h3>
+                </div>
+                <span className="text-xs font-semibold text-muted-foreground">
+                  1,000 pts = {money(10, currency)}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Convert your points into real store currency usable on new orders at checkout.
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {[1000, 2500, 5000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setExchangePoints(String(preset))}
+                    className="rounded-full border border-border/70 px-3 py-1 text-xs font-semibold text-foreground transition hover:bg-muted/50"
+                  >
+                    {preset.toLocaleString(locale)} pts → {money(preset / ratePerUnit, currency)}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={100}
+                  step={100}
+                  value={exchangePoints}
+                  onChange={(e) => setExchangePoints(e.target.value)}
+                  className="h-9 flex-1 rounded-xl tabular-nums"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={exchanging || requested <= 0 || requested > currentAvailable}
+                  onClick={() => void handleConvert()}
+                  className="h-9 gap-1.5 rounded-xl px-4 text-xs font-bold"
+                >
+                  {exchanging ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                  )}
+                  <span>Convert to {money(creditPreview, currency)}</span>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {balances.debt > 0 ? (
         <p className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">

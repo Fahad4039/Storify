@@ -11,6 +11,7 @@ import { useActiveVisibility } from "@/hooks/use-active-visibility";
 import { IconLibraryGlyph } from "@/lib/site-config/icon-library";
 import type { HeaderSettings } from "@/lib/site-config/header-config";
 import { cn } from "@/lib/utils";
+import { AppImage } from "@/components/ui/app-image";
 
 export type MobileHeaderOrbAction = HeaderSettings["mobile"]["actions"][number];
 
@@ -37,6 +38,10 @@ interface MobileHeaderActionOrbProps {
   onOpenSearch: () => void;
   onShare: () => void;
   onNavigate: (href: string) => void;
+  onOpenNotifications?: () => void;
+  onOpenWishlist?: () => void;
+  websiteLogoUrl?: string;
+  websiteLogoAlt?: string;
   locale: string;
 }
 
@@ -84,6 +89,10 @@ export function MobileHeaderActionOrb({
   onOpenSearch,
   onShare,
   onNavigate,
+  onOpenNotifications,
+  onOpenWishlist,
+  websiteLogoUrl,
+  websiteLogoAlt = "Logo",
   locale,
 }: MobileHeaderActionOrbProps) {
   const reducedMotion = Boolean(useReducedMotion());
@@ -314,6 +323,18 @@ export function MobileHeaderActionOrb({
       onOpenSearch();
       return;
     }
+    if (act.type === "notifications" && onOpenNotifications) {
+      onOpenNotifications();
+      return;
+    }
+    if (act.type === "wishlist" && onOpenWishlist) {
+      onOpenWishlist();
+      return;
+    }
+    if (act.type === "logo") {
+      onNavigate(`/${locale}`);
+      return;
+    }
     const dest =
       act.type === "notifications"
         ? `/${locale}/account/notifications`
@@ -346,6 +367,14 @@ export function MobileHeaderActionOrb({
     const glyph =
       act.id === "__cart_fly__" ? (
         <ShoppingCart className={iconClass} aria-hidden="true" />
+      ) : act.type === "logo" && websiteLogoUrl ? (
+        <AppImage
+          src={websiteLogoUrl}
+          alt={websiteLogoAlt}
+          width={24}
+          height={24}
+          className="h-5 w-5 rounded-full object-contain"
+        />
       ) : act.type === "share" ? (
         <SpotlightShareIcon className={iconClass} />
       ) : act.type === "theme" ? (

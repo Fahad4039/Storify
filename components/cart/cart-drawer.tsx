@@ -33,6 +33,7 @@ import { analyticsItemsFromCart, trackCartView } from "@/lib/analytics/events";
 import { formatPreorderReleaseDate } from "@/lib/products/preorder-date";
 import { AnimatedPrice } from "@/components/ui/animated-price";
 import { AutoScrollText } from "@/components/ui/auto-scroll-text";
+import { BadgeIcon } from "@/lib/products/badge-icons";
 import {
   cartChangeErrorText,
   cartLineFixText,
@@ -297,18 +298,32 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                     <>
                       {(hasDiscount ||
                         item.featured ||
+                        item.isDigital ||
                         item.finalSale ||
                         item.purchaseType === "preorder" ||
                         (item.customBadges && item.customBadges.length > 0)) ? (
-                        <div className="mb-1.5 flex flex-wrap items-center gap-1">
+                        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                          {hasDiscount && pctOff > 0 ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
+                              <BadgeIcon name="Percent" className="h-2.5 w-2.5 shrink-0" />
+                              <span>-{pctOff}% OFF</span>
+                            </span>
+                          ) : null}
                           {hasDiscount && unitSavings > 0 ? (
-                            <span className="inline-flex items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
-                              {pctOff > 0 ? `${pctOff}% OFF · ` : ""}Save {formatPrice(unitSavings)}
+                            <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                              Save {formatPrice(unitSavings)}
                             </span>
                           ) : null}
                           {item.featured ? (
-                            <span className="inline-flex items-center rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
-                              Featured
+                            <span className="inline-flex items-center gap-1 rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
+                              <BadgeIcon name="Award" className="h-2.5 w-2.5 shrink-0" />
+                              <span>Featured</span>
+                            </span>
+                          ) : null}
+                          {item.isDigital ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <BadgeIcon name="Download" className="h-2.5 w-2.5 shrink-0" />
+                              <span>Digital</span>
                             </span>
                           ) : null}
                           {item.purchaseType === "preorder" ? (
@@ -335,9 +350,10 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                                 backgroundColor: badge.color || "var(--primary)",
                                 color: badge.textColor || "#ffffff",
                               }}
-                              className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
                             >
-                              {badge.name}
+                              <BadgeIcon name={badge.icon} className="h-2.5 w-2.5 shrink-0" />
+                              <span>{badge.name}</span>
                             </span>
                           ))}
                         </div>

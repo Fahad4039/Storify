@@ -553,6 +553,7 @@ export const CreateProductSchema = z.object({
       z.object({
         badgeId: z.string().trim().optional(),
         name: z.string().trim().min(1).max(40),
+        icon: z.string().trim().max(40).optional(),
         color: z.string().trim().optional(),
         textColor: z.string().trim().optional(),
       }),

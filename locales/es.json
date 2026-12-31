@@ -2521,7 +2521,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Pagos a afiliados",
       "riderApplications": "Solicitudes",
-      "riderPayouts": "Pagos"
+      "riderPayouts": "Pagos",
+      "productBadges": "Insignias de productos"
     },
     "users": "Usuarios",
     "usersDesc": "Gestiona usuarios y roles",
@@ -10618,6 +10619,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Gestionar suscriptores"
+    },
+    "productBadges": {
+      "defaultTitle": "Insignias predeterminadas (Bloqueadas)",
+      "locked": "Predeterminada · No eliminable",
+      "createTitle": "Crear insignia personalizada",
+      "badgeText": "Texto de insignia",
+      "selectIcon": "Elegir icono",
+      "customTitle": "Insignias personalizadas",
+      "allowSellers": "Permitir a vendedores usar esta insignia",
+      "preview": "Vista previa",
+      "editTitle": "Editar insignia"
     }
   },
   "footer": {

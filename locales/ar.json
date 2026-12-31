@@ -2655,7 +2655,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "دفعات المسوّقين بالعمولة",
       "riderApplications": "طلبات التقديم",
-      "riderPayouts": "مدفوعات المندوبين"
+      "riderPayouts": "مدفوعات المندوبين",
+      "productBadges": "شارات المنتجات"
     },
     "users": "المستخدمون",
     "usersDesc": "إدارة المستخدمين والأدوار",
@@ -11292,6 +11293,17 @@
     },
     "blogSubscribersPage": {
       "manage": "إدارة المشتركين"
+    },
+    "productBadges": {
+      "defaultTitle": "الشارات الافتراضية (مقفلة)",
+      "locked": "افتراضي · لا يمكن حذفه",
+      "createTitle": "إنشاء شارة مخصصة",
+      "badgeText": "نص الشارة",
+      "selectIcon": "اختر أيقونة",
+      "customTitle": "الشارات المخصصة",
+      "allowSellers": "السماح للبائعين باستخدام هذه الشارة",
+      "preview": "معاينة مباشرة",
+      "editTitle": "تعديل الشارة"
     }
   },
   "footer": {

@@ -2526,7 +2526,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "アフィリエイト支払い",
       "riderApplications": "応募",
-      "riderPayouts": "支払い"
+      "riderPayouts": "支払い",
+      "productBadges": "商品バッジ"
     },
     "home": "ホーム",
     "collections": "コレクション",
@@ -10654,6 +10655,17 @@
     },
     "blogSubscribersPage": {
       "manage": "購読者を管理"
+    },
+    "productBadges": {
+      "defaultTitle": "デフォルトバッジ（ロック済み）",
+      "locked": "デフォルト・削除不可",
+      "createTitle": "カスタムバッジを作成",
+      "badgeText": "バッジテキスト",
+      "selectIcon": "アイコンを選択",
+      "customTitle": "カスタムバッジ",
+      "allowSellers": "出品者の使用を許可",
+      "preview": "ライブプレビュー",
+      "editTitle": "バッジを編集"
     }
   },
   "footer": {

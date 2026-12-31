@@ -640,6 +640,7 @@ const ProductSchema = new Schema<IProduct>(
         {
           badgeId: { type: String, trim: true },
           name: { type: String, required: true, trim: true, maxlength: 40 },
+          icon: { type: String, trim: true, maxlength: 40 },
           color: { type: String, trim: true, default: "#10b981" },
           textColor: { type: String, trim: true, default: "#ffffff" },
         },

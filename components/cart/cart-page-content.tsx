@@ -30,6 +30,7 @@ import { StoreBreadcrumb } from "@/components/store/store-breadcrumb";
 import { WishlistButton } from "@/components/products/wishlist-button";
 import { ChevronDown, Clock3, Loader2, Lock, ShoppingBag, Trash2, Truck } from "lucide-react";
 import { AutoScrollText } from "@/components/ui/auto-scroll-text";
+import { BadgeIcon } from "@/lib/products/badge-icons";
 import { EmptyStateDiscoveryRows } from "@/components/store/empty-state-discovery-rows";
 import type { Locale } from "@/config/i18n.config";
 import {
@@ -211,11 +212,11 @@ export function CartPageContent() {
     };
 
     return (
-      <div key={itemKey} className="relative overflow-hidden py-5 first:pt-0">
+      <div key={itemKey} className="relative overflow-hidden rounded-2xl">
         {/* Revealed Toss-Out backdrop when swiping sideways */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 my-1 flex items-center justify-between rounded-2xl bg-destructive/10 px-6 text-xs font-bold text-destructive"
+          className="pointer-events-none absolute inset-0 flex items-center justify-between rounded-2xl bg-destructive/10 px-6 text-xs font-bold text-destructive"
         >
           <span className="inline-flex items-center gap-1.5">
             <Trash2 className="h-4 w-4" />
@@ -249,7 +250,7 @@ export function CartPageContent() {
               : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
           }
           transition={{ type: "spring", stiffness: 360, damping: 28 }}
-          className="relative z-10 grid grid-cols-[100px_minmax(0,1fr)] gap-x-3.5 gap-y-3 rounded-2xl bg-background/95 px-3 py-2.5 sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0 sm:p-3"
+          className="relative z-10 grid grid-cols-[100px_minmax(0,1fr)] gap-x-3.5 gap-y-3 rounded-2xl border border-border/60 bg-background/95 px-3 py-3 shadow-xs sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0 sm:p-4"
         >
           {/* Full uncut square product image box */}
           <div className="relative h-28 w-28 overflow-hidden rounded-2xl border border-border/50 bg-muted/30 p-1.5 sm:row-span-2 sm:h-34 sm:w-34">
@@ -284,23 +285,38 @@ export function CartPageContent() {
 
               {(hasComparePrice ||
                 item.featured ||
+                item.isDigital ||
                 item.finalSale ||
                 item.purchaseType === "preorder" ||
                 (item.customBadges && item.customBadges.length > 0)) ? (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {hasComparePrice && comparePrice ? (
-                    <span className="inline-flex items-center rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
-                      {Math.round(((comparePrice - item.price) / comparePrice) * 100)}% OFF
-                    </span>
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-store-sale px-2 py-0.5 text-[10px] font-bold text-store-on-sale">
+                        <BadgeIcon name="Percent" className="h-2.5 w-2.5 shrink-0" />
+                        <span>-{Math.round(((comparePrice - item.price) / comparePrice) * 100)}% OFF</span>
+                      </span>
+                      <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                        Save {formatCartPrice((comparePrice - item.price) * item.quantity)}
+                      </span>
+                    </>
                   ) : null}
                   {item.featured ? (
-                    <span className="inline-flex items-center rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
-                      Featured
+                    <span className="inline-flex items-center gap-1 rounded-full bg-highlight px-2 py-0.5 text-[10px] font-bold text-highlight-foreground">
+                      <BadgeIcon name="Award" className="h-2.5 w-2.5 shrink-0" />
+                      <span>Featured</span>
+                    </span>
+                  ) : null}
+                  {item.isDigital ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <BadgeIcon name="Download" className="h-2.5 w-2.5 shrink-0" />
+                      <span>Digital</span>
                     </span>
                   ) : null}
                   {item.purchaseType === "preorder" ? (
-                    <span className="inline-flex items-center rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
-                      Pre-order
+                    <span className="inline-flex items-center gap-1 rounded-full bg-status-info px-2 py-0.5 text-[10px] font-bold text-status-on-info">
+                      <BadgeIcon name="CalendarClock" className="h-2.5 w-2.5 shrink-0" />
+                      <span>Pre-order</span>
                     </span>
                   ) : null}
                   {item.finalSale ? (
@@ -315,9 +331,10 @@ export function CartPageContent() {
                         backgroundColor: badge.color || "var(--primary)",
                         color: badge.textColor || "#ffffff",
                       }}
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
                     >
-                      {badge.name}
+                      <BadgeIcon name={badge.icon} className="h-2.5 w-2.5 shrink-0" />
+                      <span>{badge.name}</span>
                     </span>
                   ))}
                 </div>
@@ -469,14 +486,14 @@ export function CartPageContent() {
             </p>
           ) : null}
 
-          <div className="divide-y divide-[var(--border)]">
+          <div className="space-y-3.5">
             {sellerGroups.length > 1
               ? sellerGroups.map((group) => (
-                  <section key={group.vendorId ?? "unknown-seller"} className="py-6 first:pt-0">
-                    <h2 className="mb-4 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <section key={group.vendorId ?? "unknown-seller"} className="space-y-3 pt-2 first:pt-0">
+                    <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {soldByLabel(group.vendorName)}
                     </h2>
-                    <div className="divide-y divide-[var(--border)]">
+                    <div className="space-y-3">
                       {group.items.map(renderCartLine)}
                     </div>
                   </section>

@@ -2104,7 +2104,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Ịkwụ ụgwọ ndị mgbasa ozi",
       "riderApplications": "Ihe ndị a rịọrọ",
-      "riderPayouts": "Ụgwọ a kwụrụ"
+      "riderPayouts": "Ụgwọ a kwụrụ",
+      "productBadges": "Baajị Ngwaahịa"
     },
     "pos": "Apee n'ebe a",
     "posLocations": "Ebe POS",
@@ -9494,6 +9495,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Jikwaa ndị denyere aha"
+    },
+    "productBadges": {
+      "defaultTitle": "Baajị Nke Mbụ (Kpochie)",
+      "locked": "Nke Mbụ · Enweghị ike ihichapụ",
+      "createTitle": "Mepụta Baajị Omenala",
+      "badgeText": "Ederede Baajị",
+      "selectIcon": "Họrọ Akara",
+      "customTitle": "Baajị Omenala",
+      "allowSellers": "Kwe ka ndị na-ere ahịa jiri ya",
+      "preview": "Nlele Dị Ndụ",
+      "editTitle": "Dezie Baajị"
     }
   },
   "vendor": {

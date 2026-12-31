@@ -112,7 +112,7 @@ interface ProductGalleryAppearance {
   rating?: number;
   reviewCount?: number;
   ratingColor?: string;
-  ribbonBadges?: Array<{ label: string; color?: string; textColor?: string }>;
+  ribbonBadges?: Array<{ label: string; icon?: string; color?: string; textColor?: string }>;
   livePreviewUrl?: string;
   inStock?: boolean;
   productId?: string;

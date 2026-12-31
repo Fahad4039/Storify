@@ -1,35 +1,17 @@
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Route-level fallback shown instantly on navigation while the server resolves
-// the brand list. Mirrors brands/page.tsx (header + separator + card grid).
-//
-// Lives in the (list) route group on purpose: at the brands/ segment level this
-// list skeleton also wrapped brands/[slug], so a brand page painted the index
-// grid before its own fallback took over.
 export default function BrandsLoading() {
   return (
-    <div className="container mx-auto px-4 py-8 lg:py-12" aria-busy="true">
+    <div className="container mx-auto space-y-6 px-4 py-6 lg:py-10" aria-busy="true">
       <p className="sr-only" aria-live="polite">
         Loading brands...
       </p>
-
-      <Skeleton className="mb-4 h-5 w-40" />
-
-      <div className="mb-8 space-y-3">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-5 w-96 max-w-full" />
-      </div>
-
-      <Separator className="mb-8" />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+      <Skeleton className="h-8 w-40 rounded-full bg-foreground/[0.08]" />
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
         {Array.from({ length: 10 }).map((_, i) => (
-          <div key={i} className="overflow-hidden rounded-md border bg-background">
-            <Skeleton className="aspect-4/3 w-full rounded-none" />
-            <div className="p-3">
-              <Skeleton className="h-4 w-3/4" />
-            </div>
+          <div key={i} className="space-y-2">
+            <Skeleton className="aspect-[4/3] w-full rounded-[24px] bg-foreground/[0.06]" />
+            <Skeleton className="mx-auto h-3.5 w-2/3 rounded-full bg-foreground/[0.07]" />
           </div>
         ))}
       </div>

@@ -2531,7 +2531,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Affiliate-Auszahlungen",
       "riderApplications": "Bewerbungen",
-      "riderPayouts": "Auszahlungen"
+      "riderPayouts": "Auszahlungen",
+      "productBadges": "Produkt-Badges"
     },
     "users": "Benutzer",
     "usersDesc": "Benutzer und Rollen verwalten",
@@ -10633,6 +10634,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Abonnenten verwalten"
+    },
+    "productBadges": {
+      "defaultTitle": "Standard-Badges (Gesperrt)",
+      "locked": "Standard · Nicht löschbar",
+      "createTitle": "Eigenes Badge erstellen",
+      "badgeText": "Badge-Text",
+      "selectIcon": "Symbol wählen",
+      "customTitle": "Eigene Badges",
+      "allowSellers": "Verkäufern erlauben",
+      "preview": "Live-Vorschau",
+      "editTitle": "Badge bearbeiten"
     }
   },
   "footer": {

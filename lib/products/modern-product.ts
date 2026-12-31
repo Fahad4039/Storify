@@ -95,6 +95,7 @@ export interface ModernProduct {
   customBadges?: Array<{
     badgeId?: string;
     name: string;
+    icon?: string;
     color?: string;
     textColor?: string;
   }>;

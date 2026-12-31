@@ -2065,7 +2065,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Biyan kuɗin Mashirya",
       "riderApplications": "Buƙatun aiki",
-      "riderPayouts": "Biyan kuɗi"
+      "riderPayouts": "Biyan kuɗi",
+      "productBadges": "Alamomin Samfura"
     },
     "pos": "Point of Sale",
     "posLocations": "POS Locations",
@@ -10135,6 +10136,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Sarrafa masu rajista"
+    },
+    "productBadges": {
+      "defaultTitle": "Alamomin Asali (Kulle)",
+      "locked": "Asali · Ba za a iya gogewa ba",
+      "createTitle": "Ƙirƙiri Alamar Musamman",
+      "badgeText": "Rubutun Alama",
+      "selectIcon": "Zaɓi Gunki",
+      "customTitle": "Alamomin Musamman",
+      "allowSellers": "Bada izinin masu siyarwa",
+      "preview": "Samfoti Kai Tsaye",
+      "editTitle": "Gyara Alama"
     }
   },
   "vendor": {

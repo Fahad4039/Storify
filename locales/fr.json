@@ -2518,7 +2518,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Paiements affiliés",
       "riderApplications": "Candidatures",
-      "riderPayouts": "Versements"
+      "riderPayouts": "Versements",
+      "productBadges": "Badges produits"
     },
     "users": "Utilisateurs",
     "usersDesc": "Gérer les utilisateurs et les rôles",
@@ -10608,6 +10609,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Gérer les abonnés"
+    },
+    "productBadges": {
+      "defaultTitle": "Badges par défaut (Verrouillés)",
+      "locked": "Par défaut · Non supprimable",
+      "createTitle": "Créer un badge personnalisé",
+      "badgeText": "Texte du badge",
+      "selectIcon": "Choisir une icône",
+      "customTitle": "Badges personnalisés",
+      "allowSellers": "Autoriser les vendeurs",
+      "preview": "Aperçu en direct",
+      "editTitle": "Modifier le badge"
     }
   },
   "footer": {

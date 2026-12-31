@@ -5131,7 +5131,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Ìsanwó Afẹnukò",
       "riderApplications": "Àwọn ìbéèrè",
-      "riderPayouts": "Àwọn ìsanwó"
+      "riderPayouts": "Àwọn ìsanwó",
+      "productBadges": "Àwọn Àmì Ọjà"
     },
     "seoChecklist": {
       "title": "Àtòjọ àyẹ̀wò SEO",
@@ -8823,6 +8824,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Ṣàkóso àwọn olùforúkọsílẹ̀"
+    },
+    "productBadges": {
+      "defaultTitle": "Àwọn Àmì Àkọ́kọ́ (Títìpa)",
+      "locked": "Àkọ́kọ́ · Kò ṣeé pa rẹ́",
+      "createTitle": "Ṣẹ̀dá Àmì Àkànṣe",
+      "badgeText": "Ọ̀rọ̀ Àmì",
+      "selectIcon": "Yan Àwòrán",
+      "customTitle": "Àwọn Àmì Àkànṣe",
+      "allowSellers": "Gba àwọn olùtajà láyè",
+      "preview": "Àwòkọ́ṣe Lẹ́sẹ̀kẹsẹ̀",
+      "editTitle": "Ṣàtúnṣe Àmì"
     }
   },
   "vendor": {

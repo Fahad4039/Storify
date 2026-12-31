@@ -2530,7 +2530,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "联盟付款",
       "riderApplications": "申请",
-      "riderPayouts": "付款"
+      "riderPayouts": "付款",
+      "productBadges": "商品徽章"
     },
     "users": "用户",
     "usersDesc": "管理用户与角色",
@@ -10639,6 +10640,17 @@
     },
     "blogSubscribersPage": {
       "manage": "管理订阅者"
+    },
+    "productBadges": {
+      "defaultTitle": "默认徽章（已锁定）",
+      "locked": "默认 · 不可删除",
+      "createTitle": "创建自定义徽章",
+      "badgeText": "徽章文字",
+      "selectIcon": "选择图标",
+      "customTitle": "自定义徽章",
+      "allowSellers": "允许卖家使用此徽章",
+      "preview": "实时预览",
+      "editTitle": "编辑徽章"
     }
   },
   "footer": {

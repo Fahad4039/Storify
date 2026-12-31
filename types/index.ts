@@ -1098,6 +1098,7 @@ export interface IProduct {
   customBadges?: Array<{
     badgeId?: string;
     name: string;
+    icon?: string;
     color?: string;
     textColor?: string;
   }>;
@@ -1127,6 +1128,7 @@ export interface CartItem {
   customBadges?: Array<{
     badgeId?: string;
     name: string;
+    icon?: string;
     color?: string;
     textColor?: string;
   }>;

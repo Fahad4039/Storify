@@ -4457,7 +4457,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "অ্যাফিলিয়েট পেআউট",
       "riderApplications": "আবেদন",
-      "riderPayouts": "পেআউট"
+      "riderPayouts": "পেআউট",
+      "productBadges": "পণ্য ব্যাজ"
     },
     "dashboardSubtitle": "স্বাগতম! এখানে কি হচ্ছে দেখুন।",
     "totalRevenue": "মোট আয়",
@@ -13440,6 +13441,17 @@
     },
     "blogSubscribersPage": {
       "manage": "সাবস্ক্রাইবার ম্যানেজ করুন"
+    },
+    "productBadges": {
+      "defaultTitle": "ডিফল্ট ব্যাজ (লক করা)",
+      "locked": "ডিফল্ট · মুছে ফেলা যাবে না",
+      "createTitle": "কাস্টম ব্যাজ তৈরি করুন",
+      "badgeText": "ব্যাজ টেক্সট",
+      "selectIcon": "আইকন নির্বাচন করুন",
+      "customTitle": "কাস্টম ব্যাজ",
+      "allowSellers": "বিক্রেতাদের অনুমতি দিন",
+      "preview": "লাইভ প্রিভিউ",
+      "editTitle": "ব্যাজ সম্পাদনা করুন"
     }
   },
   "footer": {

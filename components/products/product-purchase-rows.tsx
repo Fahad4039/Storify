@@ -1330,22 +1330,26 @@ export function PurchaseGallery({
   const { product, detail, selectedImage, setSelectedImage, discountPercentage, preorderPurchase, inStock } =
     useProductPurchase();
   const { visibility: vis, style: sty } = detail;
-  const ribbonBadges: Array<{ label: string; color?: string; textColor?: string }> = [];
+  const ribbonBadges: Array<{ label: string; icon?: string; color?: string; textColor?: string }> = [];
   if (discountPercentage > 0) {
-    ribbonBadges.push({ label: `-${discountPercentage}% OFF` });
+    ribbonBadges.push({ label: `-${discountPercentage}% OFF`, icon: "Percent" });
   }
   if (preorderPurchase) {
-    ribbonBadges.push({ label: "Pre-Order", color: "#0284c7", textColor: "#ffffff" });
+    ribbonBadges.push({ label: "Pre-Order", icon: "CalendarClock", color: "#2563eb", textColor: "#ffffff" });
   }
   if ((product as { featured?: boolean }).featured) {
-    ribbonBadges.push({ label: "Featured", color: "var(--primary)", textColor: "#ffffff" });
+    ribbonBadges.push({ label: "Featured", icon: "Award", color: "#d97706", textColor: "#ffffff" });
   }
-  const customBadges = (product as { customBadges?: Array<{ name?: string; color?: string; textColor?: string }> }).customBadges;
+  if (product.productFormat === "digital") {
+    ribbonBadges.push({ label: "Digital", icon: "Download", color: "#7c3aed", textColor: "#ffffff" });
+  }
+  const customBadges = (product as { customBadges?: Array<{ name?: string; icon?: string; color?: string; textColor?: string }> }).customBadges;
   if (Array.isArray(customBadges)) {
     for (const cb of customBadges) {
       if (cb?.name) {
         ribbonBadges.push({
           label: cb.name,
+          icon: cb.icon,
           color: cb.color || "var(--primary)",
           textColor: cb.textColor || "#ffffff",
         });

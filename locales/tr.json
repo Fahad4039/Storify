@@ -5683,7 +5683,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "İştirak Ödemeleri",
       "riderApplications": "Başvurular",
-      "riderPayouts": "Ödemeler"
+      "riderPayouts": "Ödemeler",
+      "productBadges": "Ürün Rozetleri"
     },
     "pos": "Satış Noktası",
     "posLocations": "POS Konumları",
@@ -9227,6 +9228,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Aboneleri yönet"
+    },
+    "productBadges": {
+      "defaultTitle": "Varsayılan Rozetler (Kilitli)",
+      "locked": "Varsayılan · Silinemez",
+      "createTitle": "Özel Rozet Oluştur",
+      "badgeText": "Rozet Metni",
+      "selectIcon": "Simge Seç",
+      "customTitle": "Özel Rozetler",
+      "allowSellers": "Satıcıların kullanmasına izin ver",
+      "preview": "Canlı Önizleme",
+      "editTitle": "Rozeti Düzenle"
     }
   },
   "vendor": {

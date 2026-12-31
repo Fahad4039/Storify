@@ -735,9 +735,12 @@ export function ProductMobileBottomBar() {
 
   const [stepIndex, setStepIndex] = useState(0);
   const [stepDir, setStepDir] = useState<1 | -1>(1);
+  const [specTimerResetKey, setSpecTimerResetKey] = useState(0);
   const userTouchedStepsRef = useRef(false);
   const stepResumeTimerRef = useRef<number | null>(null);
   const optionScrollRef = useRef<HTMLDivElement | null>(null);
+  const specCarouselRef = useRef<HTMLDivElement | null>(null);
+  const isProgrammaticScrollRef = useRef(false);
   const [optionOverflows, setOptionOverflows] = useState(false);
 
   // Back-in-stock swipe notify state (when product is out of stock)
@@ -746,14 +749,14 @@ export function ProductMobileBottomBar() {
   const [notifyEmail, setNotifyEmail] = useState("");
   const [notifySubmitting, setNotifySubmitting] = useState(false);
 
+  // 10-second rule: any touch or interaction resets the 10-second countdown back to 0.
   const pauseStepAutoCycle = useCallback(() => {
-    userTouchedStepsRef.current = true;
+    userTouchedStepsRef.current = false;
     if (stepResumeTimerRef.current !== null) {
       window.clearTimeout(stepResumeTimerRef.current);
+      stepResumeTimerRef.current = null;
     }
-    stepResumeTimerRef.current = window.setTimeout(() => {
-      userTouchedStepsRef.current = false;
-    }, 5500);
+    setSpecTimerResetKey((prev) => prev + 1);
   }, []);
 
   // Direct keyboard-editable quantity input state (always synced to product purchase state)
@@ -1019,67 +1022,23 @@ export function ProductMobileBottomBar() {
     : HEADER_GLASS_STYLE;
 
   const specRowRef = useRef<HTMLDivElement | null>(null);
-  const specSwipeStart = useRef<{ x: number; y: number } | null>(null);
-  const specDidSwipe = useRef(false);
-  const stepsLenRef = useRef(steps.length);
-  stepsLenRef.current = steps.length;
-  const goStepRef = useRef(goStep);
-  goStepRef.current = goStep;
-  const pauseStepRef = useRef(pauseStepAutoCycle);
-  pauseStepRef.current = pauseStepAutoCycle;
 
+  // Sync horizontal scroll container position when stepIndex changes programmatically
   useEffect(() => {
-    const el = specRowRef.current;
-    if (!el) return;
-
-    const onTouchStart = (e: TouchEvent) => {
-      pauseStepRef.current();
-      const t = e.touches[0];
-      if (stepsLenRef.current > 1 && t) {
-        specSwipeStart.current = { x: t.clientX, y: t.clientY };
-        specDidSwipe.current = false;
-      }
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      if (!specSwipeStart.current || stepsLenRef.current <= 1) return;
-      const t = e.touches[0];
-      if (!t) return;
-      const dx = t.clientX - specSwipeStart.current.x;
-      const dy = t.clientY - specSwipeStart.current.y;
-      // Horizontal overflow swipe: let inner options scroll naturally; once at either edge, swiping past moves to Next (+1) or Previous (-1)
-      if (Math.abs(dx) >= 34 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        const scroller = optionScrollRef.current;
-        const atRightEnd =
-          !scroller || scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 4;
-        const atLeftStart = !scroller || scroller.scrollLeft <= 4;
-        if (dx < 0 && atRightEnd) {
-          specDidSwipe.current = true;
-          goStepRef.current(1);
-          specSwipeStart.current = null;
-        } else if (dx > 0 && atLeftStart) {
-          specDidSwipe.current = true;
-          goStepRef.current(-1);
-          specSwipeStart.current = null;
-        }
-      }
-    };
-
-    const onTouchEnd = () => {
-      specSwipeStart.current = null;
-    };
-
-    el.addEventListener("touchstart", onTouchStart, { passive: true });
-    el.addEventListener("touchmove", onTouchMove, { passive: false });
-    el.addEventListener("touchend", onTouchEnd, { passive: true });
-    el.addEventListener("touchcancel", onTouchEnd, { passive: true });
-    return () => {
-      el.removeEventListener("touchstart", onTouchStart);
-      el.removeEventListener("touchmove", onTouchMove);
-      el.removeEventListener("touchend", onTouchEnd);
-      el.removeEventListener("touchcancel", onTouchEnd);
-    };
-  }, [activeStep?.id]);
+    const scroller = specCarouselRef.current;
+    if (!scroller || steps.length <= 1) return;
+    const width = scroller.clientWidth;
+    if (width <= 0) return;
+    const targetLeft = safeStepIndex * width;
+    if (Math.abs(scroller.scrollLeft - targetLeft) > 8) {
+      isProgrammaticScrollRef.current = true;
+      scroller.scrollTo({ left: targetLeft, behavior: reducedMotion ? "auto" : "smooth" });
+      const clearId = window.setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 420);
+      return () => window.clearTimeout(clearId);
+    }
+  }, [safeStepIndex, steps.length, reducedMotion]);
 
   const swipeLabel = preorderPurchase ? "Swipe to Pre-Order" : "Swipe to Buy Now";
 
@@ -1105,69 +1064,25 @@ export function ProductMobileBottomBar() {
     return () => ro?.disconnect();
   }, [safeStepIndex, steps.length]);
 
-  // Unified timer: if active option row overflows, smoothly auto-scroll horizontally first; then advance to next step.
-  // Pauses cleanly whenever the user clicks/touches, and resets automatically after idle.
+  // 10-second rule for Specification selection box:
+  // Waits 10 seconds then advances to the next specification step.
+  // Any touch, click, or horizontal scroll resets the 10-second timer back to 0.
   useEffect(() => {
-    if (reducedMotion || steps.length === 0) return;
+    if (reducedMotion || steps.length <= 1) return;
+    const timerId = window.setTimeout(() => {
+      if (
+        qtyInputFocusedRef.current ||
+        (typeof document !== "undefined" && document.visibilityState !== "visible")
+      ) {
+        setSpecTimerResetKey((prev) => prev + 1);
+        return;
+      }
+      setStepDir(1);
+      setStepIndex((prev) => (prev + 1) % steps.length);
+    }, 10_000);
 
-    let rafId: number | null = null;
-    let startDelayId: number | null = null;
-    let advanceTimerId: number | null = null;
-    let cancelled = false;
-
-    const scheduleNextStep = (delayMs: number) => {
-      if (steps.length <= 1) return;
-      advanceTimerId = window.setTimeout(() => {
-        if (cancelled) return;
-        if (userTouchedStepsRef.current || qtyInputFocusedRef.current || isInteracting) {
-          scheduleNextStep(2500);
-          return;
-        }
-        setStepDir(1);
-        setStepIndex((prev) => (prev + 1) % steps.length);
-      }, delayMs);
-    };
-
-    const el = optionScrollRef.current;
-    const maxScroll = el ? Math.max(0, el.scrollWidth - el.clientWidth) : 0;
-
-    if (activeStep?.kind === "option" && el && maxScroll > 8) {
-      // Wait 1.4s so user reads the start, then glide smoothly across all options, then advance step
-      startDelayId = window.setTimeout(() => {
-        if (cancelled || userTouchedStepsRef.current || isInteracting) {
-          scheduleNextStep(3800);
-          return;
-        }
-        const duration = Math.min(5200, Math.max(2000, maxScroll * 16));
-        const startTime = performance.now();
-        const tick = (now: number) => {
-          if (cancelled || userTouchedStepsRef.current || isInteracting) {
-            scheduleNextStep(3200);
-            return;
-          }
-          const t = Math.min(1, (now - startTime) / duration);
-          // Smooth easeInOutSine
-          const eased = -(Math.cos(Math.PI * t) - 1) / 2;
-          el.scrollLeft = eased * maxScroll;
-          if (t < 1) {
-            rafId = window.requestAnimationFrame(tick);
-          } else {
-            scheduleNextStep(1100);
-          }
-        };
-        rafId = window.requestAnimationFrame(tick);
-      }, 1400);
-    } else {
-      scheduleNextStep(3800);
-    }
-
-    return () => {
-      cancelled = true;
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      if (startDelayId !== null) window.clearTimeout(startDelayId);
-      if (advanceTimerId !== null) window.clearTimeout(advanceTimerId);
-    };
-  }, [reducedMotion, steps.length, safeStepIndex, activeStep?.kind, isInteracting]);
+    return () => window.clearTimeout(timerId);
+  }, [reducedMotion, steps.length, safeStepIndex, specTimerResetKey]);
 
   const submitStockNotify = useCallback(
     async (emailAddress: string) => {
@@ -1475,78 +1390,53 @@ export function ProductMobileBottomBar() {
         ref={inlineAnchorRef}
         className="flex w-full flex-col gap-1 xl:hidden"
       >
-        {/* Boxless Border-Free Color / Size / Attributes / Editable Quantity Selector (continuous vertical swipe: Up = previous/old, Down = next/new) */}
-        {activeStep ? (
+        {/* Horizontal Scroll-Snap Specification Selector (10s auto-advance, touch resets timer to 0, glowing pill borders) */}
+        {steps.length > 0 ? (
           <div
             ref={specRowRef}
-            onPointerDown={(e) => {
-              if (e.pointerType === "touch") return;
-              pauseStepAutoCycle();
-              if (steps.length > 1) {
-                specSwipeStart.current = { x: e.clientX, y: e.clientY };
-                specDidSwipe.current = false;
-              }
-            }}
-            onPointerMove={(e) => {
-              if (e.pointerType === "touch") return;
-              if (!specSwipeStart.current || steps.length <= 1) return;
-              const dx = e.clientX - specSwipeStart.current.x;
-              if (Math.abs(dx) >= 36) {
-                specDidSwipe.current = true;
-                goStep(dx < 0 ? 1 : -1);
-                specSwipeStart.current = null;
-              }
-            }}
-            onPointerUp={() => {
-              specSwipeStart.current = null;
-            }}
-            onPointerCancel={() => {
-              specSwipeStart.current = null;
-            }}
-            className="flex min-h-[38px] w-full touch-pan-x select-none items-center gap-1 border-0 bg-transparent px-0 py-0.5"
+            onTouchStart={pauseStepAutoCycle}
+            onPointerDown={pauseStepAutoCycle}
+            className="flex min-h-[42px] w-full select-none items-center border-0 bg-transparent px-0 py-0.5"
           >
-
-            <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={`${activeStep.kind}-${activeStep.name}`}
-                  initial={
-                    reducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, x: stepDir > 0 ? 22 : -22 }
-                  }
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={
-                    reducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, x: stepDir > 0 ? -22 : 22 }
-                  }
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex w-full min-w-0 items-center"
+            <div
+              ref={specCarouselRef}
+              onScroll={(e) => {
+                pauseStepAutoCycle();
+                if (isProgrammaticScrollRef.current || steps.length <= 1) return;
+                const el = e.currentTarget;
+                const width = el.clientWidth;
+                if (width <= 0) return;
+                const nextIdx = Math.round(el.scrollLeft / width);
+                if (nextIdx >= 0 && nextIdx < steps.length && nextIdx !== safeStepIndex) {
+                  setStepDir(nextIdx > safeStepIndex ? 1 : -1);
+                  setStepIndex(nextIdx);
+                }
+              }}
+              className="flex w-full min-w-0 snap-x snap-mandatory overflow-x-auto touch-pan-x scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {steps.map((step, sIdx) => (
+                <div
+                  key={`${step.kind}-${step.name}-${sIdx}`}
+                  className="flex w-full shrink-0 snap-center items-center justify-center px-1"
                 >
-                  {activeStep.kind === "option" ? (
+                  {step.kind === "option" ? (
                     <div
-                      ref={optionScrollRef}
+                      ref={sIdx === safeStepIndex ? optionScrollRef : undefined}
                       onTouchStart={pauseStepAutoCycle}
                       onScroll={pauseStepAutoCycle}
-                      className={cn(
-                        "flex min-w-0 flex-1 flex-nowrap items-center overflow-x-auto px-2 py-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-                        optionOverflows &&
-                          "[mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]",
-                      )}
+                      className="flex min-w-0 flex-1 flex-nowrap items-center overflow-x-auto px-1.5 py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     >
                       <div className="mx-auto flex w-max items-center gap-1.5">
                         <span className="shrink-0 pr-0.5 text-xs font-semibold text-muted-foreground">
-                          {activeStep.name}
+                          {step.name}
                         </span>
-                        {activeStep.values.map((val) => {
-                          const selected =
-                            selectedOptions[activeStep.index] === val.value;
-                          const isColor = isColorOptionName(activeStep.name);
+                        {step.values.map((val) => {
+                          const selected = selectedOptions[step.index] === val.value;
+                          const isColor = isColorOptionName(step.name);
                           const swatch = isColor
                             ? getSwatchColor(val.value, val.colorCode)
                             : null;
-                          const accent = liveAccentColor || "currentColor";
+                          const accent = liveAccentColor || "var(--primary)";
 
                           return (
                             <button
@@ -1554,10 +1444,7 @@ export function ProductMobileBottomBar() {
                               type="button"
                               onClick={() => {
                                 pauseStepAutoCycle();
-                                selectOptionValue(activeStep.index, val.value);
-                                if (steps.length > 1) {
-                                  window.setTimeout(() => goStep(1), 240);
-                                }
+                                selectOptionValue(step.index, val.value);
                               }}
                               style={
                                 selected
@@ -1565,21 +1452,24 @@ export function ProductMobileBottomBar() {
                                     ? {
                                         backgroundColor: `color-mix(in srgb, ${swatch} 22%, transparent)`,
                                         borderColor: swatch,
-                                        boxShadow: `0 0 0 1px ${swatch}, 0 0 10px -2px color-mix(in srgb, ${swatch} 55%, transparent)`,
+                                        boxShadow: `0 0 0 1px ${swatch}, 0 0 14px -2px color-mix(in srgb, ${swatch} 65%, transparent)`,
                                       }
                                     : {
                                         backgroundColor: `color-mix(in srgb, ${accent} 18%, transparent)`,
-                                        borderColor: `color-mix(in srgb, ${accent} 78%, transparent)`,
-                                        boxShadow: `0 0 0 1px color-mix(in srgb, ${accent} 55%, transparent)`,
+                                        borderColor: `color-mix(in srgb, ${accent} 82%, transparent)`,
+                                        boxShadow: `0 0 0 1px color-mix(in srgb, ${accent} 60%, transparent), 0 0 14px -3px color-mix(in srgb, ${accent} 55%, transparent)`,
                                         color: liveAccentColor || undefined,
                                       }
-                                  : undefined
+                                  : {
+                                      borderColor: `color-mix(in srgb, ${accent} 34%, transparent)`,
+                                      boxShadow: `0 0 10px -4px color-mix(in srgb, ${accent} 42%, transparent)`,
+                                    }
                               }
                               className={cn(
                                 "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95",
                                 selected
                                   ? "border shadow-xs"
-                                  : "border-border/25 bg-foreground/[0.06] text-foreground/85 hover:bg-foreground/10",
+                                  : "bg-foreground/[0.05] text-foreground/90 hover:bg-foreground/10",
                               )}
                             >
                               {isColor && swatch ? (
@@ -1588,30 +1478,33 @@ export function ProductMobileBottomBar() {
                                   style={{ backgroundColor: swatch }}
                                 />
                               ) : null}
-                              <span className="whitespace-nowrap">
-                                {val.value}
-                              </span>
+                              <span className="whitespace-nowrap">{val.value}</span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
                   ) : (
-                    <div className="flex flex-1 items-center justify-center gap-2">
+                    <div className="flex flex-1 items-center justify-center gap-2 py-0.5">
                       <span className="text-xs font-semibold text-muted-foreground">
-                        Qty
+                        {step.name}
                       </span>
-                      <div className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.08] p-1">
+                      <div
+                        style={{
+                          borderColor: `color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 38%, transparent)`,
+                          boxShadow: `0 0 10px -4px color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 42%, transparent)`,
+                        }}
+                        className="inline-flex h-8 items-center gap-1 rounded-full border bg-foreground/[0.05] px-1.5"
+                      >
                         <button
                           type="button"
-                          onClick={() =>
-                            setQuantity(
-                              Math.max(quantityMin, quantity - quantityStep),
-                            )
-                          }
+                          onClick={() => {
+                            pauseStepAutoCycle();
+                            setQuantity(Math.max(quantityMin, quantity - quantityStep));
+                          }}
                           disabled={quantity <= quantityMin}
+                          className="flex h-6 w-6 items-center justify-center rounded-full text-foreground/80 transition hover:bg-foreground/10 disabled:opacity-35"
                           aria-label="Decrease quantity"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-background/95 text-foreground transition active:scale-90 disabled:opacity-35"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
@@ -1619,14 +1512,18 @@ export function ProductMobileBottomBar() {
                           type="text"
                           inputMode="numeric"
                           pattern="[0-9]*"
-                          enterKeyHint="done"
-                          aria-label="Quantity"
                           value={qtyDraft}
-                          onFocus={(e) => {
+                          onFocus={() => {
                             qtyInputFocusedRef.current = true;
-                            e.currentTarget.select();
+                            pauseStepAutoCycle();
+                          }}
+                          onBlur={(e) => {
+                            qtyInputFocusedRef.current = false;
+                            commitQuantityValue(e.target.value);
+                            pauseStepAutoCycle();
                           }}
                           onChange={(e) => {
+                            pauseStepAutoCycle();
                             const digits = e.target.value.replace(/\D/g, "");
                             setQtyDraft(digits);
                             if (digits) {
@@ -1640,10 +1537,6 @@ export function ProductMobileBottomBar() {
                               }
                             }
                           }}
-                          onBlur={(e) => {
-                            qtyInputFocusedRef.current = false;
-                            commitQuantityValue(e.target.value);
-                          }}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
@@ -1652,29 +1545,27 @@ export function ProductMobileBottomBar() {
                               e.currentTarget.blur();
                             }
                           }}
-                          className="h-7 w-11 rounded-full border border-white/25 bg-white/15 text-center text-xs font-bold tabular-nums text-foreground backdrop-blur-md outline-none transition focus:border-white/45 focus:bg-white/25 focus:ring-1 focus:ring-white/35 dark:border-white/15 dark:bg-white/10 dark:focus:bg-white/18"
+                          className="h-6 w-10 bg-transparent text-center text-xs font-bold tabular-nums text-foreground outline-none"
+                          aria-label="Quantity"
                         />
                         <button
                           type="button"
-                          onClick={() =>
-                            setQuantity(
-                              Math.min(quantityMax, quantity + quantityStep),
-                            )
-                          }
+                          onClick={() => {
+                            pauseStepAutoCycle();
+                            setQuantity(Math.min(quantityMax, quantity + quantityStep));
+                          }}
                           disabled={quantity + quantityStep > quantityMax}
+                          className="flex h-6 w-6 items-center justify-center rounded-full text-foreground/80 transition hover:bg-foreground/10 disabled:opacity-35"
                           aria-label="Increase quantity"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-background/95 text-foreground transition active:scale-90 disabled:opacity-35"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
                   )}
-                </motion.div>
-              </AnimatePresence>
+                </div>
+              ))}
             </div>
-
-
           </div>
         ) : null}
 

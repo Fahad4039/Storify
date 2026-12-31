@@ -7,6 +7,7 @@ import { Product, ProductBadge } from "@/models";
 
 const BadgeUpdateSchema = z.object({
   name: z.string().trim().min(1).max(40).optional(),
+  icon: z.string().trim().max(40).optional(),
   color: z
     .string()
     .trim()
@@ -24,7 +25,8 @@ const BadgeUpdateSchema = z.object({
 
 /**
  * PATCH /api/product-badges/[id]
- * Admin-only: update a custom product badge and keep denormalized product cards in sync.
+ * Admin-only: update a product badge (including locked system badges' text, icon, and colors)
+ * and keep denormalized product cards in sync.
  */
 export const PATCH = withApi(
   async ({ request, params }) => {
@@ -47,13 +49,19 @@ export const PATCH = withApi(
       return errorResponse("Badge not found", 404);
     }
 
-    // Sync denormalized badge label/colors on products referencing this badge
-    if (data.name !== undefined || data.color !== undefined || data.textColor !== undefined) {
+    // Sync denormalized badge label/icon/colors on products referencing this badge
+    if (
+      data.name !== undefined ||
+      data.icon !== undefined ||
+      data.color !== undefined ||
+      data.textColor !== undefined
+    ) {
       await Product.updateMany(
         { "customBadges.badgeId": id },
         {
           $set: {
             "customBadges.$[elem].name": updated.name,
+            "customBadges.$[elem].icon": updated.icon || "",
             "customBadges.$[elem].color": updated.color,
             "customBadges.$[elem].textColor": updated.textColor,
           },
@@ -67,11 +75,14 @@ export const PATCH = withApi(
         _id: String(updated._id),
         name: updated.name,
         slug: updated.slug,
+        icon: updated.icon || "",
         color: updated.color,
         textColor: updated.textColor,
         isActive: updated.isActive,
         allowSellers: updated.allowSellers,
         displayOrder: updated.displayOrder,
+        isSystem: Boolean(updated.isSystem || updated.systemKey),
+        systemKey: updated.systemKey ?? null,
       },
     });
   },
@@ -81,6 +92,7 @@ export const PATCH = withApi(
 /**
  * DELETE /api/product-badges/[id]
  * Admin-only: delete a custom badge and remove it from products.
+ * Locked default system badges (Discount, Pre-order, Featured, Digital) cannot be removed.
  */
 export const DELETE = withApi(
   async ({ params }) => {
@@ -89,10 +101,15 @@ export const DELETE = withApi(
       return errorResponse("Invalid badge ID", 400);
     }
 
-    const deleted = await ProductBadge.findByIdAndDelete(id).lean();
-    if (!deleted) {
+    const existing = await ProductBadge.findById(id).lean();
+    if (!existing) {
       return errorResponse("Badge not found", 404);
     }
+    if (existing.isSystem || existing.systemKey) {
+      return errorResponse("Default system badges are locked and cannot be removed.", 400);
+    }
+
+    await ProductBadge.findByIdAndDelete(id);
 
     await Product.updateMany(
       { "customBadges.badgeId": id },

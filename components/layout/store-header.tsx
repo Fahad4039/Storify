@@ -131,6 +131,7 @@ import {
 } from "@/hooks/use-scroll-reveal";
 import { MobileHeaderBreadcrumb } from "@/components/layout/mobile-header-breadcrumb";
 import { MobileHeaderActionOrb } from "@/components/layout/mobile-header-action-orb";
+import { HeaderQuickHubSheet, type QuickHubTab } from "@/components/layout/header-quick-hub-sheet";
 import {
   deriveFallbackBreadcrumbs,
   useHeaderBreadcrumb,
@@ -555,6 +556,8 @@ function StoreHeaderBar({
   const mobileProductContextHeader =
     headerSettings?.mobile.productContextHeader ?? true;
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [quickHubOpen, setQuickHubOpen] = useState(false);
+  const [quickHubTab, setQuickHubTab] = useState<QuickHubTab>("notifications");
   const [mobileSearchQuery, setMobileSearchQuery] = useState("");
   useEffect(() => {
     setMobileSearchOpen(false);
@@ -2900,7 +2903,7 @@ function StoreHeaderBar({
                       vendorSlug={productHeaderContext?.vendorSlug}
                       vendorLogoUrl={productHeaderContext?.vendorLogo}
                       enableVendorCycle={isProductPage && mobileProductContextHeader}
-                      cycleIntervalMs={Math.min(mobileCycleIntervalMs, 5500)}
+                      cycleIntervalMs={10_000}
                       sizeClass={mobileBoxCircleSize}
                       surfaceStyle={mobileCapsuleBgStyle}
                       surfaceClassName={mobileGlassSurfaceClass}
@@ -2960,7 +2963,7 @@ function StoreHeaderBar({
                         websiteLogoUrl={currentLogoUrl}
                         websiteLogoAlt={headerLogoAlt || brandName}
                         headerVisible={mobileHeaderVisible}
-                        cycleIntervalMs={Math.min(mobileCycleIntervalMs, 4800)}
+                        cycleIntervalMs={10_000}
                       />
                     ) : (
                       <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2">
@@ -3034,6 +3037,16 @@ function StoreHeaderBar({
                     onOpenCart={() => setIsCartOpen(true)}
                     onOpenMenu={() => setIsOpen(true)}
                     onOpenSearch={() => setMobileSearchOpen((prev) => !prev)}
+                    onOpenNotifications={() => {
+                      setQuickHubTab("notifications");
+                      setQuickHubOpen(true);
+                    }}
+                    onOpenWishlist={() => {
+                      setQuickHubTab("wishlist");
+                      setQuickHubOpen(true);
+                    }}
+                    websiteLogoUrl={faviconUrl || currentLogoUrl}
+                    websiteLogoAlt={headerLogoAlt || brandName}
                     onShare={handleMobileShare}
                     onNavigate={(dest) => {
                       if (/^https?:\/\//i.test(dest)) {
@@ -3045,6 +3058,14 @@ function StoreHeaderBar({
                     locale={locale}
                   />
                 </div>
+
+                {/* Real-time Notifications & Wishlist Popup (opened ONLY from Header Box 3) */}
+                <HeaderQuickHubSheet
+                  open={quickHubOpen}
+                  onOpenChange={setQuickHubOpen}
+                  initialTab={quickHubTab}
+                  locale={locale}
+                />
 
                 {/* Centered Header Search Popup (opens directly under Box 2 instead of navigating to /products) */}
                 <MobileHeaderSearchPopup

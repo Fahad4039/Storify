@@ -4871,7 +4871,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Affiliate-uitbetalingen",
       "riderApplications": "Aanmeldingen",
-      "riderPayouts": "Uitbetalingen"
+      "riderPayouts": "Uitbetalingen",
+      "productBadges": "Productbadges"
     },
     "seoChecklist": {
       "title": "SEO-checklist",
@@ -8889,6 +8890,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Abonnees beheren"
+    },
+    "productBadges": {
+      "defaultTitle": "Standaardbadges (Vergrendeld)",
+      "locked": "Standaard · Niet verwijderbaar",
+      "createTitle": "Aangepaste badge maken",
+      "badgeText": "Badgetekst",
+      "selectIcon": "Pictogram kiezen",
+      "customTitle": "Aangepaste badges",
+      "allowSellers": "Verkopers toestaan",
+      "preview": "Live voorbeeld",
+      "editTitle": "Badge bewerken"
     }
   },
   "aiStudioHub": {

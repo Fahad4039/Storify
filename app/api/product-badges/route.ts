@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import * as z from "zod";
 import { withApi } from "@/lib/api/handler";
 import { validateBody } from "@/lib/api/validate";
@@ -7,6 +6,7 @@ import { ProductBadge } from "@/models";
 
 const BadgeCreateSchema = z.object({
   name: z.string().trim().min(1, "Badge name is required").max(40),
+  icon: z.string().trim().max(40).optional(),
   color: z
     .string()
     .trim()
@@ -22,6 +22,84 @@ const BadgeCreateSchema = z.object({
   displayOrder: z.number().int().min(0).max(9999).optional(),
 });
 
+const LOCKED_SYSTEM_BADGES = [
+  {
+    systemKey: "discount" as const,
+    name: "Discount",
+    slug: "discount",
+    icon: "Percent",
+    color: "#e11d48",
+    textColor: "#ffffff",
+    isActive: true,
+    allowSellers: true,
+    displayOrder: 0,
+    isSystem: true,
+  },
+  {
+    systemKey: "preorder" as const,
+    name: "Pre-order",
+    slug: "preorder",
+    icon: "CalendarClock",
+    color: "#2563eb",
+    textColor: "#ffffff",
+    isActive: true,
+    allowSellers: true,
+    displayOrder: 1,
+    isSystem: true,
+  },
+  {
+    systemKey: "featured" as const,
+    name: "Featured",
+    slug: "featured",
+    icon: "Award",
+    color: "#d97706",
+    textColor: "#ffffff",
+    isActive: true,
+    allowSellers: false,
+    displayOrder: 2,
+    isSystem: true,
+  },
+  {
+    systemKey: "digital" as const,
+    name: "Digital",
+    slug: "digital",
+    icon: "Download",
+    color: "#7c3aed",
+    textColor: "#ffffff",
+    isActive: true,
+    allowSellers: true,
+    displayOrder: 3,
+    isSystem: true,
+  },
+];
+
+async function ensureSystemBadges() {
+  await Promise.all(
+    LOCKED_SYSTEM_BADGES.map((def) =>
+      ProductBadge.findOneAndUpdate(
+        { $or: [{ systemKey: def.systemKey }, { slug: def.slug }] },
+        {
+          $setOnInsert: {
+            name: def.name,
+            slug: def.slug,
+            icon: def.icon,
+            color: def.color,
+            textColor: def.textColor,
+            isActive: def.isActive,
+            allowSellers: def.allowSellers,
+            displayOrder: def.displayOrder,
+          },
+          $set: {
+            isSystem: true,
+            systemKey: def.systemKey,
+          },
+        },
+        { upsert: true, new: true },
+      ).catch(() => null),
+    ),
+  );
+}
+
 function slugifyBadge(name: string): string {
   const base = name
     .toLowerCase()
@@ -33,12 +111,14 @@ function slugifyBadge(name: string): string {
 
 /**
  * GET /api/product-badges
- * - Admin/Staff: returns all badges (or only active if `?assignable=true`)
+ * - Admin/Staff: returns all badges (auto-seeds the 4 locked default system badges)
  * - Vendor/Seller: returns only active badges with `allowSellers: true`
  * - Public: returns active badges
  */
 export const GET = withApi(
   async ({ request, session }) => {
+    await ensureSystemBadges();
+
     const { searchParams } = new URL(request.url);
     const assignable = searchParams.get("assignable") === "true";
     const role = session?.user?.role;
@@ -56,7 +136,7 @@ export const GET = withApi(
     }
 
     const badges = await ProductBadge.find(filter)
-      .sort({ displayOrder: 1, createdAt: 1 })
+      .sort({ isSystem: -1, displayOrder: 1, createdAt: 1 })
       .lean();
 
     return successResponse({
@@ -64,11 +144,14 @@ export const GET = withApi(
         _id: String(b._id),
         name: b.name,
         slug: b.slug,
+        icon: b.icon || "",
         color: b.color || "#10b981",
         textColor: b.textColor || "#ffffff",
         isActive: Boolean(b.isActive),
         allowSellers: Boolean(b.allowSellers),
         displayOrder: Number(b.displayOrder ?? 0),
+        isSystem: Boolean(b.isSystem || b.systemKey),
+        systemKey: b.systemKey ?? null,
       })),
     });
   },
@@ -94,11 +177,14 @@ export const POST = withApi(
     const badge = await ProductBadge.create({
       name: data.name,
       slug,
+      icon: data.icon || "",
       color: data.color || "#10b981",
       textColor: data.textColor || "#ffffff",
       isActive: data.isActive ?? true,
       allowSellers: data.allowSellers ?? false,
-      displayOrder: data.displayOrder ?? 0,
+      displayOrder: data.displayOrder ?? 10,
+      isSystem: false,
+      systemKey: null,
     });
 
     return createdResponse({
@@ -106,11 +192,14 @@ export const POST = withApi(
         _id: String(badge._id),
         name: badge.name,
         slug: badge.slug,
+        icon: badge.icon || "",
         color: badge.color,
         textColor: badge.textColor,
         isActive: badge.isActive,
         allowSellers: badge.allowSellers,
         displayOrder: badge.displayOrder,
+        isSystem: false,
+        systemKey: null,
       },
     });
   },

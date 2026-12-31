@@ -23,6 +23,7 @@ import { useCurrency } from "@/providers/currency-provider";
 import { useCartActions } from "@/hooks/use-cart";
 import { AnimatePresence, motion } from "motion/react";
 import { useActiveVisibility } from "@/hooks/use-active-visibility";
+import { BadgeIcon } from "@/lib/products/badge-icons";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { useCompare } from "@/hooks/use-compare";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -382,7 +383,8 @@ function ProductCardMedia({
 interface CardCycleBadge {
   key: string;
   label: string;
-  kind: "discount" | "preorder" | "featured" | "outOfStock" | "custom";
+  kind: "discount" | "preorder" | "featured" | "digital" | "outOfStock" | "custom";
+  icon?: string;
   color?: string;
   textColor?: string;
 }
@@ -414,9 +416,11 @@ function CyclingCardBadges({ badges }: { badges: CardCycleBadge[] }) {
   if (active.kind === "discount") {
     return (
       <span
+        ref={badgeRef}
         key={active.key}
-        className="inline-flex items-center rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-store-sale-text shadow-sm ring-1 ring-black/5 transition-all duration-300 dark:bg-zinc-900/90 dark:font-bold dark:ring-white/15"
+        className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-store-sale-text shadow-sm ring-1 ring-black/5 transition-all duration-300 dark:bg-zinc-900/90 dark:font-bold dark:ring-white/15"
       >
+        <BadgeIcon name={active.icon} fallback="Percent" className="h-3 w-3 shrink-0" />
         <TypingBadgeText text={active.label} />
       </span>
     );
@@ -425,8 +429,9 @@ function CyclingCardBadges({ badges }: { badges: CardCycleBadge[] }) {
   if (active.kind === "outOfStock") {
     return (
       <span
+        ref={badgeRef}
         key={active.key}
-        className="inline-flex items-center rounded-full bg-black px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-all duration-300"
+        className="inline-flex items-center gap-1 rounded-full bg-black px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-all duration-300"
       >
         <TypingBadgeText text={active.label} />
       </span>
@@ -436,9 +441,11 @@ function CyclingCardBadges({ badges }: { badges: CardCycleBadge[] }) {
   if (active.kind === "preorder") {
     return (
       <span
+        ref={badgeRef}
         key={active.key}
-        className="inline-flex items-center rounded-full bg-status-info px-2.5 py-1 text-xs font-medium text-status-on-info shadow-sm transition-all duration-300"
+        className="inline-flex items-center gap-1 rounded-full bg-status-info px-2.5 py-1 text-xs font-medium text-status-on-info shadow-sm transition-all duration-300"
       >
+        <BadgeIcon name={active.icon} fallback="CalendarClock" className="h-3 w-3 shrink-0" />
         <TypingBadgeText text={active.label} />
       </span>
     );
@@ -447,24 +454,41 @@ function CyclingCardBadges({ badges }: { badges: CardCycleBadge[] }) {
   if (active.kind === "featured") {
     return (
       <span
+        ref={badgeRef}
         key={active.key}
-        className="inline-flex items-center rounded-full bg-highlight px-2.5 py-1 text-xs font-medium text-highlight-foreground shadow-sm transition-all duration-300"
+        className="inline-flex items-center gap-1 rounded-full bg-highlight px-2.5 py-1 text-xs font-medium text-highlight-foreground shadow-sm transition-all duration-300"
       >
+        <BadgeIcon name={active.icon} fallback="Award" className="h-3 w-3 shrink-0" />
         <TypingBadgeText text={active.label} />
       </span>
     );
   }
 
-  // Custom Badges — solid real badge color and box (no dot, no transparent glass)
+  if (active.kind === "digital") {
+    return (
+      <span
+        ref={badgeRef}
+        key={active.key}
+        className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-1 text-xs font-medium text-white shadow-sm transition-all duration-300"
+      >
+        <BadgeIcon name={active.icon} fallback="Download" className="h-3 w-3 shrink-0" />
+        <TypingBadgeText text={active.label} />
+      </span>
+    );
+  }
+
+  // Custom Badges — solid real badge color and box with icon
   return (
     <span
+      ref={badgeRef}
       key={active.key}
       style={{
         backgroundColor: active.color || "var(--primary)",
         color: active.textColor || "#ffffff",
       }}
-      className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium shadow-sm transition-all duration-300"
+      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium shadow-sm transition-all duration-300"
     >
+      <BadgeIcon name={active.icon} className="h-3 w-3 shrink-0" />
       <TypingBadgeText text={active.label} />
     </span>
   );
@@ -512,8 +536,8 @@ function RotatingCardMeta({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          className="truncate px-0.5 text-xs leading-snug text-muted-foreground sm:text-[13px]"
-          style={style}
+          className="truncate px-0.5 text-xs leading-snug text-black/80 dark:text-white/80 sm:text-[13px]"
+          style={style ? { ...style, color: undefined } : undefined}
         >
           {current}
         </motion.p>
@@ -1104,6 +1128,14 @@ export const ModernProductCard = memo(function ModernProductCard({
                   kind: "featured",
                 });
               }
+              if ((product as { productFormat?: string }).productFormat === "digital") {
+                cycleList.push({
+                  key: "digital",
+                  label: t.has("product.digital") ? t("product.digital") : "Digital",
+                  kind: "digital",
+                  icon: "Download",
+                });
+              }
               if (Array.isArray(product.customBadges)) {
                 for (const cb of product.customBadges) {
                   if (cb?.name) {
@@ -1111,6 +1143,7 @@ export const ModernProductCard = memo(function ModernProductCard({
                       key: `custom-${cb.badgeId || cb.name}`,
                       label: cb.name,
                       kind: "custom",
+                      icon: cb.icon,
                       color: cb.color,
                       textColor: cb.textColor,
                     });
@@ -1285,8 +1318,8 @@ export const ModernProductCard = memo(function ModernProductCard({
                 useful distinguishing text without making the card overly
                 tall. */}
             <h3
-              className="line-clamp-2 text-[13px] font-semibold leading-tight text-foreground transition-colors group-hover:text-primary group-focus-within:text-primary sm:text-sm"
-              style={cardTypographyCss(typography.product)}
+              className="line-clamp-2 text-[13px] font-semibold leading-tight text-black dark:text-white transition-colors sm:text-sm"
+              style={{ ...cardTypographyCss(typography.product), color: undefined }}
             >
               {product.name}
             </h3>
@@ -1325,13 +1358,8 @@ export const ModernProductCard = memo(function ModernProductCard({
           >
             <div className="flex min-w-0 flex-nowrap items-baseline gap-x-1.5 overflow-hidden">
               <span
-                className={cn(
-                  "shrink-0 whitespace-nowrap text-[clamp(11px,3.1vw,14px)] font-bold leading-none tabular-nums",
-                  hasDiscount && cardStyle.pricePill
-                    ? "inline-flex items-center rounded-[6px] border border-store-sale px-1.5 py-0.5 font-semibold text-store-sale-text sm:border-2 sm:px-2"
-                    : "text-foreground",
-                )}
-                style={cardTypographyCss(typography.price)}
+                className="shrink-0 whitespace-nowrap text-[clamp(11px,3.1vw,14px)] font-bold leading-none text-black dark:text-white tabular-nums"
+                style={{ ...cardTypographyCss(typography.price), color: undefined }}
               >
                 {priceLabel}
               </span>

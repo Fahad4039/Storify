@@ -5160,7 +5160,8 @@
       "affiliates": "Affiliates",
       "affiliatePayouts": "Izinkokhelo zamaphathina",
       "riderApplications": "Izicelo",
-      "riderPayouts": "Izinkokhelo"
+      "riderPayouts": "Izinkokhelo",
+      "productBadges": "Amabheji Emikhiqizo"
     },
     "seoChecklist": {
       "title": "Uhlu lokuhlola i-SEO",
@@ -9209,6 +9210,17 @@
     },
     "blogSubscribersPage": {
       "manage": "Phatha ababhalisile"
+    },
+    "productBadges": {
+      "defaultTitle": "Amabheji Okuzenzakalelayo (Avaliwe)",
+      "locked": "Okuzenzakalelayo · Akususwa",
+      "createTitle": "Dala Ibheji Eyangokwezifiso",
+      "badgeText": "Umbhalo Webheji",
+      "selectIcon": "Khetha Isithonjana",
+      "customTitle": "Amabheji Angokwezifiso",
+      "allowSellers": "Vumela abathengisi",
+      "preview": "Ukubuka Kuqala",
+      "editTitle": "Hlela Ibheji"
     }
   },
   "vendor": {

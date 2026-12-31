@@ -5,6 +5,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, use
 import { ArrowUpRight, Heart, Star } from "lucide-react";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { useActiveVisibility } from "@/hooks/use-active-visibility";
+import { BadgeIcon } from "@/lib/products/badge-icons";
 import { toast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
 import {
@@ -33,7 +34,7 @@ interface ProductFanCarouselProps {
   reviewCount?: number;
   ratingColor?: string;
   /** Cycling hanging ribbon badges (discount, Featured, Pre-Order, custom badges). */
-  ribbonBadges?: Array<{ label: string; color?: string; textColor?: string }>;
+  ribbonBadges?: Array<{ label: string; icon?: string; color?: string; textColor?: string }>;
   /** Public live preview URL for digital products (cycles with Reviews pill every 10s). */
   livePreviewUrl?: string;
   /** Shows an Out of Stock badge directly on the carousel gallery when false. */
@@ -51,7 +52,7 @@ function HangingDiscountTag({
   reducedMotion,
   boundsRef,
 }: {
-  badges: Array<{ label: string; color?: string; textColor?: string }>;
+  badges: Array<{ label: string; icon?: string; color?: string; textColor?: string }>;
   active: boolean;
   reducedMotion: boolean;
   boundsRef: RefObject<HTMLDivElement | null>;
@@ -171,8 +172,9 @@ function HangingDiscountTag({
         }}
         className="pointer-events-auto relative flex cursor-grab touch-none select-none items-center justify-center rounded-xl rounded-tl-md border-0 bg-store-sale px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.22)] active:cursor-grabbing"
       >
-        <span className="min-w-[54px] text-center whitespace-nowrap tabular-nums">
-          {fullText.slice(0, Math.max(1, typedLen))}
+        <span className="inline-flex min-w-[54px] items-center justify-center gap-1 text-center whitespace-nowrap tabular-nums">
+          <BadgeIcon name={currentBadge?.icon} className="h-3 w-3 shrink-0" />
+          <span>{fullText.slice(0, Math.max(1, typedLen))}</span>
         </span>
       </motion.div>
     </div>
