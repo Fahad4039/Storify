@@ -137,6 +137,156 @@ interface ModernProductCardProps {
 const CARD_IMAGE_SIZES_BELOW_LG = "(max-width: 640px) 46vw, (max-width: 1024px) 32vw";
 const CARD_IMAGE_SIZES = `${CARD_IMAGE_SIZES_BELOW_LG}, 25vw`;
 
+function getPreorderRemaining(preorder?: ProductPreorder) {
+  const limit = Number(preorder?.limit || 0);
+  if (!Number.isFinite(limit) || limit <= 0) return Number.POSITIVE_INFINITY;
+  return Math.max(0, limit - Number(preorder?.reservedQuantity || 0));
+}
+
+/**
+ * `now` is the render's clock (useRenderNow), so a cached page hydrates to
+ * the answer its HTML was drawn with.
+ */
+function isPreorderOpen(preorder: ProductPreorder | undefined, now: number) {
+  if (!preorder?.enabled) return false;
+  const releaseDate = preorder.releaseDate
+    ? new Date(preorder.releaseDate)
+    : null;
+
+  if (
+    preorder.autoConvert !== false &&
+    releaseDate &&
+    !Number.isNaN(releaseDate.getTime()) &&
+    releaseDate.getTime() < now
+  ) {
+    return false;
+  }
+
+  return getPreorderRemaining(preorder) > 0;
+}
+
+/**
+ * The pre-order a purchase of this product (or one of its variants) would
+ * actually be — the checkout's own rule (`resolvePurchaseType`): the
+ * variant's settings when it has its own, else the product's, and only while
+ * the window is open AND the item cannot be sold from stock (or is pre-order
+ * only). An open pre-order alone put "Pre-order · Ships Oct 1" on a card
+ * whose 50 units in stock were then sold, and shipped, as a normal order.
+ */
+function getPrimaryPreorder(product: ModernProduct, now: number) {
+  const sellsAsPreorder = (
+    settings: ProductPreorder | undefined,
+    stock: number | undefined,
+  ) =>
+    isPreorderOpen(settings, now) &&
+    (Boolean(settings?.preorderOnly) ||
+      getPurchasableQuantity(product, stock ?? product.stock) <= 0);
+  const variants = product.variants || [];
+  if (variants.length === 0) {
+    return sellsAsPreorder(product.preorder, product.stock)
+      ? product.preorder
+      : undefined;
+  }
+  for (const variant of variants) {
+    const settings = variant.preorder?.enabled ? variant.preorder : product.preorder;
+    if (sellsAsPreorder(settings, variant.stock)) return settings;
+  }
+  return undefined;
+}
+
+/**
+ * In the page's language, not the browser's (which the server cannot know:
+ * the two disagreeing is a hydration mismatch), and against the render's
+ * clock for the same reason.
+ */
+function formatPreorderDate(
+  value: ProductPreorder["releaseDate"] | undefined,
+  locale: Locale,
+  now: number,
+) {
+  return formatPreorderReleaseDate(value, { year: "auto", locale, now });
+}
+
+function getPreorderReserveLabel(preorder?: ProductPreorder) {
+  const limit = Number(preorder?.limit || 0);
+  if (!Number.isFinite(limit) || limit <= 0) return "";
+  const reserved = Math.max(0, Number(preorder?.reservedQuantity || 0));
+  const remaining = Math.max(0, limit - reserved);
+  return `${remaining} left`;
+}
+
+// The 3D viewer, for the few products whose card shows a model: its code
+// loads in the browser when such a card renders, rather than with every
+// storefront page, which the card is part of. The placeholder is its own
+// Suspense boundary, so a card drawn in the browser — a shelf tab, the next
+// page of a grid — never blanks the section while the code arrives.
+//
+// The import sits in a loader of its own on purpose. Written inside
+// `dynamic()`, Next lists it for the server to preload with the page, and
+// Turbopack writes a chunk into that list that it never builds
+// (https://github.com/vercel/next.js/issues/99149): the account wishlist page
+// asked for a missing file on every visit. Without the list there is no
+// preload to go wrong. `ssr: false` because <model-viewer> draws nothing until
+// the browser has loaded its library anyway. `pnpm check:chunks` after any
+// change here (see product-details-lazy.tsx).
+function loadModelViewer() {
+  return import("@/components/ui/model-viewer").then((module) => module.ModelViewer);
+}
+const ModelViewer = dynamic(loadModelViewer, {
+  loading: () => <div className="h-full w-full bg-muted" aria-hidden />,
+  ssr: false,
+});
+
+
+function RotatingCardMeta({
+  items,
+  style,
+}: {
+  items: string[];
+  style?: CSSProperties;
+}) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const isActive = useActiveVisibility(rowRef, items.length > 1);
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [items.join("|")]);
+
+  useEffect(() => {
+    if (items.length <= 1 || !isActive) return;
+    const id = window.setInterval(() => {
+      setIndex((prev) => (prev + 1) % items.length);
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [items.length, isActive]);
+
+  if (items.length === 0) return null;
+  const current = items[index % items.length] ?? items[0];
+
+  return (
+    <div
+      ref={rowRef}
+      className="relative h-[18px] overflow-hidden select-none py-0.5"
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p
+          key={`${index}-${current}`}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="truncate px-0.5 text-xs leading-snug text-muted-foreground sm:text-[13px]"
+          style={style}
+        >
+          {current}
+        </motion.p>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+
 function ProductCardMedia({
   media,
   productName,
