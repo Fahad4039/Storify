@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Onest Numbers";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/storefront/onest-latin.woff2) format("woff2");
+  unicode-range: U+0030-0039;
+}
 /* Storefront font catalog — generated from the Google Fonts CSS API, files
    self-hosted under /public/fonts/storefront (SIL OFL, see OFL-*.txt there).
    Declaring every face here costs nothing until a rule USES the family: the

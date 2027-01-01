@@ -6,12 +6,14 @@ import { Store } from "lucide-react";
 import Link from "@/components/language/link";
 import { AppImage } from "@/components/ui/app-image";
 import { cn } from "@/lib/utils";
+import { useActiveVisibility } from "@/hooks/use-active-visibility";
 
 interface MobileHeaderLogoOrbProps {
   locale: string;
   brandName: string;
   mainLogoUrl: string;
   mainLogoAlt: string;
+  websiteIconUrl?: string;
   vendorName?: string;
   vendorSlug?: string;
   vendorLogoUrl?: string;
@@ -29,26 +31,45 @@ interface LogoSlide {
   href: string;
   label: string;
   logoUrl?: string;
-  isVendor?: boolean;
+  kind: "site-logo" | "vendor-logo" | "site-icon";
 }
 
+const SLIDE_VARIANTS = {
+  enter: (dir: number) => ({
+    opacity: 0,
+    y: dir > 0 ? 15 : -15,
+    scale: 0.82,
+  }),
+  center: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    y: dir > 0 ? -15 : 15,
+    scale: 0.82,
+  }),
+};
+
 /**
- * Box 1 of the 3-box floating mobile header (v3.2.6):
- * - On Home & normal pages: displays the Main Website Logo (links to Home).
- * - On Product Pages (when a vendor/store logo exists): smoothly cycles up/down
- *   between the Main Website Logo and the Vendor/Store Logo (just like Box 3),
- *   with swipe up/down support to toggle immediately.
+ * Box 1 of the 3-box floating mobile header (v1.0.0):
+ * - Cycles through Genuine Website Logo -> Vendor/Store Logo -> Website Icon
+ *   on its own independent 10-second no-touch timer.
+ * - Touching or swiping Box 1 resets ONLY Box 1's timer (never affects Box 2 or Box 3).
+ * - True directional up/down animation remembers exit/enter direction cleanly.
  */
 export function MobileHeaderLogoOrb({
   locale,
   brandName,
   mainLogoUrl,
   mainLogoAlt,
+  websiteIconUrl,
   vendorName,
   vendorSlug,
   vendorLogoUrl,
   enableVendorCycle = false,
-  cycleIntervalMs = 5500,
+  cycleIntervalMs = 10_000,
   sizeClass,
   surfaceStyle,
   surfaceClassName,
@@ -56,18 +77,22 @@ export function MobileHeaderLogoOrb({
   bgOpacity,
 }: MobileHeaderLogoOrbProps) {
   const reducedMotion = Boolean(useReducedMotion());
+  const orbRef = useRef<HTMLAnchorElement | null>(null);
+  const isScreenActive = useActiveVisibility(orbRef);
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const pointerStartY = useRef<number | null>(null);
+  const [timerResetTick, setTimerResetTick] = useState(0);
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const didSwipe = useRef(false);
 
   const slides: LogoSlide[] = useMemo(() => {
     const list: LogoSlide[] = [
       {
-        key: "main-logo",
+        key: "site-logo",
         href: `/${locale}`,
         label: brandName,
-        logoUrl: mainLogoUrl || undefined,
+        logoUrl: mainLogoUrl || websiteIconUrl || undefined,
+        kind: "site-logo",
       },
     ];
     if (enableVendorCycle && vendorLogoUrl) {
@@ -78,11 +103,20 @@ export function MobileHeaderLogoOrb({
           : `/${locale}`,
         label: vendorName || brandName,
         logoUrl: vendorLogoUrl,
-        isVendor: true,
+        kind: "vendor-logo",
+      });
+    }
+    if (websiteIconUrl && websiteIconUrl !== mainLogoUrl) {
+      list.push({
+        key: "site-icon",
+        href: `/${locale}`,
+        label: brandName,
+        logoUrl: websiteIconUrl,
+        kind: "site-icon",
       });
     }
     return list;
-  }, [brandName, enableVendorCycle, locale, mainLogoUrl, vendorLogoUrl, vendorName, vendorSlug]);
+  }, [brandName, enableVendorCycle, locale, mainLogoUrl, websiteIconUrl, vendorLogoUrl, vendorName, vendorSlug]);
 
   const signature = slides.map((s) => s.key).join("|");
 
@@ -91,46 +125,53 @@ export function MobileHeaderLogoOrb({
     setDirection(1);
   }, [signature]);
 
+  // Independent 10-second no-touch timer for Box 1 only
   useEffect(() => {
-    if (slides.length <= 1) return;
-    const ms = Math.min(15000, Math.max(2800, Math.round(cycleIntervalMs || 5500)));
-    const id = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
+    if (!isScreenActive || slides.length <= 1) return;
+    const ms = Math.max(10_000, Math.round(cycleIntervalMs || 10_000));
+    const id = window.setTimeout(() => {
       setDirection(1);
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, ms);
-    return () => window.clearInterval(id);
-  }, [slides.length, cycleIntervalMs, signature]);
+    return () => window.clearTimeout(id);
+  }, [isScreenActive, slides.length, cycleIntervalMs, activeIndex, timerResetTick, signature]);
 
   const stepLogo = (dir: 1 | -1) => {
     if (slides.length <= 1) return;
     setDirection(dir);
     setActiveIndex((prev) => (prev + dir + slides.length) % slides.length);
+    setTimerResetTick((t) => t + 1);
   };
 
   const handlePointerDown = (e: PointerEvent<HTMLAnchorElement>) => {
+    setTimerResetTick((t) => t + 1);
     if (slides.length <= 1) return;
-    pointerStartY.current = e.clientY;
+    pointerStart.current = { x: e.clientX, y: e.clientY };
     didSwipe.current = false;
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLAnchorElement>) => {
-    if (pointerStartY.current === null || didSwipe.current) return;
-    const deltaY = e.clientY - pointerStartY.current;
-    if (Math.abs(deltaY) >= 16) {
+    if (!pointerStart.current || didSwipe.current) return;
+    const dx = e.clientX - pointerStart.current.x;
+    const dy = e.clientY - pointerStart.current.y;
+    if (Math.abs(dy) >= 16 && Math.abs(dy) >= Math.abs(dx)) {
       didSwipe.current = true;
-      stepLogo(deltaY < 0 ? 1 : -1);
+      stepLogo(dy < 0 ? 1 : -1);
+    } else if (Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy)) {
+      didSwipe.current = true;
+      stepLogo(dx < 0 ? 1 : -1);
     }
   };
 
   const handlePointerUp = () => {
-    pointerStartY.current = null;
+    pointerStart.current = null;
   };
 
   const current = slides[activeIndex % slides.length] ?? slides[0];
 
   return (
     <Link
+      ref={orbRef}
       href={current.href}
       aria-label={current.label}
       onPointerDown={handlePointerDown}
@@ -148,33 +189,30 @@ export function MobileHeaderLogoOrb({
         "relative isolate inline-flex shrink-0 touch-none select-none items-center justify-center overflow-hidden rounded-full text-foreground active:scale-95 transition-transform",
         sizeClass,
         surfaceClassName,
-        (glassy || bgOpacity < 100) && "backdrop-blur-xl",
+        (glassy || bgOpacity < 100) && "backdrop-blur-2xl backdrop-saturate-150",
       )}
     >
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait" initial={false} custom={direction}>
         <motion.span
           key={current.key}
-          initial={
-            reducedMotion
-              ? false
-              : { opacity: 0, y: direction > 0 ? 12 : -12, scale: 0.78 }
-          }
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={
-            reducedMotion
-              ? { opacity: 0 }
-              : { opacity: 0, y: direction > 0 ? -12 : 12, scale: 0.78 }
-          }
-          transition={{ type: "spring", stiffness: 440, damping: 30 }}
+          custom={direction}
+          variants={reducedMotion ? undefined : SLIDE_VARIANTS}
+          initial={reducedMotion ? false : "enter"}
+          animate="center"
+          exit={reducedMotion ? { opacity: 0 } : "exit"}
+          transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
           className="inline-flex items-center justify-center"
         >
           {current.logoUrl ? (
             <AppImage
               src={current.logoUrl}
-              alt={current.isVendor ? current.label : mainLogoAlt || brandName || "Logo"}
+              alt={current.kind === "vendor-logo" ? current.label : mainLogoAlt || brandName || "Logo"}
               className={cn(
-                "h-7 w-7",
-                current.isVendor ? "rounded-full object-cover" : "object-contain",
+                current.kind === "vendor-logo"
+                  ? "h-8 w-8 rounded-full object-cover"
+                  : current.kind === "site-icon"
+                    ? "h-7 w-7 rounded-full object-contain"
+                    : "h-7 w-7 object-contain",
               )}
               width={32}
               height={32}

@@ -59,5 +59,5 @@ export function fontFamilyStack(id: unknown): string | undefined {
   const face = getFontFace(id);
   if (!face) return undefined;
   const fallback = face.category === "sans" ? SANS_FALLBACK : SERIF_FALLBACK;
-  return `"${face.family}", ${fallback}`;
+  return `"Onest Numbers", "Plus Jakarta Sans", "${face.family}", ${fallback}`;
 }

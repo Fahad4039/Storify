@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useApplyOnChange } from "@/hooks/use-apply-on-change";
 import { useHydrated } from "@/hooks/use-client-value";
@@ -65,6 +65,10 @@ interface FilterGroupProps {
   activeCount?: number;
   /** Open on a first visit, before any stored preference exists. */
   defaultOpen?: boolean;
+  /** Controlled open state (for single-open accordion behavior). */
+  open?: boolean;
+  /** Controlled toggle callback. */
+  onToggle?: () => void;
   children: ReactNode;
   className?: string;
 }
@@ -87,21 +91,24 @@ export function FilterGroup({
   id,
   title,
   activeCount = 0,
-  defaultOpen = true,
+  defaultOpen = false,
+  open: controlledOpen,
+  onToggle,
   children,
   className,
 }: FilterGroupProps) {
   const contentId = useId();
-  const [open, setOpen] = useState(defaultOpen);
-  // Transitions stay off until the stored state has been applied, so a group
-  // remembered as collapsed does not animate itself shut on every page load.
+  const isControlled = typeof controlledOpen === "boolean";
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  // Transitions stay off until mounted so initial render never flashes.
   const [animated, setAnimated] = useState(false);
 
-  // The remembered state is only readable in the browser; applying it during
-  // hydration would disagree with the server's markup.
   const hydrated = useHydrated();
-  useApplyOnChange([id, hydrated], () => {
-    if (hydrated) setOpen(!readCollapsed().has(id));
+  useApplyOnChange([id, hydrated, isControlled], () => {
+    if (!isControlled && hydrated && defaultOpen) {
+      setUncontrolledOpen(!readCollapsed().has(id));
+    }
   });
 
   useEffect(() => {
@@ -110,10 +117,14 @@ export function FilterGroup({
   }, [id]);
 
   const toggle = useCallback(() => {
-    const next = !open;
-    setOpen(next);
+    if (onToggle) {
+      onToggle();
+      return;
+    }
+    const next = !uncontrolledOpen;
+    setUncontrolledOpen(next);
     writeCollapsed(id, !next);
-  }, [id, open]);
+  }, [id, onToggle, uncontrolledOpen]);
 
   return (
     <div className={cn("py-4 first:pt-0 last:pb-0", className)}>
@@ -134,13 +145,15 @@ export function FilterGroup({
             </span>
           ) : null}
         </span>
-        <ChevronDown
+        <span
           aria-hidden="true"
           className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform duration-300 group-hover/filter:text-foreground",
-            !open && "-rotate-90",
+            "inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border/60 bg-muted/40 text-muted-foreground transition-colors duration-200 group-hover/filter:border-foreground/30 group-hover/filter:text-foreground",
+            open && "border-primary/40 bg-primary/10 text-primary",
           )}
-        />
+        >
+          {open ? <Minus className="size-3.5" /> : <Plus className="size-3.5" />}
+        </span>
       </button>
 
       <div

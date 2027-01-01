@@ -124,6 +124,11 @@ export function ProductFilters({
   currentPickupNearby,
 }: ProductFiltersProps) {
   const t = useTranslations();
+  // v1.0.0: All filter groups start closed; opening one closes the others.
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null);
+  const toggleGroup = useCallback((groupId: string) => {
+    setOpenGroupId((prev) => (prev === groupId ? null : groupId));
+  }, []);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -331,6 +336,8 @@ export function ProductFilters({
       {showLocation ? (
         <FilterGroup
           id="location"
+          open={openGroupId === "location"}
+          onToggle={() => toggleGroup("location")}
           title={t("location.title")}
           activeCount={hasLocationValue ? 1 : 0}
         >
@@ -349,6 +356,8 @@ export function ProductFilters({
       {showPickupFacet && hasCoordinates ? (
         <FilterGroup
           id="availability"
+          open={openGroupId === "availability"}
+          onToggle={() => toggleGroup("availability")}
           title={availabilityLabel}
           activeCount={pickupNearby ? 1 : 0}
         >
@@ -365,6 +374,8 @@ export function ProductFilters({
       {showPriceFilter ? (
         <FilterGroup
           id="price"
+          open={openGroupId === "price"}
+          onToggle={() => toggleGroup("price")}
           title={t("common.price")}
           activeCount={priceActive ? 1 : 0}
         >
@@ -428,6 +439,8 @@ export function ProductFilters({
       {showCategories ? (
         <FilterGroup
           id="categories"
+          open={openGroupId === "categories"}
+          onToggle={() => toggleGroup("categories")}
           title={t("common.categories")}
           activeCount={selectedCategories.length}
         >
@@ -463,6 +476,8 @@ export function ProductFilters({
       {showCollections ? (
         <FilterGroup
           id="collections"
+          open={openGroupId === "collections"}
+          onToggle={() => toggleGroup("collections")}
           title={t("nav.collections")}
           activeCount={selectedCollections.length}
         >
@@ -496,7 +511,9 @@ export function ProductFilters({
 
       {/* Sort By */}
       {showSort ? (
-        <FilterGroup id="sort" title={t("product.sortBy")}>
+        <FilterGroup id="sort"
+          open={openGroupId === "sort"}
+          onToggle={() => toggleGroup("sort")} title={t("product.sortBy")}>
           <RadioGroup value={visibleSort} onValueChange={handleSortChange}>
             <label className="flex items-center gap-2.5 cursor-pointer">
               <RadioGroupItem value="popular" />

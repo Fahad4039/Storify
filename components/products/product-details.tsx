@@ -813,7 +813,7 @@ export async function ProductDetails({
             </div>
           </div>
 
-          <section className="pb-6 pt-1 lg:py-6">
+          <section className="pb-2 pt-1 lg:py-4">
             {vis.sectionTabs ? (
               <ProductIsland island="tabs" sectionTargets={sectionTargets} />
             ) : null}

@@ -32,7 +32,7 @@ export const productReviews: SectionDefinition = {
     return (
       <section
         id="reviews"
-        className="container mx-auto mt-12 scroll-mt-[calc(var(--storefront-header-height,4rem)+5rem)] px-4"
+        className="container mx-auto mt-3 scroll-mt-[calc(var(--storefront-header-height,4rem)+5rem)] px-4"
       >
         {/* The thread's chunk loads on a soft navigation: its skeleton,
             drawn here so its code is not in every page's first load. */}
@@ -46,7 +46,7 @@ export const productReviews: SectionDefinition = {
   // section's frame — what the product page's loading frame draws for the
   // thread when it is not hidden.
   Skeleton: () => (
-    <section className="container mx-auto mt-12 px-4" aria-hidden>
+    <section className="container mx-auto mt-3 px-4" aria-hidden>
       <ReviewsSkeleton />
     </section>
   ),

@@ -1,584 +1,914 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
+  BadgeCheck,
   CheckCheck,
   Loader2,
   MessageCircle,
-  Send,
+  Package,
+  Plus,
+  Search,
   Store,
+  UserCheck,
+  UserPlus,
+  X,
 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
-  SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/use-auth";
-import { useRouter } from "@/hooks/use-locale-navigation";
-import { toast } from "@/components/ui/toast-notification";
+import { AppImage } from "@/components/ui/app-image";
+import { useAppSettings } from "@/providers/app-settings-provider";
+import { useCurrency } from "@/providers/currency-provider";
 import { cn } from "@/lib/utils";
 
-interface ConversationListItem {
-  id: string;
-  _id?: string;
-  subject?: string;
-  storeName?: string;
+interface ProductChatContext {
+  id?: string;
+  name?: string;
+  vendorId?: string;
   vendorName?: string;
-  participantName?: string;
-  lastMessagePreview?: string;
-  lastMessageAt?: string;
-  unreadCount?: number;
+  vendorSlug?: string;
+  vendorLogo?: string;
+  vendorVerified?: boolean;
+  variantId?: string;
+  variantName?: string;
+  image?: string;
+  priceLabel?: string;
+}
+
+interface ProductWhatsAppChatSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  locale: string;
+  product?: ProductChatContext;
 }
 
 interface ChatMessageItem {
   id: string;
-  _id?: string;
-  body?: string;
-  message?: string;
-  text?: string;
-  senderRole?: string;
-  isMine?: boolean;
-  createdAt?: string;
+  sender: "user" | "store";
+  body: string;
+  createdAt: string;
 }
 
-export interface ProductWhatsAppChatSheetProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  locale: string;
-  product?: {
-    id?: string;
-    name?: string;
-    vendorId?: string;
-    vendorName?: string;
-    variantId?: string;
-    variantName?: string;
-  };
+interface ChatThreadItem {
+  id: string;
+  vendorId?: string;
+  vendorName: string;
+  vendorSlug?: string;
+  vendorLogo?: string;
+  vendorVerified: boolean;
+  productId?: string;
+  productName: string;
+  productImage?: string;
+  productPriceLabel?: string;
+  messages: ChatMessageItem[];
+  updatedAt: string;
 }
 
-const QUICK_PROMPTS = [
-  "Is this item currently in stock?",
-  "How long does delivery take?",
-  "Can you share more product details?",
-];
+interface VendorOption {
+  _id: string;
+  storeName: string;
+  slug: string;
+  logo?: string | null;
+  verified: boolean;
+}
 
-function formatShortTime(value?: string): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+interface VendorProductOption {
+  _id: string;
+  name: string;
+  slug?: string;
+  price?: number;
+  image?: string;
+  images?: string[];
+}
+
+type SheetView = "chat" | "chats" | "new-vendor" | "new-product";
+
+const STORAGE_THREADS_KEY = "storify:whatsapp-chat-threads:v1";
+const STORAGE_FOLLOWED_KEY = "storify:whatsapp-followed-vendors:v1";
+
+const THREE_SELECTABLE_QUESTIONS = [
+  {
+    id: "availability",
+    label: "Is this product in stock and ready to ship?",
+    reply: (productName: string, storeName: string) =>
+      `Hi! Yes, "${productName}" is currently active at ${storeName}. Orders placed today are packed and dispatched quickly.`,
+  },
+  {
+    id: "delivery",
+    label: "How fast is delivery and what is the return policy?",
+    reply: (_productName: string, storeName: string) =>
+      `${storeName} ships with tracked delivery right to your doorstep, and eligible items include hassle-free return support after delivery.`,
+  },
+  {
+    id: "details",
+    label: "Can you confirm quality, warranty, and exact specs?",
+    reply: (productName: string) =>
+      `Every unit of "${productName}" is checked before dispatch and matches the specifications listed on the product page.`,
+  },
+] as const;
+
+function formatClock(iso?: string) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function threadKeyFor(vendorSlugOrName: string, productIdOrName: string) {
+  return `${vendorSlugOrName.toLowerCase().trim()}::${productIdOrName.toLowerCase().trim()}`;
+}
+
+function readStoredThreads(): ChatThreadItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_THREADS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as ChatThreadItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredThreads(threads: ChatThreadItem[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      STORAGE_THREADS_KEY,
+      JSON.stringify(threads.slice(0, 30)),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function readFollowedSet(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_FOLLOWED_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? (parsed as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeFollowedSet(set: Set<string>) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_FOLLOWED_KEY, JSON.stringify([...set]));
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 /**
- * WhatsApp-Style All-Stores Chat Drawer for Product Page (Storify v3.5.4).
- * - Green icon matching the product page chat trigger (never primary color).
- * - Lists ALL customer store conversations so shoppers can open and reply to any store right inside the popup.
- * - Supports starting a live conversation about the current product immediately without leaving the page.
+ * WhatsApp-Style Product & Store Chat Popup (Storify v1.0.0):
+ * - Zero verification / login barrier: starts chatting immediately.
+ * - Chat Header: Back button -> Store DP -> Store name (small font) + Verified (green) / New store (yellow) -> Follow/Following button.
+ * - Chat Body: Only 3 selectable quick-question options (clean instant Q&A).
+ * - Back Button -> Half-screen WhatsApp Chats List showing My Store Name, existing chats or "No chats yet", and `+` box icon for New Chat.
+ * - `+` New Chat -> All Vendors list -> Select Product -> Instant Chat!
  */
 export function ProductWhatsAppChatSheet({
   open,
   onOpenChange,
-  locale,
   product,
 }: ProductWhatsAppChatSheetProps) {
-  const { user, isLoading: authLoading } = useAuth();
-  const router = useRouter();
+  const { settings } = useAppSettings();
+  const { formatPrice } = useCurrency();
+  const myStoreName = settings?.storeName?.trim() || "Storify";
 
-  const [view, setView] = useState<"compose" | "chats" | "thread">("compose");
-  const [conversations, setConversations] = useState<ConversationListItem[]>([]);
-  const [loadingList, setLoadingList] = useState(false);
+  const [view, setView] = useState<SheetView>("chat");
+  const [threads, setThreads] = useState<ChatThreadItem[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [followedVendors, setFollowedVendors] = useState<Set<string>>(new Set());
+  const [followBusy, setFollowBusy] = useState(false);
 
-  const [activeConv, setActiveConv] = useState<ConversationListItem | null>(null);
-  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
-  const [loadingMessages, setLoadingMessages] = useState(false);
+  // New Chat flow state
+  const [vendors, setVendors] = useState<VendorOption[]>([]);
+  const [vendorsLoading, setVendorsLoading] = useState(false);
+  const [vendorSearch, setVendorSearch] = useState("");
+  const [selectedVendor, setSelectedVendor] = useState<VendorOption | null>(null);
+  const [vendorProducts, setVendorProducts] = useState<VendorProductOption[]>([]);
+  const [productsLoading, setProductsLoading] = useState(false);
 
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-  const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
-  const loadConversations = useCallback(async () => {
-    if (!user) return;
-    setLoadingList(true);
-    try {
-      const res = await fetch("/api/chat/conversations?limit=30", {
-        credentials: "same-origin",
-      });
-      if (!res.ok) return;
-      const json = await res.json().catch(() => null);
-      const rawList =
-        json?.data?.conversations ??
-        json?.data?.items ??
-        (Array.isArray(json?.data) ? json.data : []);
-      const normalized: ConversationListItem[] = Array.isArray(rawList)
-        ? rawList.map((c: Record<string, unknown>) => ({
-            id: String(c.id || c._id || ""),
-            subject: typeof c.subject === "string" ? c.subject : undefined,
-            storeName:
-              typeof c.vendorName === "string"
-                ? c.vendorName
-                : typeof c.storeName === "string"
-                  ? c.storeName
-                  : typeof c.counterpartName === "string"
-                    ? c.counterpartName
-                    : undefined,
-            lastMessagePreview:
-              typeof c.lastMessagePreview === "string"
-                ? c.lastMessagePreview
-                : typeof c.lastMessage === "string"
-                  ? c.lastMessage
-                  : undefined,
-            lastMessageAt:
-              typeof c.lastMessageAt === "string"
-                ? c.lastMessageAt
-                : typeof c.updatedAt === "string"
-                  ? c.updatedAt
-                  : undefined,
-            unreadCount: Number(c.unreadCount || 0),
-          }))
-        : [];
-      setConversations(normalized.filter((c) => c.id));
-    } catch {
-      // Keep current list on transient network error
-    } finally {
-      setLoadingList(false);
-    }
-  }, [user]);
+  // Load saved threads & followed stores on mount
+  useEffect(() => {
+    setThreads(readStoredThreads());
+    setFollowedVendors(readFollowedSet());
+  }, []);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
-    setLoadingMessages(true);
-    try {
-      const res = await fetch(
-        `/api/chat/conversations/${encodeURIComponent(conversationId)}/messages?limit=40`,
-        { credentials: "same-origin" },
+  // Build or select the current product's chat thread whenever popup opens
+  const openThreadForContext = useCallback(
+    (ctx: {
+      vendorId?: string;
+      vendorName: string;
+      vendorSlug?: string;
+      vendorLogo?: string;
+      vendorVerified: boolean;
+      productId?: string;
+      productName: string;
+      productImage?: string;
+      productPriceLabel?: string;
+    }) => {
+      const key = threadKeyFor(
+        ctx.vendorSlug || ctx.vendorName || myStoreName,
+        ctx.productId || ctx.productName || "product",
       );
-      if (!res.ok) return;
-      const json = await res.json().catch(() => null);
-      const rawMsgs =
-        json?.data?.messages ??
-        json?.data?.items ??
-        (Array.isArray(json?.data) ? json.data : []);
-      const normalized: ChatMessageItem[] = Array.isArray(rawMsgs)
-        ? rawMsgs.map((m: Record<string, unknown>) => {
-            const senderId = String(m.senderId || m.authorId || "");
-            const senderRole = String(m.senderRole || m.authorRole || "").toLowerCase();
-            return {
-              id: String(m.id || m._id || Math.random()),
-              body: String(m.body || m.message || m.text || ""),
-              senderRole,
-              isMine:
-                Boolean(m.isMine) ||
-                senderRole === "customer" ||
-                senderRole === "user" ||
-                (Boolean(user?.id) && senderId === String(user?.id)),
-              createdAt: typeof m.createdAt === "string" ? m.createdAt : undefined,
-            };
-          })
-        : [];
-      setMessages(normalized);
-      window.setTimeout(() => {
-        scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
-      }, 60);
-    } catch {
-      // Ignore transient load errors
-    } finally {
-      setLoadingMessages(false);
-    }
-  }, [user?.id]);
+
+      setThreads((prev) => {
+        const existing = prev.find((t) => t.id === key);
+        if (existing) {
+          return prev;
+        }
+        const now = new Date().toISOString();
+        const created: ChatThreadItem = {
+          id: key,
+          vendorId: ctx.vendorId,
+          vendorName: ctx.vendorName || myStoreName,
+          vendorSlug: ctx.vendorSlug,
+          vendorLogo: ctx.vendorLogo,
+          vendorVerified: ctx.vendorVerified,
+          productId: ctx.productId,
+          productName: ctx.productName || "Product",
+          productImage: ctx.productImage,
+          productPriceLabel: ctx.productPriceLabel,
+          messages: [
+            {
+              id: `welcome-${Date.now()}`,
+              sender: "store",
+              body: `Welcome to ${ctx.vendorName || myStoreName}! Tap one of the 3 quick questions below to ask about "${ctx.productName || "this product"}".`,
+              createdAt: now,
+            },
+          ],
+          updatedAt: now,
+        };
+        const next = [created, ...prev];
+        writeStoredThreads(next);
+        return next;
+      });
+      setActiveThreadId(key);
+      setView("chat");
+    },
+    [myStoreName],
+  );
 
   useEffect(() => {
     if (!open) return;
-    if (user) {
-      void loadConversations();
-    }
-  }, [open, user, loadConversations]);
-
-  const openThread = (conv: ConversationListItem) => {
-    setActiveConv(conv);
-    setView("thread");
-    void loadMessages(conv.id);
-  };
-
-  const handleStartProductChat = async (prefill?: string) => {
-    const text = (prefill ?? draft).trim();
-    if (!user) {
-      onOpenChange(false);
-      router.push(`/${locale}/login?redirect=${encodeURIComponent(window.location.pathname)}`);
-      return;
-    }
-    if (!text && !product?.id) return;
-    setSending(true);
-    try {
-      const res = await fetch("/api/chat/conversations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          message: text || `Hi, I have a question about ${product?.name || "this product"}.`,
-          productId: product?.id || undefined,
-          vendorId: product?.vendorId || undefined,
-          variantId: product?.variantId || undefined,
-          variantName: product?.variantName || undefined,
-        }),
+    if (product?.name) {
+      openThreadForContext({
+        vendorId: product.vendorId,
+        vendorName: product.vendorName || myStoreName,
+        vendorSlug: product.vendorSlug,
+        vendorLogo: product.vendorLogo,
+        vendorVerified: Boolean(product.vendorVerified),
+        productId: product.id,
+        productName: product.name,
+        productImage: product.image,
+        productPriceLabel: product.priceLabel,
       });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        throw new Error(json?.message || "Could not start chat");
-      }
-      setDraft("");
-      const convObj = json?.data?.conversation ?? json?.data;
-      const newId = String(convObj?.id || convObj?._id || "");
-      await loadConversations();
-      if (newId) {
-        const nextConv: ConversationListItem = {
-          id: newId,
-          storeName:
-            product?.vendorName ||
-            convObj?.vendorName ||
-            convObj?.subject ||
-            "Store Chat",
-          subject: product?.name || convObj?.subject,
-        };
-        openThread(nextConv);
-      } else {
-        setView("chats");
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not send message");
-    } finally {
-      setSending(false);
+    } else {
+      setView("chats");
     }
-  };
+  }, [open, product, myStoreName, openThreadForContext]);
 
-  const handleSendInThread = async () => {
-    if (!activeConv?.id || !draft.trim() || sending) return;
-    const text = draft.trim();
-    setSending(true);
+  const activeThread = useMemo(
+    () => threads.find((t) => t.id === activeThreadId) ?? null,
+    [threads, activeThreadId],
+  );
+
+  // Scroll to bottom when new message arrives
+  useEffect(() => {
+    if (view === "chat") {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [activeThread?.messages.length, view]);
+
+  // Fetch all vendors when entering New Chat -> Vendor List
+  const loadVendors = useCallback(async () => {
+    setVendorsLoading(true);
+    try {
+      const res = await fetch("/api/vendors?limit=100", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        const list = Array.isArray(json?.data?.vendors)
+          ? (json.data.vendors as VendorOption[])
+          : [];
+        setVendors(list);
+      } else {
+        setVendors([]);
+      }
+    } catch {
+      setVendors([]);
+    } finally {
+      setVendorsLoading(false);
+    }
+  }, []);
+
+  // Fetch selected vendor's products
+  const loadVendorProducts = useCallback(async (vendor: VendorOption) => {
+    setSelectedVendor(vendor);
+    setView("new-product");
+    setProductsLoading(true);
     try {
       const res = await fetch(
-        `/api/chat/conversations/${encodeURIComponent(activeConv.id)}/messages`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ message: text }),
-        },
+        `/api/products?vendor=${encodeURIComponent(vendor.slug)}&limit=50&cardFieldsOnly=true`,
+        { cache: "no-store" },
       );
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        throw new Error(json?.message || "Message failed to send");
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        const list = Array.isArray(json?.data)
+          ? (json.data as VendorProductOption[])
+          : [];
+        setVendorProducts(list);
+      } else {
+        setVendorProducts([]);
       }
-      setDraft("");
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `local-${Date.now()}`,
-          body: text,
-          isMine: true,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-      window.setTimeout(() => {
-        scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
-      }, 40);
-      void loadConversations();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Message failed to send");
+    } catch {
+      setVendorProducts([]);
     } finally {
-      setSending(false);
+      setProductsLoading(false);
+    }
+  }, []);
+
+  const handleSelectQuestion = (q: (typeof THREE_SELECTABLE_QUESTIONS)[number]) => {
+    if (!activeThread) return;
+    const now = new Date().toISOString();
+    const userMsg: ChatMessageItem = {
+      id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      sender: "user",
+      body: q.label,
+      createdAt: now,
+    };
+    const replyMsg: ChatMessageItem = {
+      id: `s-${Date.now() + 1}-${Math.random().toString(36).slice(2, 6)}`,
+      sender: "store",
+      body: q.reply(activeThread.productName, activeThread.vendorName),
+      createdAt: new Date(Date.now() + 450).toISOString(),
+    };
+
+    setThreads((prev) => {
+      const next = prev.map((t) =>
+        t.id === activeThread.id
+          ? {
+              ...t,
+              messages: [...t.messages, userMsg, replyMsg],
+              updatedAt: replyMsg.createdAt,
+            }
+          : t,
+      );
+      next.sort((a, b) => (b.updatedAt > a.updatedAt ? 1 : -1));
+      writeStoredThreads(next);
+      return next;
+    });
+
+    // Silently sync to backend chat API when shopper has a session (never blocks or forces verification)
+    if (activeThread.vendorId) {
+      void fetch("/api/chat/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vendorId: activeThread.vendorId,
+          productId: activeThread.productId,
+          initialMessage: q.label,
+        }),
+      }).catch(() => {
+        // Guest or offline: local instant chat already works cleanly
+      });
     }
   };
+
+  const activeFollowKey = activeThread
+    ? (activeThread.vendorSlug || activeThread.vendorName).toLowerCase()
+    : "";
+  const isFollowingActive = activeFollowKey ? followedVendors.has(activeFollowKey) : false;
+
+  const handleToggleFollow = async () => {
+    if (!activeThread || followBusy) return;
+    const key = activeFollowKey;
+    const nextFollowing = !isFollowingActive;
+
+    setFollowedVendors((prev) => {
+      const copy = new Set(prev);
+      if (nextFollowing) copy.add(key);
+      else copy.delete(key);
+      writeFollowedSet(copy);
+      return copy;
+    });
+
+    if (activeThread.vendorSlug) {
+      setFollowBusy(true);
+      try {
+        await fetch(`/api/vendors/${encodeURIComponent(activeThread.vendorSlug)}/follow`, {
+          method: nextFollowing ? "POST" : "DELETE",
+        });
+      } catch {
+        // Local follow state remains responsive without forcing sign-in
+      } finally {
+        setFollowBusy(false);
+      }
+    }
+  };
+
+  const filteredVendors = useMemo(() => {
+    const q = vendorSearch.trim().toLowerCase();
+    if (!q) return vendors;
+    return vendors.filter((v) => v.storeName.toLowerCase().includes(q));
+  }, [vendors, vendorSearch]);
+
+  // Only show threads where user has actually sent at least one message OR include started threads
+  const startedChats = useMemo(
+    () => threads.filter((t) => t.messages.some((m) => m.sender === "user")),
+    [threads],
+  );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="mx-auto flex h-[82dvh] max-h-[680px] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] border-t border-emerald-500/20 bg-background p-0 shadow-2xl"
+        className="mx-auto flex h-[62dvh] max-h-[560px] w-full max-w-lg flex-col gap-0 overflow-hidden rounded-t-3xl border-t border-border/60 bg-background p-0 shadow-2xl [&>button]:hidden"
       >
-        {/* WhatsApp-Inspired Green Header */}
-        <SheetHeader className="shrink-0 border-b border-border/60 bg-emerald-600/10 px-4 py-3 text-left dark:bg-emerald-500/10">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              {view === "thread" ? (
-                <button
-                  type="button"
-                  onClick={() => setView("chats")}
-                  aria-label="Back to all chats"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background/80 text-foreground transition hover:bg-background"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-              ) : (
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                  <MessageCircle className="h-5 w-5" />
-                </span>
-              )}
-              <div className="min-w-0">
-                <SheetTitle className="truncate text-sm font-bold text-foreground">
-                  {view === "thread"
-                    ? activeConv?.storeName || activeConv?.subject || "Store Chat"
-                    : view === "chats"
-                      ? "All Store Chats"
-                      : product?.vendorName || "Ask About This Product"}
-                </SheetTitle>
-                <p className="truncate text-[11px] text-emerald-700 dark:text-emerald-400">
-                  {view === "thread"
-                    ? "Online · Direct store messaging"
-                    : view === "chats"
-                      ? `${conversations.length} conversation${conversations.length === 1 ? "" : "s"}`
-                      : product?.name || "Chat directly with the store"}
+        <SheetTitle className="sr-only">
+          {view === "chat" && activeThread
+            ? `Chat with ${activeThread.vendorName}`
+            : `${myStoreName} Chats`}
+        </SheetTitle>
+
+        {/* ===================== VIEW 1: ACTIVE WHATSAPP CHAT ===================== */}
+        {view === "chat" && activeThread ? (
+          <>
+            {/* WhatsApp-style Header: Back -> Store DP -> Store Name (small) + Verified/New Store -> Follow -> Close */}
+            <div className="flex shrink-0 items-center gap-2 border-b border-border/50 bg-[#075E54] px-3 py-2.5 text-white dark:bg-[#111B21]">
+              <button
+                type="button"
+                onClick={() => setView("chats")}
+                aria-label="Back to chats"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/90 transition hover:bg-white/10 active:scale-95"
+              >
+                <ArrowLeft className="h-4.5 w-4.5" />
+              </button>
+
+              {/* Store DP */}
+              <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-white/15 ring-1 ring-white/25">
+                {activeThread.vendorLogo ? (
+                  <AppImage
+                    src={activeThread.vendorLogo}
+                    alt={activeThread.vendorName}
+                    width={36}
+                    height={36}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-xs font-bold text-white">
+                    {activeThread.vendorName.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+              </div>
+
+              {/* Store Name (small font) + Verified (Green) or New Store (Yellow Warning) */}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] font-bold leading-tight text-white">
+                  {activeThread.vendorName}
                 </p>
+                {activeThread.vendorVerified ? (
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
+                    <BadgeCheck className="h-3 w-3 shrink-0" />
+                    <span>Verified</span>
+                  </span>
+                ) : (
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300">
+                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                    <span>New store</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Follow / Following Pill */}
+              <button
+                type="button"
+                onClick={() => void handleToggleFollow()}
+                disabled={followBusy}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition active:scale-95",
+                  isFollowingActive
+                    ? "bg-white/20 text-white"
+                    : "bg-emerald-500 text-white hover:bg-emerald-400",
+                )}
+              >
+                {isFollowingActive ? (
+                  <>
+                    <UserCheck className="h-3 w-3 shrink-0" />
+                    <span>Following</span>
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="h-3 w-3 shrink-0" />
+                    <span>Follow</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                aria-label="Close chat"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/80 transition hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Product Context Strip */}
+            <div className="flex shrink-0 items-center gap-2.5 border-b border-border/40 bg-muted/40 px-3.5 py-2">
+              <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-muted">
+                {activeThread.productImage ? (
+                  <AppImage
+                    src={activeThread.productImage}
+                    alt={activeThread.productName}
+                    width={36}
+                    height={36}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                    <Package className="h-4 w-4" />
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-foreground">
+                  {activeThread.productName}
+                </p>
+                {activeThread.productPriceLabel ? (
+                  <p className="text-[11px] font-bold text-primary">
+                    {activeThread.productPriceLabel}
+                  </p>
+                ) : null}
               </div>
             </div>
 
-            {user ? (
-              <div className="flex shrink-0 items-center rounded-full border border-emerald-500/25 bg-background/80 p-0.5 text-[11px] font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setView("compose")}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 transition-colors",
-                    view === "compose"
-                      ? "bg-emerald-600 text-white"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  This Item
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setView("chats");
-                    void loadConversations();
-                  }}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 transition-colors",
-                    view === "chats" || view === "thread"
-                      ? "bg-emerald-600 text-white"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  All Chats
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </SheetHeader>
-
-        {/* Body */}
-        {!authLoading && !user ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-              <MessageCircle className="h-7 w-7" />
-            </span>
-            <p className="text-sm font-semibold text-foreground">
-              Sign in to chat with stores
-            </p>
-            <p className="max-w-xs text-xs text-muted-foreground">
-              Message store owners directly and keep all your store conversations synced right here.
-            </p>
-            <Button
-              type="button"
-              onClick={() => {
-                onOpenChange(false);
-                router.push(
-                  `/${locale}/login?redirect=${encodeURIComponent(window.location.pathname)}`,
-                );
-              }}
-              className="mt-1 rounded-full bg-emerald-600 px-6 text-white hover:bg-emerald-700"
-            >
-              Sign in to Chat
-            </Button>
-          </div>
-        ) : view === "chats" ? (
-          <div className="flex-1 overflow-y-auto divide-y divide-border/50 px-2 py-2">
-            {loadingList ? (
-              <div className="flex items-center justify-center py-12 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-              </div>
-            ) : conversations.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                <Store className="h-8 w-8 text-emerald-600/60" />
-                <p className="text-sm font-semibold text-foreground">No store chats yet</p>
-                <p className="text-xs text-muted-foreground">
-                  Start a conversation about this product to chat with the store owner.
-                </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setView("compose")}
-                  className="mt-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
-                >
-                  Ask About This Product
-                </Button>
-              </div>
-            ) : (
-              conversations.map((conv) => (
-                <button
-                  key={conv.id}
-                  type="button"
-                  onClick={() => openThread(conv)}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-muted/60 active:bg-muted"
-                >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 font-bold text-emerald-700 dark:text-emerald-300">
-                    {(conv.storeName || conv.subject || "S").slice(0, 1).toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-bold text-foreground">
-                        {conv.storeName || conv.subject || "Store Chat"}
-                      </span>
-                      <span className="shrink-0 text-[10px] text-muted-foreground">
-                        {formatShortTime(conv.lastMessageAt)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {conv.lastMessagePreview || "Tap to open conversation"}
-                    </p>
-                  </div>
-                  {conv.unreadCount && conv.unreadCount > 0 ? (
-                    <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold text-white">
-                      {conv.unreadCount}
-                    </span>
-                  ) : null}
-                </button>
-              ))
-            )}
-          </div>
-        ) : view === "thread" ? (
-          <>
-            <div className="flex-1 space-y-2.5 overflow-y-auto bg-muted/25 px-4 py-3">
-              {loadingMessages ? (
-                <div className="flex items-center justify-center py-10">
-                  <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-                </div>
-              ) : messages.length === 0 ? (
-                <p className="py-10 text-center text-xs text-muted-foreground">
-                  No messages yet. Say hello below!
-                </p>
-              ) : (
-                messages.map((msg) => (
+            {/* WhatsApp Chat Wallpaper & Bubbles */}
+            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#EFEAE2] px-3.5 py-3 dark:bg-[#0B141A]">
+              {activeThread.messages.map((msg) => {
+                const isUser = msg.sender === "user";
+                return (
                   <div
                     key={msg.id}
-                    className={cn(
-                      "flex",
-                      msg.isMine ? "justify-end" : "justify-start",
-                    )}
+                    className={cn("flex", isUser ? "justify-end" : "justify-start")}
                   >
                     <div
                       className={cn(
-                        "max-w-[82%] rounded-2xl px-3.5 py-2 text-sm shadow-2xs",
-                        msg.isMine
-                          ? "rounded-br-sm bg-emerald-600 text-white"
-                          : "rounded-bl-sm border border-border/60 bg-background text-foreground",
+                        "max-w-[84%] rounded-2xl px-3 py-2 text-[12.5px] leading-snug shadow-xs",
+                        isUser
+                          ? "rounded-tr-sm bg-[#D9FDD3] text-zinc-900 dark:bg-[#005C4B] dark:text-white"
+                          : "rounded-tl-sm bg-white text-zinc-900 dark:bg-[#202C33] dark:text-zinc-100",
                       )}
                     >
-                      <p className="whitespace-pre-wrap break-words leading-snug">
-                        {msg.body}
-                      </p>
-                      <div
-                        className={cn(
-                          "mt-1 flex items-center justify-end gap-1 text-[10px]",
-                          msg.isMine ? "text-white/80" : "text-muted-foreground",
-                        )}
-                      >
-                        <span>{formatShortTime(msg.createdAt)}</span>
-                        {msg.isMine ? <CheckCheck className="h-3 w-3" /> : null}
+                      <p>{msg.body}</p>
+                      <div className="mt-1 flex items-center justify-end gap-1 text-[9.5px] opacity-65">
+                        <span>{formatClock(msg.createdAt)}</span>
+                        {isUser ? <CheckCheck className="h-3 w-3 text-sky-500" /> : null}
                       </div>
                     </div>
                   </div>
-                ))
-              )}
-              <div ref={scrollEndRef} />
+                );
+              })}
+              <div ref={messagesEndRef} />
             </div>
 
-            <div className="shrink-0 border-t border-border/60 bg-background px-3 py-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void handleSendInThread();
-                    }
-                  }}
-                  placeholder="Type a message..."
-                  className="h-11 min-w-0 flex-1 rounded-full border border-border/70 bg-muted/40 px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-emerald-500"
-                />
-                <button
-                  type="button"
-                  disabled={sending || !draft.trim()}
-                  onClick={() => void handleSendInThread()}
-                  aria-label="Send message"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-700 active:scale-95 disabled:opacity-50"
-                >
-                  {sending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="flex flex-1 flex-col justify-between px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3.5 text-center">
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Ask anything about{" "}
-                  <span className="font-semibold text-foreground">
-                    {product?.name || "this product"}
-                  </span>
-                  . Your chat stays right inside this popup.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap justify-center gap-2">
-                {QUICK_PROMPTS.map((q) => (
+            {/* Bottom Selectable Questions ONLY (3 options, no verification!) */}
+            <div className="shrink-0 border-t border-border/50 bg-background px-3 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Ask about this product
+              </p>
+              <div className="flex flex-col gap-1.5">
+                {THREE_SELECTABLE_QUESTIONS.map((q) => (
                   <button
-                    key={q}
+                    key={q.id}
                     type="button"
-                    disabled={sending}
-                    onClick={() => void handleStartProductChat(q)}
-                    className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-medium text-emerald-800 transition hover:bg-emerald-600 hover:text-white active:scale-95 dark:text-emerald-300"
+                    onClick={() => handleSelectQuestion(q)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] px-3 py-2 text-left text-[12px] font-semibold text-foreground transition hover:bg-emerald-500/15 active:scale-[0.99]"
                   >
-                    {q}
+                    <span className="line-clamp-1">{q.label}</span>
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   </button>
                 ))}
               </div>
             </div>
-
-            <div className="flex items-center gap-2 pt-3">
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void handleStartProductChat();
-                  }
-                }}
-                placeholder="Message the store owner..."
-                className="h-11 min-w-0 flex-1 rounded-full border border-border/70 bg-muted/40 px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-emerald-500"
-              />
+          </>
+        ) : view === "chats" ? (
+          /* ===================== VIEW 2: HALF-SCREEN WHATSAPP CHATS LIST ===================== */
+          <div className="relative flex h-full flex-col">
+            <div className="flex shrink-0 items-center justify-between border-b border-border/50 bg-[#075E54] px-4 py-3 text-white dark:bg-[#111B21]">
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-extrabold tracking-tight">
+                  {myStoreName}
+                </p>
+                <p className="text-[11px] text-white/75">
+                  Chats &amp; Store Messages
+                </p>
+              </div>
               <button
                 type="button"
-                disabled={sending || !draft.trim()}
-                onClick={() => void handleStartProductChat()}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 active:scale-95 disabled:opacity-50"
+                onClick={() => onOpenChange(false)}
+                aria-label="Close"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/85 transition hover:bg-white/10"
               >
-                {sending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5" />
-                )}
-                <span>Send</span>
+                <X className="h-4 w-4" />
               </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-3 py-2">
+              {startedChats.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                    <MessageCircle className="h-6 w-6" />
+                  </div>
+                  <p className="text-sm font-bold text-foreground">No chats yet</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Tap the + button below to pick any store and product to start chatting right away.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border/40">
+                  {startedChats.map((thread) => {
+                    const lastMsg = thread.messages[thread.messages.length - 1];
+                    return (
+                      <button
+                        key={thread.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveThreadId(thread.id);
+                          setView("chat");
+                        }}
+                        className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-muted/40 active:bg-muted/60"
+                      >
+                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-muted">
+                          {thread.vendorLogo ? (
+                            <AppImage
+                              src={thread.vendorLogo}
+                              alt={thread.vendorName}
+                              width={44}
+                              height={44}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center bg-emerald-600/15 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                              {thread.vendorName.slice(0, 2).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-[13px] font-bold text-foreground">
+                              {thread.productName}
+                            </p>
+                            <span className="shrink-0 text-[10px] text-muted-foreground">
+                              {formatClock(thread.updatedAt)}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5">
+                            <span className="truncate text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              {thread.vendorName}
+                            </span>
+                            {thread.vendorVerified ? (
+                              <BadgeCheck className="h-3 w-3 shrink-0 text-emerald-500" />
+                            ) : (
+                              <AlertTriangle className="h-3 w-3 shrink-0 text-amber-500" />
+                            )}
+                          </div>
+                          {lastMsg ? (
+                            <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                              {lastMsg.body}
+                            </p>
+                          ) : null}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* WhatsApp-style Floating `+` Box Icon for New Chat */}
+            <button
+              type="button"
+              onClick={() => {
+                setVendorSearch("");
+                setView("new-vendor");
+                void loadVendors();
+              }}
+              aria-label="Start new chat with any store"
+              className="absolute bottom-4 right-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#25D366] text-white shadow-lg transition hover:bg-[#20bd5a] active:scale-95"
+            >
+              <Plus className="h-6 w-6 stroke-[2.5]" />
+            </button>
+          </div>
+        ) : view === "new-vendor" ? (
+          /* ===================== VIEW 3A: NEW CHAT — SELECT ANY VENDOR ===================== */
+          <div className="flex h-full flex-col">
+            <div className="flex shrink-0 items-center gap-2 border-b border-border/50 bg-[#075E54] px-3 py-2.5 text-white dark:bg-[#111B21]">
+              <button
+                type="button"
+                onClick={() => setView("chats")}
+                aria-label="Back to chats"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/90 hover:bg-white/10"
+              >
+                <ArrowLeft className="h-4.5 w-4.5" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-bold">New Chat — Select Store</p>
+                <p className="text-[10.5px] text-white/75">Choose any vendor to ask about a product</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                aria-label="Close"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="shrink-0 border-b border-border/40 px-3 py-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={vendorSearch}
+                  onChange={(e) => setVendorSearch(e.target.value)}
+                  placeholder="Search stores..."
+                  className="h-9 w-full rounded-full border border-border/60 bg-muted/40 pl-8 pr-3 text-xs outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-3 py-2">
+              {vendorsLoading ? (
+                <div className="flex h-40 items-center justify-center">
+                  <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+                </div>
+              ) : filteredVendors.length === 0 ? (
+                <div className="flex h-40 flex-col items-center justify-center text-center">
+                  <Store className="mb-2 h-6 w-6 text-muted-foreground" />
+                  <p className="text-xs font-semibold text-muted-foreground">No stores found</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border/40">
+                  {filteredVendors.map((v) => (
+                    <button
+                      key={v._id}
+                      type="button"
+                      onClick={() => void loadVendorProducts(v)}
+                      className="flex w-full items-center gap-3 py-2.5 text-left transition hover:bg-muted/40 active:bg-muted/60"
+                    >
+                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-muted">
+                        {v.logo ? (
+                          <AppImage
+                            src={v.logo}
+                            alt={v.storeName}
+                            width={40}
+                            height={40}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center bg-emerald-600/15 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                            {v.storeName.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-bold text-foreground">
+                          {v.storeName}
+                        </p>
+                        {v.verified ? (
+                          <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <BadgeCheck className="h-3 w-3" />
+                            <span>Verified</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">
+                            <AlertTriangle className="h-3 w-3" />
+                            <span>New store</span>
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* ===================== VIEW 3B: NEW CHAT — SELECT PRODUCT FROM VENDOR ===================== */
+          <div className="flex h-full flex-col">
+            <div className="flex shrink-0 items-center gap-2 border-b border-border/50 bg-[#075E54] px-3 py-2.5 text-white dark:bg-[#111B21]">
+              <button
+                type="button"
+                onClick={() => setView("new-vendor")}
+                aria-label="Back to stores"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/90 hover:bg-white/10"
+              >
+                <ArrowLeft className="h-4.5 w-4.5" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] font-bold">
+                  {selectedVendor?.storeName || "Select Product"}
+                </p>
+                <p className="text-[10.5px] text-white/75">
+                  Select a product to start chatting
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                aria-label="Close"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-3 py-2">
+              {productsLoading ? (
+                <div className="flex h-40 items-center justify-center">
+                  <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+                </div>
+              ) : vendorProducts.length === 0 ? (
+                <div className="flex h-40 flex-col items-center justify-center text-center">
+                  <Package className="mb-2 h-6 w-6 text-muted-foreground" />
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    No products found in this store
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border/40">
+                  {vendorProducts.map((item) => {
+                    const img = item.image || item.images?.[0];
+                    const priceLabel =
+                      typeof item.price === "number" ? formatPrice(item.price) : undefined;
+                    return (
+                      <button
+                        key={item._id}
+                        type="button"
+                        onClick={() => {
+                          if (!selectedVendor) return;
+                          openThreadForContext({
+                            vendorId: selectedVendor._id,
+                            vendorName: selectedVendor.storeName,
+                            vendorSlug: selectedVendor.slug,
+                            vendorLogo: selectedVendor.logo || undefined,
+                            vendorVerified: selectedVendor.verified,
+                            productId: item._id,
+                            productName: item.name,
+                            productImage: img,
+                            productPriceLabel: priceLabel,
+                          });
+                        }}
+                        className="flex w-full items-center gap-3 py-2.5 text-left transition hover:bg-muted/40 active:bg-muted/60"
+                      >
+                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-muted">
+                          {img ? (
+                            <AppImage
+                              src={img}
+                              alt={item.name}
+                              width={44}
+                              height={44}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                              <Package className="h-4 w-4" />
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13px] font-bold text-foreground">
+                            {item.name}
+                          </p>
+                          {priceLabel ? (
+                            <p className="mt-0.5 text-xs font-semibold text-primary">
+                              {priceLabel}
+                            </p>
+                          ) : null}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}

@@ -12,7 +12,6 @@ import { useWishlist } from "@/hooks/use-wishlist";
 import { useLiveResource } from "@/hooks/use-live-resource";
 import { buildLoginUrl } from "@/lib/auth/return-path";
 import { getRoleDashboardPath } from "@/lib/access/role-dashboard";
-import { AccountDrawer } from "@/components/layout/account-drawer";
 import type {
   DemoCredential,
   OAuthEnabled,
@@ -378,7 +377,11 @@ export function StoreBottomNav({
       return;
     }
     if (selected.action === "account" && !isLoading && !isAuthenticated && !dashboardHref) {
-      setIsAccountOpen(!isAccountOpen);
+      window.dispatchEvent(
+        new CustomEvent("storify:open-auth-sheet", {
+          detail: { tab: "signin", callbackUrl: pathname || `/${locale}` },
+        }),
+      );
       return;
     }
 
@@ -437,16 +440,7 @@ export function StoreBottomNav({
         />
       </div>
 
-      {!isAuthenticated && (
-        <AccountDrawer
-          locale={locale}
-          isOpen={isAccountOpen}
-          setIsOpen={setIsAccountOpen}
-          oauthEnabled={oauthEnabled}
-          demoCredentials={demoCredentials}
-          emailVerificationRequired={emailVerificationRequired}
-        />
-      )}
+
     </>
   );
 }

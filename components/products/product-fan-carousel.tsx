@@ -48,6 +48,8 @@ interface ProductFanCarouselProps {
  */
 function HangingDiscountTag({
   badges,
+  reducedMotion,
+  boundsRef,
 }: {
   badges: Array<{ label: string; icon?: string; color?: string; textColor?: string }>;
   active: boolean;
@@ -55,28 +57,97 @@ function HangingDiscountTag({
   boundsRef: RefObject<HTMLDivElement | null>;
 }) {
   const visibleBadges = badges.slice(0, 3);
+  const [expanded, setExpanded] = useState(false);
+  const didDragRef = useRef(false);
+
   if (visibleBadges.length === 0) return null;
 
+  const primary = visibleBadges[0];
+  const extras = visibleBadges.slice(1);
+
   return (
-    <div
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
-      className="pointer-events-none absolute left-3 top-3 z-30 flex flex-col items-start gap-1.5"
+    <motion.div
+      drag={reducedMotion ? false : true}
+      dragConstraints={boundsRef}
+      dragElastic={0.12}
+      dragMomentum={false}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        didDragRef.current = false;
+      }}
+      onDragStart={() => {
+        didDragRef.current = true;
+      }}
+      onDragEnd={(_, info) => {
+        if (info.offset.y > 18) {
+          setExpanded(true);
+        } else if (info.offset.y < -18) {
+          setExpanded(false);
+        }
+        window.setTimeout(() => {
+          didDragRef.current = false;
+        }, 60);
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (didDragRef.current) return;
+        setExpanded((prev) => !prev);
+      }}
+      style={{ touchAction: "none" }}
+      className="absolute left-3.5 top-0 z-30 flex cursor-grab select-none flex-col items-start active:cursor-grabbing"
     >
-      {visibleBadges.map((badge, idx) => (
-        <span
-          key={`${badge.label}-${idx}`}
-          style={{
-            ...(badge.color ? { backgroundColor: badge.color } : {}),
-            ...(badge.textColor ? { color: badge.textColor } : {}),
-          }}
-          className="inline-flex items-center gap-1 rounded-full bg-store-sale px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-store-on-sale shadow-[0_4px_12px_rgba(0,0,0,0.22)] whitespace-nowrap tabular-nums"
-        >
-          {badge.icon ? <BadgeIcon name={badge.icon} className="h-3 w-3 shrink-0" /> : null}
-          <span>{badge.label}</span>
+      {/* Upper attached hanging ribbon strap coming from top of Carousel Gallery */}
+      <div
+        className="mx-auto h-2.5 w-1.5 rounded-b-sm bg-foreground/25 dark:bg-white/30"
+        aria-hidden="true"
+      />
+      <div
+        style={{
+          ...(primary.color ? { backgroundColor: primary.color } : {}),
+          ...(primary.textColor ? { color: primary.textColor } : {}),
+        }}
+        className="relative flex flex-col items-center rounded-b-xl rounded-t-sm bg-store-sale px-2.5 pb-2 pt-1.5 text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.24)]"
+      >
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-extrabold tracking-tight tabular-nums">
+          {primary.icon ? <BadgeIcon name={primary.icon} className="h-3 w-3 shrink-0" /> : null}
+          <span>{primary.label}</span>
         </span>
-      ))}
-    </div>
+
+        {/* Pull / press to open extra attached ribbon badges strictly inside the gallery */}
+        <AnimatePresence initial={false}>
+          {expanded && extras.length > 0 ? (
+            <motion.div
+              key="ribbon-extras"
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-1.5 flex flex-col items-center gap-1 overflow-hidden border-t border-white/25 pt-1.5"
+            >
+              {extras.map((badge, idx) => (
+                <span
+                  key={`${badge.label}-${idx}`}
+                  style={{
+                    ...(badge.color ? { backgroundColor: badge.color } : {}),
+                    ...(badge.textColor ? { color: badge.textColor } : {}),
+                  }}
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-black/15 px-2 py-0.5 text-[10px] font-bold tracking-tight tabular-nums"
+                >
+                  {badge.icon ? <BadgeIcon name={badge.icon} className="h-2.5 w-2.5 shrink-0" /> : null}
+                  <span>{badge.label}</span>
+                </span>
+              ))}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+
+        {/* Ribbon pull indicator bar */}
+        <span
+          aria-hidden="true"
+          className="mt-1 h-0.5 w-5 rounded-full bg-current opacity-45"
+        />
+      </div>
+    </motion.div>
   );
 }
 
@@ -99,7 +170,7 @@ export function ProductFanCarousel({
   fitFor,
   imagePadding = -1,
   onOpenFullscreen,
-  autoPlay = true,
+  autoPlay = false,
   autoPlaySeconds = 10,
   paused = false,
   rating = 0,
@@ -143,18 +214,12 @@ export function ProductFanCarousel({
   const [showLivePreviewPill, setShowLivePreviewPill] = useState(false);
 
   const hasLivePreview = Boolean(livePreviewUrl && livePreviewUrl.trim().length > 0);
+  // v1.0.0: Automatic nextments disabled on touch ribbon / reviews pill (manual interaction only)
   useEffect(() => {
-    if (!hasLivePreview || !effectiveInView) {
-      if (!hasLivePreview) setShowLivePreviewPill(false);
-      return;
+    if (!hasLivePreview) {
+      setShowLivePreviewPill(false);
     }
-    const id = window.setInterval(() => {
-      if (!isDraggingRatingPill) {
-        setShowLivePreviewPill((prev) => !prev);
-      }
-    }, 10000);
-    return () => window.clearInterval(id);
-  }, [hasLivePreview, isDraggingRatingPill]);
+  }, [hasLivePreview]);
 
   const baseRibbonBadges =
     ribbonBadges && ribbonBadges.length > 0
@@ -587,22 +652,8 @@ export function ProductFanCarousel({
                     {Array.from({ length: 5 }).map((_, starIdx) => {
                       const isFilled = hasRealRating && starIdx < filledStars;
                       return (
-                        <motion.span
+                        <span
                           key={`fan-star-${starIdx}`}
-                          animate={
-                            reducedMotion || !inView
-                              ? undefined
-                              : {
-                                  scale: [1, 1.18, 1],
-                                  opacity: isFilled ? [0.88, 1, 0.88] : [0.45, 0.72, 0.45],
-                                }
-                          }
-                          transition={{
-                            duration: 2.4,
-                            delay: starIdx * 0.18,
-                            repeat: Infinity,
-                            ease: "easeInOut",
-                          }}
                           className="inline-flex"
                         >
                           <Star
@@ -620,7 +671,7 @@ export function ProductFanCarousel({
                                 : undefined
                             }
                           />
-                        </motion.span>
+                        </span>
                       );
                     })}
                   </span>

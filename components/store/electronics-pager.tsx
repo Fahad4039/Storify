@@ -22,7 +22,7 @@ export function ElectronicsPager({
   nextLabel: string;
 }) {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex flex-wrap items-center justify-center gap-2.5">
       <PagerArrow
         direction="prev"
         href={page > 1 ? pageHref(page - 1) : null}

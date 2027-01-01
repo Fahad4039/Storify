@@ -188,10 +188,11 @@ export function AutoMarqueeLine({
       onPointerLeave={() => {
         dragStateRef.current.active = false;
       }}
+      style={{ touchAction: "pan-x pan-y" }}
       className={cn(
         "relative w-full min-w-0",
         overflowing
-          ? "cursor-grab overflow-x-auto touch-pan-x active:cursor-grabbing [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
+          ? "cursor-grab overflow-x-auto  active:cursor-grabbing [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
           : "overflow-hidden",
         className,
       )}

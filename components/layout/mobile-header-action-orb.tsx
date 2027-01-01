@@ -284,21 +284,32 @@ export function MobileHeaderActionOrb({
     setCycleTick(timerResetKey.current);
   };
 
+  const pointerStartX = useRef<number | null>(null);
+
   const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+    pointerStartX.current = e.clientX;
     pointerStartY.current = e.clientY;
     didSwipe.current = false;
+    // Reset ONLY Box 3's independent 10s timer on touch
+    timerResetKey.current += 1;
+    setCycleTick(timerResetKey.current);
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
-    if (pointerStartY.current === null || didSwipe.current) return;
+    if (pointerStartY.current === null || pointerStartX.current === null || didSwipe.current) return;
+    const deltaX = e.clientX - pointerStartX.current;
     const deltaY = e.clientY - pointerStartY.current;
-    if (Math.abs(deltaY) >= 18) {
+    if (Math.abs(deltaY) >= 16 && Math.abs(deltaY) >= Math.abs(deltaX)) {
       didSwipe.current = true;
       stepIcon(deltaY < 0 ? 1 : -1);
+    } else if (Math.abs(deltaX) >= 16 && Math.abs(deltaX) > Math.abs(deltaY)) {
+      didSwipe.current = true;
+      stepIcon(deltaX < 0 ? 1 : -1);
     }
   };
 
   const handlePointerUp = () => {
+    pointerStartX.current = null;
     pointerStartY.current = null;
   };
 
@@ -474,25 +485,39 @@ export function MobileHeaderActionOrb({
         "relative isolate inline-flex shrink-0 touch-none select-none items-center justify-center rounded-full text-foreground",
         ORB_SIZE_CLASS[size],
         surfaceClassName,
-        (glassy || bgOpacity < 100) && "backdrop-blur-xl",
+        (glassy || bgOpacity < 100) && "backdrop-blur-2xl backdrop-saturate-150",
       )}
     >
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait" initial={false} custom={direction}>
         {activeAction ? (
           <motion.span
             key={`${activeAction.id}-${activeAction.type === "theme" ? (isDark ? "d" : "l") : "i"}`}
-            initial={
+            custom={direction}
+            variants={
               reducedMotion
-                ? false
-                : { opacity: 0, y: direction > 0 ? 12 : -12, scale: 0.78 }
+                ? undefined
+                : {
+                    enter: (dir: number) => ({
+                      opacity: 0,
+                      y: dir > 0 ? 15 : -15,
+                      scale: 0.8,
+                    }),
+                    center: {
+                      opacity: 1,
+                      y: 0,
+                      scale: 1,
+                    },
+                    exit: (dir: number) => ({
+                      opacity: 0,
+                      y: dir > 0 ? -15 : 15,
+                      scale: 0.8,
+                    }),
+                  }
             }
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={
-              reducedMotion
-                ? { opacity: 0 }
-                : { opacity: 0, y: direction > 0 ? -12 : 12, scale: 0.78 }
-            }
-            transition={{ type: "spring", stiffness: 460, damping: 30 }}
+            initial={reducedMotion ? false : "enter"}
+            animate="center"
+            exit={reducedMotion ? { opacity: 0 } : "exit"}
+            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
             className="inline-flex items-center justify-center"
           >
             {renderAnimatedGlyph(activeAction, ORB_ICON_CLASS[size])}

@@ -379,7 +379,7 @@ export function normalizeQuery(
   // Clamp the page size. Without an upper bound, `?limit=100000` would fetch
   // and serialize the whole catalog per request (and mint a distinct cache
   // entry per value) — a cheap DoS on an anonymous endpoint.
-  const limit = Math.min(100, parsePositiveInteger(query.limit, 12));
+  const limit = Math.min(120, parsePositiveInteger(query.limit, 100));
 
   // A continuation asks for "the next N after the M I have", and M need not be
   // a multiple of N: the shopper may have switched from four to six per row

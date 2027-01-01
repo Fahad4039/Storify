@@ -7,3 +7,11 @@
 @layer theme, base, components, utilities-store, utilities;
 @import "tailwindcss";
 @import "./globals.css";
+
+/* v1.0.0: Onest exclusively for digits (0-9) and Plus Jakarta Sans for all text across Admin Panel */
+@layer base {
+  html,
+  body {
+    font-family: "Onest Numbers", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+}

@@ -131,7 +131,7 @@ import {
 } from "@/hooks/use-scroll-reveal";
 import { MobileHeaderBreadcrumb } from "@/components/layout/mobile-header-breadcrumb";
 import { MobileHeaderActionOrb } from "@/components/layout/mobile-header-action-orb";
-import { HeaderQuickHubSheet, type QuickHubTab } from "@/components/layout/header-quick-hub-sheet";
+import { NotificationsPopupSheet, WishlistPopupSheet } from "@/components/layout/header-quick-hub-sheet";
 import {
   deriveFallbackBreadcrumbs,
   useHeaderBreadcrumb,
@@ -556,8 +556,8 @@ function StoreHeaderBar({
   const mobileProductContextHeader =
     headerSettings?.mobile.productContextHeader ?? true;
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [quickHubOpen, setQuickHubOpen] = useState(false);
-  const [quickHubTab, setQuickHubTab] = useState<QuickHubTab>("notifications");
+  const [notificationsPopupOpen, setNotificationsPopupOpen] = useState(false);
+  const [wishlistPopupOpen, setWishlistPopupOpen] = useState(false);
   const [mobileSearchQuery, setMobileSearchQuery] = useState("");
   useEffect(() => {
     setMobileSearchOpen(false);
@@ -646,13 +646,16 @@ function StoreHeaderBar({
     return () => window.clearTimeout(id);
   }, [locale, router]);
 
-  // Pure neutral frosted glass on header capsules (v3.2.7: adaptive color lives on the full page background, never on the header)
+  // Real multi-layered frosted liquid glass on header capsules (v1.0.0)
+  const effectiveGlassOpacity = Math.min(82, Math.max(46, mobileBgOpacity));
   const mobileCapsuleBgStyle: CSSProperties = {
-    backgroundColor: `rgb(var(--glass-surface-rgb) / ${mobileBgOpacity}%)`,
+    background: `linear-gradient(145deg, rgb(var(--glass-surface-rgb) / ${effectiveGlassOpacity}%), rgb(var(--glass-surface-rgb) / ${Math.max(32, effectiveGlassOpacity - 18)}%))`,
+    WebkitBackdropFilter: "blur(24px) saturate(180%)",
+    backdropFilter: "blur(24px) saturate(180%)",
   };
 
   const mobileGlassSurfaceClass =
-    "border border-border/60 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-16px_rgba(0,0,0,0.18)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35),0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[background-color,border-color] duration-700";
+    "border border-white/45 dark:border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.65),inset_0_-1px_1px_rgba(0,0,0,0.04),0_10px_30px_-10px_rgba(0,0,0,0.22)] dark:shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.2),inset_0_-1px_1px_rgba(0,0,0,0.35),0_12px_32px_-10px_rgba(0,0,0,0.72)] transition-[background,border-color,box-shadow] duration-500";
   const mobileBoxCircleSize =
     mobileSize === "compact"
       ? "h-[52px] w-[52px]"
@@ -2903,8 +2906,9 @@ function StoreHeaderBar({
                     <MobileHeaderLogoOrb
                       locale={locale}
                       brandName={brandName}
-                      mainLogoUrl={faviconUrl || currentLogoUrl}
+                      mainLogoUrl={currentLogoUrl || faviconUrl}
                       mainLogoAlt={headerLogoAlt || storeName || "Logo"}
+                      websiteIconUrl={faviconUrl}
                       vendorName={productHeaderContext?.vendorName}
                       vendorSlug={productHeaderContext?.vendorSlug}
                       vendorLogoUrl={productHeaderContext?.vendorLogo}
@@ -2926,7 +2930,7 @@ function StoreHeaderBar({
                       "relative isolate flex min-w-0 flex-1 items-center rounded-full text-foreground",
                       mobileBoxMiddleHeight,
                       mobileGlassSurfaceClass,
-                      (mobileGlassy || mobileBgOpacity < 100) && "backdrop-blur-md",
+                      (mobileGlassy || mobileBgOpacity < 100) && "backdrop-blur-2xl backdrop-saturate-150",
                     )}
                   >
                     {!mounted && !brandName ? (
@@ -3044,12 +3048,12 @@ function StoreHeaderBar({
                     onOpenMenu={() => setIsOpen(true)}
                     onOpenSearch={() => setMobileSearchOpen((prev) => !prev)}
                     onOpenNotifications={() => {
-                      setQuickHubTab("notifications");
-                      setQuickHubOpen(true);
+                      setWishlistPopupOpen(false);
+                      setNotificationsPopupOpen(true);
                     }}
                     onOpenWishlist={() => {
-                      setQuickHubTab("wishlist");
-                      setQuickHubOpen(true);
+                      setNotificationsPopupOpen(false);
+                      setWishlistPopupOpen(true);
                     }}
                     websiteLogoUrl={faviconUrl || currentLogoUrl}
                     websiteLogoAlt={headerLogoAlt || brandName}
@@ -3065,11 +3069,17 @@ function StoreHeaderBar({
                   />
                 </div>
 
-                {/* Real-time Notifications & Wishlist Popup (opened ONLY from Header Box 3) */}
-                <HeaderQuickHubSheet
-                  open={quickHubOpen}
-                  onOpenChange={setQuickHubOpen}
-                  initialTab={quickHubTab}
+                {/* Separate Real-time Notifications Popup */}
+                <NotificationsPopupSheet
+                  open={notificationsPopupOpen}
+                  onOpenChange={setNotificationsPopupOpen}
+                  locale={locale}
+                />
+
+                {/* Separate Real-time Wishlist Popup */}
+                <WishlistPopupSheet
+                  open={wishlistPopupOpen}
+                  onOpenChange={setWishlistPopupOpen}
                   locale={locale}
                 />
 

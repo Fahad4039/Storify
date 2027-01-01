@@ -229,21 +229,35 @@ export function MobileHeaderBreadcrumb({
         className,
       )}
     >
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait" initial={false} custom={direction}>
         <motion.div
           key={current.key}
-          initial={
+          custom={direction}
+          variants={
             reducedMotion
-              ? false
-              : { opacity: 0, y: direction > 0 ? 14 : -14, scale: 0.94 }
+              ? undefined
+              : {
+                  enter: (dir: number) => ({
+                    opacity: 0,
+                    y: dir > 0 ? 16 : -16,
+                    scale: 0.94,
+                  }),
+                  center: {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                  },
+                  exit: (dir: number) => ({
+                    opacity: 0,
+                    y: dir > 0 ? -16 : 16,
+                    scale: 0.94,
+                  }),
+                }
           }
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={
-            reducedMotion
-              ? { opacity: 0 }
-              : { opacity: 0, y: direction > 0 ? -14 : 14, scale: 0.94 }
-          }
-          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          initial={reducedMotion ? false : "enter"}
+          animate="center"
+          exit={reducedMotion ? { opacity: 0 } : "exit"}
+          transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
           className="flex max-w-full items-center justify-center"
         >
           {current.href ? (

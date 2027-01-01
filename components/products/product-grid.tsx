@@ -280,7 +280,7 @@ export async function ProductGrid(props: ProductGridProps) {
           page 2 of a filtered grid silently became page 2 of the whole
           catalogue. */}
       {paged && props.appearance === "electronics" && (
-          <div className="mt-10 flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-10 flex flex-col items-center justify-center gap-3 border-t border-border pt-6 text-center">
             <p className="text-sm text-muted-foreground">
               {t("productsPage.showingCount", {
                 // The organic page window; sponsored extras on page 1 are

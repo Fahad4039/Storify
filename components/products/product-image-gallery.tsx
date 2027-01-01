@@ -338,7 +338,7 @@ export function ProductImageGallery({
           fitFor={fitFor}
           imagePadding={imagePadding}
           onOpenFullscreen={openViewer}
-          autoPlay={look?.carouselAutoPlay ?? true}
+          autoPlay={false}
           autoPlaySeconds={look?.carouselAutoPlaySeconds ?? 10}
           paused={isFullscreenOpen}
           rating={look?.rating}

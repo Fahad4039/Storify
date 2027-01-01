@@ -52,6 +52,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useCurrency } from "@/providers/currency-provider";
 import { useProductPurchase } from "./product-purchase";
 import { useHeaderAmbientColor } from "@/components/store/header-breadcrumb-bridge";
 import { QuoteButton } from "./product-purchase-rows";
@@ -291,7 +292,7 @@ function SwipeToBuyControl({
       }}
       style={HEADER_GLASS_STYLE}
       className={cn(
-        "relative flex h-[52px] min-w-0 flex-1 select-none items-center overflow-hidden rounded-full px-1.5 touch-none",
+        "relative flex h-[52px] min-w-0 flex-1 select-none items-center overflow-hidden rounded-full px-1.5 touch-pan-y",
         HEADER_GLASS_CLASS,
         pressed && "ring-1 ring-foreground/15",
         disabled ? "opacity-50" : "cursor-grab active:cursor-grabbing",
@@ -416,6 +417,7 @@ function RotatingInfoLine({
   const points = estimateEarnedPoints(rule, amount, 0);
   const router = useRouter();
   const { facts: protection, say } = usePaymentProtection();
+  const { formatPrice } = useCurrency();
   const { product, locale, fulfillment, finalSale, selectedVariant } = useProductPurchase();
   const [pointsSheetOpen, setPointsSheetOpen] = useState(false);
   const [protectionSheetOpen, setProtectionSheetOpen] = useState(false);
@@ -530,7 +532,7 @@ function RotatingInfoLine({
             infoDidSwipe.current = false;
           }
         }}
-        className="relative flex min-h-[28px] w-full touch-pan-x select-none items-center justify-center px-2"
+        className="relative flex min-h-[28px] w-full  select-none items-center justify-center px-2"
       >
         <AnimatePresence mode="wait" initial={false}>
           {active === "points" ? (
@@ -685,6 +687,29 @@ function RotatingInfoLine({
             }
             return undefined;
           })(),
+          vendorSlug: (() => {
+            const v = (product as { vendor?: unknown })?.vendor;
+            if (v && typeof v === "object" && "slug" in v) {
+              return String((v as { slug?: string }).slug || "");
+            }
+            return undefined;
+          })(),
+          vendorLogo: (() => {
+            const v = (product as { vendor?: unknown })?.vendor;
+            if (v && typeof v === "object" && "logo" in v) {
+              return String((v as { logo?: string }).logo || "") || undefined;
+            }
+            return undefined;
+          })(),
+          vendorVerified: (() => {
+            const v = (product as { vendor?: unknown })?.vendor;
+            if (v && typeof v === "object" && "verified" in v) {
+              return Boolean((v as { verified?: boolean }).verified);
+            }
+            return false;
+          })(),
+          image: product?.media?.[0]?.url || product?.media?.[0]?.thumbnailUrl,
+          priceLabel: amount > 0 ? formatPrice(amount) : undefined,
           variantId: selectedVariant?._id ? String(selectedVariant._id) : undefined,
           variantName: selectedVariant?.name,
         }}
@@ -799,6 +824,7 @@ export function ProductMobileBottomBar() {
 
   // Completely independent states for Cart and Buy Now
   const [cartStatus, setCartStatus] = useState<ActionPhase>("idle");
+  const [cartActionMode, setCartActionMode] = useState<"initial" | "more">("initial");
   const [buyStatus, setBuyStatus] = useState<ActionPhase>("idle");
 
   // VIP Two-Phase Close-Then-Open transition between "cart" and "buy"
@@ -819,7 +845,7 @@ export function ProductMobileBottomBar() {
     } else {
       idleResumeTimerRef.current = window.setTimeout(() => {
         setIsInteracting(false);
-      }, 6000);
+      }, 10_000);
     }
   }, []);
 
@@ -835,9 +861,15 @@ export function ProductMobileBottomBar() {
         setSpotlight(target);
         return;
       }
-      // Smooth, immediate choreographed swap — zero empty gap between buttons
-      setSpotlight(target);
-      setTransitionPhase("idle");
+      // v1.0.0: Genuine one-by-one animation — close active box first, then open next box
+      const closingPhase: TransitionPhase =
+        spotlight === "buy" ? "closing-buy" : "closing-cart";
+      setTransitionPhase(closingPhase);
+      transitionTimerRef.current = window.setTimeout(() => {
+        setSpotlight(target);
+        setTransitionPhase("idle");
+        transitionTimerRef.current = null;
+      }, 360);
     },
     [reducedMotion, spotlight, transitionPhase],
   );
@@ -945,10 +977,11 @@ export function ProductMobileBottomBar() {
     setStepIndex((prev) => (prev + dir + steps.length) % steps.length);
   };
 
-  const triggerCartAction = async () => {
+  const triggerCartAction = async (mode: "initial" | "more" = "initial") => {
     if (purchaseShut || cartStatus !== "idle") return;
     markInteracting(true);
     const rect = cartBtnRef.current?.getBoundingClientRect();
+    setCartActionMode(mode);
     setCartStatus("loading");
     try {
       await handleAddToCart();
@@ -1184,7 +1217,7 @@ export function ProductMobileBottomBar() {
                 cartExpanded || !showBuySlot ? "min-w-0 flex-1" : "w-[52px] shrink-0",
               )}
             >
-              {cartExpanded && isInCart ? (
+              {cartExpanded && isInCart && cartStatus === "idle" ? (
                 <>
                   <motion.button
                     type="button"
@@ -1213,7 +1246,7 @@ export function ProductMobileBottomBar() {
                     whileTap={reducedMotion ? undefined : { scale: 0.94 }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      void triggerCartAction();
+                      void triggerCartAction("more");
                     }}
                     disabled={purchaseShut || isAddingToCart || cartStatus !== "idle"}
                     style={cartStatus === "done" ? undefined : syncedCtaStyle}
@@ -1306,9 +1339,13 @@ export function ProductMobileBottomBar() {
                         className="truncate whitespace-nowrap"
                       >
                         {cartStatus === "loading"
-                          ? "Adding..."
+                          ? cartActionMode === "more"
+                            ? "Adding more!"
+                            : "Adding to cart"
                           : cartStatus === "done"
-                            ? "Added!"
+                            ? cartActionMode === "more"
+                              ? "Adding more!"
+                              : "Added to cart!"
                             : "Add to Cart"}
                       </motion.span>
                     ) : null}
@@ -1412,7 +1449,8 @@ export function ProductMobileBottomBar() {
                   setStepIndex(nextIdx);
                 }
               }}
-              className="flex w-full min-w-0 snap-x snap-mandatory overflow-x-auto touch-pan-x scroll-smooth py-3 -my-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              style={{ touchAction: "pan-x pan-y" }}
+              className="flex w-full min-w-0 snap-x snap-mandatory overflow-x-auto scroll-smooth py-3 -my-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {steps.map((step, sIdx) => (
                 <div
@@ -1450,25 +1488,23 @@ export function ProductMobileBottomBar() {
                                 selected
                                   ? isColor && swatch
                                     ? {
-                                        backgroundColor: `color-mix(in srgb, ${swatch} 22%, transparent)`,
+                                        backgroundColor: swatch,
                                         borderColor: swatch,
-                                        boxShadow: `0 0 0 1.5px ${swatch}, 0 0 16px 1px color-mix(in srgb, ${swatch} 75%, transparent), 0 0 28px -2px color-mix(in srgb, ${swatch} 48%, transparent)`,
+                                        color: "#ffffff",
                                       }
                                     : {
-                                        backgroundColor: `color-mix(in srgb, ${accent} 18%, transparent)`,
-                                        borderColor: `color-mix(in srgb, ${accent} 82%, transparent)`,
-                                        boxShadow: `0 0 0 1.5px color-mix(in srgb, ${accent} 90%, transparent), 0 0 16px 1px color-mix(in srgb, ${accent} 70%, transparent), 0 0 28px -2px color-mix(in srgb, ${accent} 45%, transparent)`,
-                                        color: liveAccentColor || undefined,
+                                        backgroundColor: accent,
+                                        borderColor: accent,
+                                        color: "#ffffff",
                                       }
                                   : {
-                                      borderColor: `color-mix(in srgb, ${accent} 34%, transparent)`,
-                                      boxShadow: `0 0 0 1px color-mix(in srgb, ${accent} 45%, transparent), 0 0 12px 0px color-mix(in srgb, ${accent} 42%, transparent)`,
+                                      borderColor: "color-mix(in srgb, currentColor 18%, transparent)",
                                     }
                               }
                               className={cn(
-                                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95",
+                                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors active:scale-95",
                                 selected
-                                  ? "border shadow-xs"
+                                  ? "text-white"
                                   : "bg-foreground/[0.05] text-foreground/90 hover:bg-foreground/10",
                               )}
                             >
@@ -1490,11 +1526,7 @@ export function ProductMobileBottomBar() {
                         {step.name}
                       </span>
                       <div
-                        style={{
-                          borderColor: `color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 38%, transparent)`,
-                          boxShadow: `0 0 0 1px color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 48%, transparent), 0 0 14px 0px color-mix(in srgb, ${liveAccentColor || "var(--primary)"} 45%, transparent)`,
-                        }}
-                        className="inline-flex h-8 items-center gap-1 rounded-full border bg-foreground/[0.05] px-1.5"
+                        className="inline-flex h-8 items-center gap-1 rounded-full border border-border/60 bg-foreground/[0.05] px-1.5"
                       >
                         <button
                           type="button"

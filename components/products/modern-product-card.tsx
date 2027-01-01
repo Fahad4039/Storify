@@ -614,9 +614,12 @@ export const ModernProductCard = memo(function ModernProductCard({
     : "Collect nearby";
   // Drives the price treatment: only a real markdown earns the sale pill.
   const hasDiscount = discountPercentage > 0 && Boolean(compareAtLabel);
-  const percentOffLabel = t.has("product.percentOff")
+  const rawPercentOffLabel = t.has("product.percentOff")
     ? t("product.percentOff", { percent: discountPercentage })
     : `${discountPercentage}% OFF`;
+  const percentOffLabel = rawPercentOffLabel.trim().startsWith("-")
+    ? rawPercentOffLabel
+    : `-${rawPercentOffLabel}`;
   const chooseOptionsLabel = t.has("product.chooseOptions")
     ? t("product.chooseOptions")
     : "Choose options";
@@ -1060,7 +1063,7 @@ export const ModernProductCard = memo(function ModernProductCard({
               if (vis.discountChipOnImage && discountPercentage > 0) {
                 cycleList.push({
                   key: "discount",
-                  label: `${discountPercentage}% OFF`,
+                  label: `-${discountPercentage}% OFF`,
                   kind: "discount",
                 });
               }

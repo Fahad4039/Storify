@@ -68,7 +68,7 @@ import { cn } from "@/lib/utils";
  * rows at the other densities too (36 is 18 rows of 2, 6 of 6) — a full page
  * never ends on a half-empty row whichever view is picked.
  */
-const PAGE_SIZE = 36;
+const PAGE_SIZE = 100;
 
 /**
  * The products listing core — title, filters, sort toolbar and grid — under

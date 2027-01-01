@@ -479,64 +479,51 @@ export function ProductFiltersLocation({
         onFocusCapture={requestCounts}
       >
         <div className="flex items-baseline justify-between">
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             {t("location.radius")}
           </span>
-          <span
-            className={cn(
-              "text-xs font-semibold",
-              !hasCoordinates && "text-muted-foreground",
-            )}
-          >
-            {/* Reads from the dragged step, not the committed one, so the
-                number tracks the thumb instead of lagging a navigation
-                behind it. */}
-            {shownRadiusKm === null || !hasCoordinates
+          <span className="text-xs font-bold text-foreground">
+            {shownRadiusKm === null
               ? t("location.everywhere")
               : t("location.withinKm", { km: shownRadiusKm })}
           </span>
         </div>
 
-        {/* Inert without a point to measure from — a city names an area, and
-            a 5 km radius from an arbitrary spot inside it would be a lie.
-            Visible rather than hidden so the capability is discoverable, with
-            the line below saying exactly what switches it on. */}
-        <Slider
-          min={0}
-          max={EVERYWHERE_RADIUS_INDEX}
-          step={1}
-          value={[hasCoordinates ? shownIndex : EVERYWHERE_RADIUS_INDEX]}
-          // Follow the drag locally, navigate only on release: committing on
-          // every tick would fire a navigation per pixel of travel.
-          onValueChange={(values) =>
-            setDraft({ from: radiusIndex, index: values[0] })
-          }
-          onValueCommit={(values) => applyRadius(values[0])}
-          disabled={!hasCoordinates}
-          aria-label={t("location.radius")}
-          className={cn(
-            !hasCoordinates &&
-              "[&_[data-slot=slider-range]]:bg-muted-foreground/30 [&_[data-slot=slider-thumb]]:border-muted-foreground/40",
-          )}
-        />
+        {/* Always interactive on mobile & desktop so shoppers can slide radius freely */}
+        <div className="py-2 touch-none">
+          <Slider
+            min={0}
+            max={EVERYWHERE_RADIUS_INDEX}
+            step={1}
+            value={[shownIndex]}
+            onValueChange={(values) =>
+              setDraft({ from: radiusIndex, index: values[0] })
+            }
+            onValueCommit={(values) => applyRadius(values[0])}
+            aria-label={t("location.radius")}
+            className="cursor-pointer [&_[data-slot=slider-thumb]]:size-5 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-track]]:h-2"
+          />
+        </div>
 
-        {/* Ticks, so the discrete steps behind the track are visible and the
-            shopper can see which stop they are dragging toward. */}
-        <div
-          aria-hidden="true"
-          className="flex justify-between px-0.5 text-[10px] text-muted-foreground"
-        >
+        {/* Tappable step pills for effortless mobile selection */}
+        <div className="flex items-center justify-between gap-1 pt-0.5 text-[10px] text-muted-foreground">
           {[...RADIUS_STEPS_KM, null].map((km, index) => (
-            <span
+            <button
               key={km ?? "everywhere"}
+              type="button"
+              onClick={() => {
+                setDraft({ from: radiusIndex, index });
+                applyRadius(index);
+              }}
               className={cn(
-                hasCoordinates &&
-                  index === shownIndex &&
-                  "font-semibold text-foreground",
+                "rounded-full px-1.5 py-0.5 transition-colors",
+                index === shownIndex
+                  ? "bg-primary font-bold text-primary-foreground"
+                  : "hover:bg-muted hover:text-foreground",
               )}
             >
-              {km ?? t("location.anyDistance")}
-            </span>
+              {km ? `${km}k` : t("location.anyDistance")}
+            </button>
           ))}
         </div>
 

@@ -259,42 +259,28 @@ export function HeaderQuickHubSheet({
         className="flex w-full max-w-md flex-col border-l border-border/60 bg-background/95 p-0 backdrop-blur-xl"
       >
         <SheetHeader className="border-b border-border/60 px-5 py-4">
-          <div className="flex items-center justify-between gap-2">
-            <SheetTitle className="bg-gradient-to-r from-foreground to-foreground/45 bg-clip-text text-lg font-bold tracking-tight text-transparent">
-              {activeTab === "notifications" ? "Notifications" : "Wishlist"}
-            </SheetTitle>
-            <div className="inline-flex rounded-full border border-border/60 bg-muted/40 p-0.5">
-              <button
-                type="button"
-                onClick={() => setActiveTab("notifications")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all",
-                  activeTab === "notifications"
-                    ? "bg-foreground text-background shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
+          <div className="flex items-center justify-between gap-2 pr-7">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06] text-foreground">
+                {activeTab === "notifications" ? (
+                  <Bell className="h-4 w-4" />
+                ) : (
+                  <Heart className="h-4 w-4 text-rose-500" />
                 )}
-              >
-                <Bell className="h-3.5 w-3.5" />
-                <span>Alerts</span>
-                {unreadCount > 0 ? (
-                  <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
-                    {unreadCount}
-                  </span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("wishlist")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all",
-                  activeTab === "wishlist"
-                    ? "bg-foreground text-background shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Heart className="h-3.5 w-3.5" />
-                <span>Wishlist</span>
-              </button>
+              </span>
+              <SheetTitle className="text-base font-bold tracking-tight text-foreground">
+                {activeTab === "notifications" ? "Notifications" : "Wishlist"}
+              </SheetTitle>
+              {activeTab === "notifications" && unreadCount > 0 ? (
+                <span className="rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              ) : null}
+              {activeTab === "wishlist" && wishlistItems.length > 0 ? (
+                <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                  {wishlistItems.length}
+                </span>
+              ) : null}
             </div>
           </div>
         </SheetHeader>
@@ -471,5 +457,37 @@ export function HeaderQuickHubSheet({
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+export function NotificationsPopupSheet({
+  open,
+  onOpenChange,
+  locale,
+  onNotificationsChanged,
+}: Omit<HeaderQuickHubSheetProps, "initialTab">) {
+  return (
+    <HeaderQuickHubSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      initialTab="notifications"
+      locale={locale}
+      onNotificationsChanged={onNotificationsChanged}
+    />
+  );
+}
+
+export function WishlistPopupSheet({
+  open,
+  onOpenChange,
+  locale,
+}: Omit<HeaderQuickHubSheetProps, "initialTab" | "onNotificationsChanged">) {
+  return (
+    <HeaderQuickHubSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      initialTab="wishlist"
+      locale={locale}
+    />
   );
 }
