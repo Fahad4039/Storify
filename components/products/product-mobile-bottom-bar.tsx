@@ -770,6 +770,15 @@ export function ProductMobileBottomBar() {
 
   // Back-in-stock swipe notify state (when product is out of stock)
   const [notifyStatus, setNotifyStatus] = useState<ActionPhase>("idle");
+  const notifyResetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (notifyResetTimerRef.current !== null) {
+        window.clearTimeout(notifyResetTimerRef.current);
+      }
+    };
+  }, []);
   const [notifySheetOpen, setNotifySheetOpen] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState("");
   const [notifySubmitting, setNotifySubmitting] = useState(false);
@@ -1146,6 +1155,13 @@ export function ProductMobileBottomBar() {
         setNotifyStatus("done");
         setNotifySheetOpen(false);
         toast.success("We'll notify you as soon as this item is back in stock!");
+        if (notifyResetTimerRef.current !== null) {
+          window.clearTimeout(notifyResetTimerRef.current);
+        }
+        notifyResetTimerRef.current = window.setTimeout(() => {
+          setNotifyStatus("idle");
+          notifyResetTimerRef.current = null;
+        }, 3000);
         return true;
       } catch (err) {
         setNotifyStatus("idle");

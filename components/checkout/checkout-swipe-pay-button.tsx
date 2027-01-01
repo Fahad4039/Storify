@@ -133,8 +133,8 @@ export function CheckoutSwipePayButton({
         }
       }}
       className={cn(
-        "relative flex h-[54px] w-full select-none items-center overflow-hidden rounded-full border border-primary/35 bg-primary/10 p-1 shadow-md backdrop-blur-md transition-all touch-none",
-        pressed && "ring-2 ring-primary/30",
+        "relative flex h-[54px] w-full select-none items-center overflow-hidden rounded-full border border-black/25 bg-black/10 p-1 shadow-md transition-all touch-none dark:border-white/25 dark:bg-white/10",
+        pressed && "ring-2 ring-black/30 dark:ring-white/30",
         disabled ? "cursor-not-allowed opacity-50" : isBusy ? "cursor-wait" : "cursor-grab active:cursor-grabbing",
         className,
       )}
@@ -142,7 +142,7 @@ export function CheckoutSwipePayButton({
       {/* Dynamic progress fill */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-75"
+        className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-black transition-[width] duration-75 dark:bg-white"
         style={{
           width: isBusy
             ? "100%"
@@ -157,7 +157,7 @@ export function CheckoutSwipePayButton({
           aria-hidden="true"
           animate={{ x: ["-120%", "220%"] }}
           transition={{ duration: 2.6, repeat: Infinity, repeatDelay: 1.4, ease: "easeInOut" }}
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-primary/20 to-transparent skew-x-[-18deg]"
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-black/15 to-transparent skew-x-[-18deg] dark:via-white/20"
         />
       ) : null}
 
@@ -165,7 +165,7 @@ export function CheckoutSwipePayButton({
       <div
         className={cn(
           "pointer-events-none relative z-10 flex w-full items-center justify-center gap-2 px-14 text-center text-sm font-bold tracking-tight transition-opacity",
-          isBusy ? "text-primary-foreground" : "text-foreground",
+          isBusy ? "text-white dark:text-black" : "text-foreground",
         )}
         style={{ opacity: isBusy ? 1 : Math.max(0.2, 1 - progress * 1.15) }}
       >
@@ -196,7 +196,7 @@ export function CheckoutSwipePayButton({
               ? { type: "tween", duration: 0.02 }
               : { type: "spring", stiffness: 420, damping: 30 }
           }
-          className="absolute left-1 top-1 z-20 flex h-[44px] w-[44px] items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.35)]"
+          className="absolute left-1 top-1 z-20 flex h-[44px] w-[44px] items-center justify-center rounded-full bg-black text-white shadow-[0_6px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.25)] dark:bg-white dark:text-black"
         >
           <motion.span
             animate={
@@ -216,7 +216,7 @@ export function CheckoutSwipePayButton({
       {!isBusy ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-3.5 z-10 text-primary/60"
+          className="pointer-events-none absolute right-3.5 z-10 text-black/60 dark:text-white/60"
           style={{ opacity: Math.max(0.25, 1 - progress) }}
         >
           <ShieldCheck className="h-4 w-4" />

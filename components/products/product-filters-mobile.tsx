@@ -132,11 +132,9 @@ export function ProductFiltersMobile({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="bottom"
-          className="mx-auto flex max-h-[84dvh] w-full max-w-lg flex-col gap-0 rounded-t-3xl border-t border-border/60 bg-background/95 p-0 backdrop-blur-2xl dark:border-white/15 dark:bg-zinc-950/95"
+          className="mx-auto flex max-h-[84dvh] w-full max-w-lg flex-col gap-0 rounded-t-3xl border-t border-border/60 bg-background/[0.98] p-0 dark:border-white/15 dark:bg-zinc-950/[0.98]"
         >
-          <div className="flex justify-center pt-2.5">
-            <span className="h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
-          </div>
+
 
           <SheetHeader className="flex flex-row items-center justify-between border-b border-border/50 px-5 py-3">
             <SheetTitle className="flex items-center gap-2 text-base font-bold">

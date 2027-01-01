@@ -777,7 +777,7 @@ export function ProductQuickViewModal({
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/25" />
+
 
         {/* Media leads, full-width and tall enough to recognise the product —
             contain, not cover, so tall items (dresses, phones) aren't

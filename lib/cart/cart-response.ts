@@ -65,7 +65,7 @@ export function withLineFacts<T extends object>(item: T, fact: CartProductFacts 
     variantOptions: fact?.variantOptions,
     compareAtPrice: fact?.compareAtPrice,
     featured: fact?.featured || undefined,
-    isDigital: fact ? !fact.requiresShipping : undefined,
+    isDigital: fact?.isDigital || undefined,
     customBadges: fact?.customBadges && fact.customBadges.length > 0 ? fact.customBadges : undefined,
     finalSale: fact?.finalSale || undefined,
     // Only a rate of its own is sent: absent, the line takes the store's.

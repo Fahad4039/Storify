@@ -6,10 +6,11 @@ import { ElectronicsSectionHeading } from "@/components/store/sections/themes/el
 type SectionTabId = "overview" | "product-details" | "description" | "reviews";
 
 /**
- * Product Page 4 Info Sections (Storify v1.0.0):
+ * Product Page 4 Info Sections (Storify Launch 1.0.1):
  * - Overview, Product Details, Description, Reviews are ALL permanently open (no dropdown/accordion).
- * - Completely transparent (no card/box background).
- * - All 4 section headings centered.
+ * - Product Details slot is always mounted so SKU / Category / Origin / Barcode ALWAYS live
+ *   strictly inside Product Details and NEVER leak after Reviews.
+ * - Completely transparent (no card/box background), all 4 section headings centered.
  */
 export function ProductSectionTabs({
   sectionTargets,
@@ -25,9 +26,7 @@ export function ProductSectionTabs({
 
   const sectionTabs: { id: SectionTabId; label: string }[] = [
     { id: "overview", label: "Overview" },
-    ...(sectionTargets.specifications
-      ? [{ id: "product-details" as const, label: "Product Details" }]
-      : []),
+    { id: "product-details", label: "Product Details" },
     { id: "description", label: "Description" },
     ...(sectionTargets.reviews
       ? [{ id: "reviews" as const, label: "Reviews" }]
@@ -116,7 +115,7 @@ export function ProductSectionTabs({
       const tab = detail?.tab;
       if (tab === "reviews" && sectionTargets.reviews) {
         scrollToTarget("reviews");
-      } else if (tab === "specifications" && sectionTargets.specifications) {
+      } else if (tab === "specifications") {
         scrollToTarget("product-details");
       } else if (tab === "description") {
         scrollToTarget("description");

@@ -10,7 +10,7 @@
  */
 
 import { useRef, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useDragControls } from "motion/react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useStoreDefaultLocale } from "@/hooks/use-locale-navigation";
 import Link from "@/components/language/link";
@@ -130,6 +130,75 @@ function QtyStepper({
       >
         <Plus className="h-3.5 w-3.5" aria-hidden />
       </button>
+    </div>
+  );
+}
+
+
+function ElectronicsCartDraggableRow({
+  disabled,
+  tossDir,
+  onTossConfirm,
+  lineGridClass,
+  children,
+}: {
+  disabled: boolean;
+  tossDir?: 1 | -1;
+  onTossConfirm: (dir: 1 | -1) => void;
+  lineGridClass: string;
+  children: (startTitleDrag: (e: React.PointerEvent) => void) => React.ReactNode;
+}) {
+  const dragControls = useDragControls();
+  const startTitleDrag = (e: React.PointerEvent) => {
+    if (disabled) return;
+    dragControls.start(e);
+  };
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-border/75 bg-card/85 shadow-xs dark:border-white/12 dark:bg-zinc-900/80">
+      {/* Revealed Toss-Out backdrop when swiping the title sideways */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 my-1 flex items-center justify-between rounded-2xl bg-destructive/10 px-6 text-xs font-bold text-destructive"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <Trash2 className="h-4 w-4" />
+          <span>Toss out</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span>Toss out</span>
+          <Trash2 className="h-4 w-4" />
+        </span>
+      </div>
+
+      <motion.article
+        drag={disabled ? false : "x"}
+        dragControls={dragControls}
+        dragListener={false}
+        dragConstraints={{ left: -140, right: 140 }}
+        dragElastic={0.22}
+        dragSnapToOrigin={!tossDir}
+        onDragEnd={(_, info) => {
+          if (Math.abs(info.offset.x) >= 85 || Math.abs(info.velocity.x) >= 440) {
+            onTossConfirm(info.offset.x >= 0 ? 1 : -1);
+          }
+        }}
+        animate={
+          tossDir
+            ? {
+                x: tossDir * 240,
+                y: 64,
+                rotate: tossDir * 14,
+                opacity: 0,
+                scale: 0.88,
+              }
+            : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
+        }
+        transition={{ type: "spring", stiffness: 360, damping: 28 }}
+        className={`relative z-10 grid grid-cols-[100px_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-2xl bg-card/95 p-3.5 md:items-center md:gap-x-0 md:px-4 md:py-4 ${lineGridClass}`}
+      >
+        {children(startTitleDrag)}
+      </motion.article>
     </div>
   );
 }
@@ -286,46 +355,15 @@ export function ElectronicsCart() {
 
 
     return (
-      <div key={itemKey} className="relative overflow-hidden rounded-2xl border border-border/75 bg-card/85 shadow-xs dark:border-white/12 dark:bg-zinc-900/80">
-        {/* Revealed Toss-Out backdrop when swiping sideways */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 my-1 flex items-center justify-between rounded-2xl bg-destructive/10 px-6 text-xs font-bold text-destructive"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <Trash2 className="h-4 w-4" />
-            <span>Toss out</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span>Toss out</span>
-            <Trash2 className="h-4 w-4" />
-          </span>
-        </div>
-
-        <motion.article
-          drag={isUpdating || Boolean(tossDir) ? false : "x"}
-          dragConstraints={{ left: -140, right: 140 }}
-          dragElastic={0.22}
-          dragSnapToOrigin={!tossDir}
-          onDragEnd={(_, info) => {
-            if (Math.abs(info.offset.x) >= 90 || Math.abs(info.velocity.x) >= 480) {
-              requestTossConfirm(info.offset.x >= 0 ? 1 : -1);
-            }
-          }}
-          animate={
-            tossDir
-              ? {
-                  x: tossDir * 240,
-                  y: 64,
-                  rotate: tossDir * 14,
-                  opacity: 0,
-                  scale: 0.88,
-                }
-              : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
-          }
-          transition={{ type: "spring", stiffness: 360, damping: 28 }}
-          className={`relative z-10 grid grid-cols-[100px_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-2xl bg-card/95 p-3.5 md:items-center md:gap-x-0 md:px-4 md:py-4 ${LINE_GRID}`}
-        >
+      <ElectronicsCartDraggableRow
+        key={itemKey}
+        disabled={isUpdating || Boolean(tossDir)}
+        tossDir={tossDir}
+        onTossConfirm={requestTossConfirm}
+        lineGridClass={LINE_GRID}
+      >
+        {(startTitleDrag) => (
+          <>
           {/* Full uncut square product image box */}
           <div className="relative h-[100px] w-[100px] overflow-hidden rounded-2xl border border-border/50 bg-muted/30 p-1.5 md:h-[96px] md:w-[96px]">
             {item.image ? (
@@ -352,8 +390,9 @@ export function ElectronicsCart() {
             <div className="flex items-start justify-between gap-2 md:block">
               <div className="min-w-0">
                 <NameHeading
-                  className="text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground"
-                  title={item.name}
+                  onPointerDown={startTitleDrag}
+                  className="cursor-grab touch-pan-y select-none text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground active:cursor-grabbing"
+                  title="Drag title sideways to remove"
                 >
                   <AutoScrollText title={item.name}>{item.name}</AutoScrollText>
                 </NameHeading>
@@ -518,8 +557,9 @@ export function ElectronicsCart() {
           </div>
 
 
-        </motion.article>
-      </div>
+          </>
+        )}
+      </ElectronicsCartDraggableRow>
     );
   };
 
@@ -770,7 +810,7 @@ export function ElectronicsCart() {
             data-slot="button"
             onClick={handleCheckout}
             disabled={quantityBlocked}
-            className="mt-5 flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] bg-primary px-4 text-[14px] font-semibold leading-none text-primary-foreground transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-5 flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] bg-black px-4 text-[14px] font-semibold leading-none text-white transition-opacity hover:bg-black/90 focus:outline-none focus:ring-2 focus:ring-black/30 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-white/90 dark:focus:ring-white/30"
           >
             <Lock className="h-4 w-4" aria-hidden />
             {t("cart.proceedToCheckout")}
@@ -791,7 +831,7 @@ export function ElectronicsCart() {
           <Link
             href="/products"
             data-slot="button"
-            className="flex h-[44px] w-full items-center justify-center gap-2 rounded-[10px] border border-primary/25 bg-background px-4 text-[14px] font-semibold leading-none text-store-link transition-colors hover:bg-primary/5 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="flex h-[44px] w-full items-center justify-center gap-2 rounded-[10px] border border-black/20 bg-background px-4 text-[14px] font-semibold leading-none text-foreground transition-colors hover:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-black/20 dark:border-white/20 dark:focus:ring-white/20"
           >
             {t("cart.continueShopping")}
             <ArrowRight className="h-4 w-4" aria-hidden />

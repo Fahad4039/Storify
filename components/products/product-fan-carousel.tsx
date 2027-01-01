@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
-import { ArrowUpRight, Heart, Star } from "lucide-react";
+import { ArrowUpRight, Box, ChevronLeft, ChevronRight, Heart, Play, Star } from "lucide-react";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { useActiveVisibility } from "@/hooks/use-active-visibility";
 import { BadgeIcon } from "@/lib/products/badge-icons";
@@ -48,6 +48,7 @@ interface ProductFanCarouselProps {
  */
 function HangingDiscountTag({
   badges,
+  active,
   reducedMotion,
   boundsRef,
 }: {
@@ -56,97 +57,92 @@ function HangingDiscountTag({
   reducedMotion: boolean;
   boundsRef: RefObject<HTMLDivElement | null>;
 }) {
-  const visibleBadges = badges.slice(0, 3);
-  const [expanded, setExpanded] = useState(false);
-  const didDragRef = useRef(false);
+  const visibleBadges = badges.slice(0, 4);
+  const [badgeIdx, setBadgeIdx] = useState(0);
+  const [isDraggingRibbon, setIsDraggingRibbon] = useState(false);
+
+  useEffect(() => {
+    if (visibleBadges.length <= 1 || !active || reducedMotion || isDraggingRibbon) return;
+    const id = window.setInterval(() => {
+      setBadgeIdx((prev) => (prev + 1) % visibleBadges.length);
+    }, 4600);
+    return () => window.clearInterval(id);
+  }, [active, isDraggingRibbon, reducedMotion, visibleBadges.length]);
 
   if (visibleBadges.length === 0) return null;
 
-  const primary = visibleBadges[0];
-  const extras = visibleBadges.slice(1);
+  const current = visibleBadges[badgeIdx % visibleBadges.length];
 
   return (
     <motion.div
-      drag={reducedMotion ? false : true}
+      initial={reducedMotion ? { opacity: 1 } : { y: -28, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 320, damping: 24, mass: 0.7 }}
+      drag={!reducedMotion}
       dragConstraints={boundsRef}
-      dragElastic={0.12}
+      dragSnapToOrigin
+      dragElastic={0.08}
       dragMomentum={false}
+      dragTransition={{ bounceStiffness: 420, bounceDamping: 22 }}
       onPointerDown={(e) => {
         e.stopPropagation();
-        didDragRef.current = false;
       }}
       onDragStart={() => {
-        didDragRef.current = true;
+        setIsDraggingRibbon(true);
       }}
-      onDragEnd={(_, info) => {
-        if (info.offset.y > 18) {
-          setExpanded(true);
-        } else if (info.offset.y < -18) {
-          setExpanded(false);
-        }
-        window.setTimeout(() => {
-          didDragRef.current = false;
-        }, 60);
+      onDragEnd={() => {
+        setIsDraggingRibbon(false);
       }}
       onClick={(e) => {
         e.stopPropagation();
-        if (didDragRef.current) return;
-        setExpanded((prev) => !prev);
+        if (visibleBadges.length > 1) {
+          setBadgeIdx((prev) => (prev + 1) % visibleBadges.length);
+        }
       }}
-      style={{ touchAction: "none" }}
-      className="absolute left-3.5 top-0 z-30 flex cursor-grab select-none flex-col items-start active:cursor-grabbing"
+      style={{ willChange: "transform", touchAction: "none" }}
+      className={cn(
+        "absolute left-3.5 top-0 flex cursor-grab select-none flex-col items-center active:cursor-grabbing",
+        isDraggingRibbon ? "z-40" : "z-30",
+      )}
     >
-      {/* Upper attached hanging ribbon strap coming from top of Carousel Gallery */}
-      <div
-        className="mx-auto h-2.5 w-1.5 rounded-b-sm bg-foreground/25 dark:bg-white/30"
-        aria-hidden="true"
-      />
-      <div
-        style={{
-          ...(primary.color ? { backgroundColor: primary.color } : {}),
-          ...(primary.textColor ? { color: primary.textColor } : {}),
+      {/* Slow, gentle hanging ribbon motion */}
+      <motion.div
+        animate={
+          !reducedMotion && active && !isDraggingRibbon
+            ? { y: [0, 2.5, 0], rotate: [-1.2, 1.2, -1.2] }
+            : { y: 0, rotate: 0 }
+        }
+        transition={{
+          duration: 4.8,
+          repeat: Infinity,
+          ease: "easeInOut",
         }}
-        className="relative flex flex-col items-center rounded-b-xl rounded-t-sm bg-store-sale px-2.5 pb-2 pt-1.5 text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.24)]"
+        style={{ transformOrigin: "top center" }}
+        className="flex flex-col items-center"
       >
-        <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-extrabold tracking-tight tabular-nums">
-          {primary.icon ? <BadgeIcon name={primary.icon} className="h-3 w-3 shrink-0" /> : null}
-          <span>{primary.label}</span>
-        </span>
-
-        {/* Pull / press to open extra attached ribbon badges strictly inside the gallery */}
-        <AnimatePresence initial={false}>
-          {expanded && extras.length > 0 ? (
-            <motion.div
-              key="ribbon-extras"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-1.5 flex flex-col items-center gap-1 overflow-hidden border-t border-white/25 pt-1.5"
+        <div
+          style={{
+            ...(current.color ? { backgroundColor: current.color } : {}),
+            ...(current.textColor ? { color: current.textColor } : {}),
+            clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%)",
+          }}
+          className="relative flex items-center justify-center rounded-t-[2px] bg-store-sale px-3 pb-3 pt-2 text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.22)]"
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={`${current.label}-${badgeIdx % visibleBadges.length}`}
+              initial={reducedMotion ? { opacity: 1 } : { y: -8, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={reducedMotion ? { opacity: 0 } : { y: 8, opacity: 0 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-extrabold tracking-tight tabular-nums"
             >
-              {extras.map((badge, idx) => (
-                <span
-                  key={`${badge.label}-${idx}`}
-                  style={{
-                    ...(badge.color ? { backgroundColor: badge.color } : {}),
-                    ...(badge.textColor ? { color: badge.textColor } : {}),
-                  }}
-                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-black/15 px-2 py-0.5 text-[10px] font-bold tracking-tight tabular-nums"
-                >
-                  {badge.icon ? <BadgeIcon name={badge.icon} className="h-2.5 w-2.5 shrink-0" /> : null}
-                  <span>{badge.label}</span>
-                </span>
-              ))}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-
-        {/* Ribbon pull indicator bar */}
-        <span
-          aria-hidden="true"
-          className="mt-1 h-0.5 w-5 rounded-full bg-current opacity-45"
-        />
-      </div>
+              {current.icon ? <BadgeIcon name={current.icon} className="h-3 w-3 shrink-0" /> : null}
+              <span>{current.label}</span>
+            </motion.span>
+          </AnimatePresence>
+        </div>
+      </motion.div>
     </motion.div>
   );
 }
@@ -445,6 +441,9 @@ export function ProductFanCarousel({
           const opacity = absOffset === 0 ? 1 : absOffset === 1 ? 0.9 : 0.6;
           const zIndex = isDraggingRatingPill && isFront ? 9999 : 30 - absOffset * 10;
 
+          const isInteractiveMedia =
+            kind === "model" || kind === "video" || kind === "external_video";
+
           return (
             <motion.div
               key={item.id}
@@ -467,7 +466,7 @@ export function ProductFanCarousel({
                       mass: 0.6,
                     }
               }
-              drag={isFront && count > 1 ? "x" : false}
+              drag={isFront && count > 1 && !isInteractiveMedia ? "x" : false}
               dragDirectionLock
               dragMomentum={false}
               dragConstraints={{ left: 0, right: 0 }}
@@ -486,6 +485,9 @@ export function ProductFanCarousel({
                 pauseOnInteraction();
                 if (!isFront) {
                   goTo(index);
+                  return;
+                }
+                if (isInteractiveMedia) {
                   return;
                 }
                 const now = Date.now();
@@ -515,7 +517,9 @@ export function ProductFanCarousel({
                     ? "h-[294px] w-[71%] max-w-[282px] sm:h-[364px] sm:max-w-[332px] lg:h-[410px] lg:max-w-[370px]"
                     : "h-[286px] w-[78%] max-w-[312px] sm:h-[354px] sm:max-w-[366px] lg:h-[398px] lg:max-w-[408px]",
                 isFront
-                  ? "cursor-grab touch-pan-y active:cursor-grabbing"
+                  ? isInteractiveMedia
+                    ? "cursor-default"
+                    : "cursor-grab touch-pan-y active:cursor-grabbing"
                   : "cursor-pointer hover:opacity-95",
               )}
             >
@@ -544,7 +548,24 @@ export function ProductFanCarousel({
                   fit={fitFor(item)}
                   padding={imagePadding >= 0 ? imagePadding : 4}
                   hoverZoom={false}
+                  cameraControls={isFront && kind === "model"}
                 />
+
+                {isFront && isInteractiveMedia ? (
+                  <span className="pointer-events-none absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white shadow-sm">
+                    {kind === "model" ? (
+                      <>
+                        <Box className="h-3 w-3" />
+                        <span>3D View</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3 w-3 fill-current" />
+                        <span>{item.provider === "youtube" ? "YouTube" : "Video"}</span>
+                      </>
+                    )}
+                  </span>
+                ) : null}
 
                 {isFront && heartBurst ? (
                   <motion.div
@@ -652,8 +673,23 @@ export function ProductFanCarousel({
                     {Array.from({ length: 5 }).map((_, starIdx) => {
                       const isFilled = hasRealRating && starIdx < filledStars;
                       return (
-                        <span
+                        <motion.span
                           key={`fan-star-${starIdx}`}
+                          animate={
+                            !reducedMotion && inView
+                              ? {
+                                  scale: [1, 1.24, 1],
+                                  rotate: [0, -10, 10, 0],
+                                }
+                              : undefined
+                          }
+                          transition={{
+                            duration: 0.7,
+                            delay: starIdx * 0.12,
+                            repeat: Infinity,
+                            repeatDelay: 2.8,
+                            ease: "easeInOut",
+                          }}
                           className="inline-flex"
                         >
                           <Star
@@ -671,7 +707,7 @@ export function ProductFanCarousel({
                                 : undefined
                             }
                           />
-                        </span>
+                        </motion.span>
                       );
                     })}
                   </span>
@@ -701,7 +737,20 @@ export function ProductFanCarousel({
 
       </div>
 
-      <div className="relative mt-1 flex min-h-[24px] w-full items-center justify-center">
+      <div className="relative mt-1 flex min-h-[24px] w-full items-center justify-center gap-2">
+        {count > 1 ? (
+          <button
+            type="button"
+            aria-label="Previous media"
+            onClick={() => {
+              pauseOnInteraction();
+              goTo(selectedIndex - 1);
+            }}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-background/85 text-foreground/80 shadow-xs transition hover:bg-muted hover:text-foreground dark:bg-zinc-900/85"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
         {count >= 1 ? (
           <div className="inline-flex items-center gap-1.5 rounded-full border-0 bg-background/80 px-3 py-1 dark:bg-zinc-900/80">
             {count <= 8 ? (
@@ -729,7 +778,19 @@ export function ProductFanCarousel({
             )}
           </div>
         ) : null}
-
+        {count > 1 ? (
+          <button
+            type="button"
+            aria-label="Next media"
+            onClick={() => {
+              pauseOnInteraction();
+              goTo(selectedIndex + 1);
+            }}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-background/85 text-foreground/80 shadow-xs transition hover:bg-muted hover:text-foreground dark:bg-zinc-900/85"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
       </div>
     </div>
   );

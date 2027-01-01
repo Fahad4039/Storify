@@ -12,7 +12,9 @@ import {
 import {
   AlertCircle,
   BadgeCheck,
-  Bookmark,
+  Check,
+  Loader2,
+  UserPlus,
   ChevronLeft,
   ChevronRight,
   Star,
@@ -28,7 +30,6 @@ import { StorifyShareSheet } from "@/components/store/storify-share-sheet";
 import { StorefrontChatButton } from "@/components/chat/storefront-chat-button";
 import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { useAuth } from "@/hooks/use-auth";
-import { useSavedStores } from "@/hooks/use-saved-stores";
 import { useCurrency } from "@/providers/currency-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { type Locale } from "@/config/i18n.config";
@@ -257,10 +258,9 @@ function VendorCard({
   const { user } = useAuth();
   const { formatPrice } = useCurrency();
   const { resolvedTheme } = useTheme();
-  const { isSaved, toggleStore } = useSavedStores();
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-
-  const saved = isSaved(vendor.slug) || isSaved(vendor.id);
 
   const shopHref = useMemo(
     () => `/${locale}/vendors/${vendor.slug}`,
@@ -272,28 +272,50 @@ function VendorCard({
     return `${window.location.origin}${shopHref}`;
   }, [shopHref]);
 
-  const handleToggleSave = useCallback(async () => {
-    const { saved: nowSaved } = await toggleStore(
-      {
-        id: vendor.id,
-        slug: vendor.slug,
-        storeName: vendor.storeName,
-        logo: vendor.logo,
-        banner: vendor.banner,
-        verified: vendor.verified,
-        rating: vendor.rating,
-        unitsSold: vendor.unitsSold,
-        totalSalesRevenue: vendor.totalSalesRevenue,
-        tags: vendor.tags,
-      },
-      Boolean(user),
-    );
-    if (nowSaved) {
-      toast.success(`${vendor.storeName} saved to Saved Stores`);
-    } else {
-      toast.info(`${vendor.storeName} removed from Saved Stores`);
+  const handleToggleFollow = useCallback(async () => {
+    if (!user) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("storify:open-auth-sheet", {
+            detail: {
+              mode: "choose",
+              redirectTo: window.location.pathname || `/${locale}/vendors/${vendor.slug}`,
+              reason: "follow",
+            },
+          }),
+        );
+      }
+      toast.info("Please sign in to follow stores");
+      return;
     }
-  }, [toggleStore, user, vendor]);
+    if (followBusy) return;
+    const next = !isFollowing;
+    setIsFollowing(next);
+    setFollowBusy(true);
+    try {
+      const res = await fetch(`/api/vendors/${encodeURIComponent(vendor.slug)}/follow`, {
+        method: next ? "POST" : "DELETE",
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { success?: boolean; data?: { isFollowing?: boolean }; message?: string }
+        | null;
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Could not update follow status");
+      }
+      const confirmed = typeof json.data?.isFollowing === "boolean" ? json.data.isFollowing : next;
+      setIsFollowing(confirmed);
+      if (confirmed) {
+        toast.success(`Following ${vendor.storeName}`);
+      } else {
+        toast.info(`Unfollowed ${vendor.storeName}`);
+      }
+    } catch (error) {
+      setIsFollowing(!next);
+      toast.error(error instanceof Error ? error.message : "Could not update follow status");
+    } finally {
+      setFollowBusy(false);
+    }
+  }, [followBusy, isFollowing, locale, user, vendor.slug, vendor.storeName]);
 
   const displayTags =
     Array.isArray(vendor.tags) && vendor.tags.length >= 2
@@ -424,7 +446,7 @@ function VendorCard({
             <Stat label="Items Sold" value={formatCount(vendor.unitsSold)} />
           </div>
 
-          {/* 6. Bottom Actions: Get in Touch (Chat) + Save Store (Bookmark) */}
+          {/* 6. Bottom Actions: Get in Touch (Chat) + Follow Store */}
           <div className="min-h-3 flex-1" aria-hidden />
           <div className="mt-3 flex items-center gap-2">
             <div className="min-w-0 flex-1">
@@ -440,23 +462,29 @@ function VendorCard({
 
             <button
               type="button"
-              onClick={() => void handleToggleSave()}
+              disabled={followBusy}
+              onClick={() => void handleToggleFollow()}
               aria-label={
-                saved
-                  ? `Remove ${vendor.storeName} from Saved Stores`
-                  : `Save ${vendor.storeName} to Saved Stores`
+                isFollowing
+                  ? `Unfollow ${vendor.storeName}`
+                  : `Follow ${vendor.storeName}`
               }
-              aria-pressed={saved}
+              aria-pressed={isFollowing}
               className={cn(
-                "grid h-10 w-10 shrink-0 place-items-center rounded-full border transition-all active:scale-95",
-                saved
-                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "border-primary/25 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground",
+                "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-95 disabled:opacity-60",
+                isFollowing
+                  ? "border-black/20 bg-muted text-foreground hover:bg-muted/80 dark:border-white/20"
+                  : "border-black bg-black text-white hover:bg-black/90 dark:border-white dark:bg-white dark:text-black dark:hover:bg-white/90",
               )}
             >
-              <Bookmark
-                className={cn("h-4 w-4", saved && "fill-current")}
-              />
+              {followBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : isFollowing ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <UserPlus className="h-3.5 w-3.5" />
+              )}
+              <span>{isFollowing ? "Following" : "Follow"}</span>
             </button>
           </div>
         </div>

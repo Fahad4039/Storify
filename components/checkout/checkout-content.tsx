@@ -750,8 +750,10 @@ function CheckoutForm({
           }
         }
       };
+      // Digital-only carts skip Step 1 (address step), so only require billing fields
+      // when the shopper explicitly selects a separate billing address.
       const billingCollected =
-        isDigitalOnly || data.billingSameAsShipping === "different";
+        !isDigitalOnly && data.billingSameAsShipping === "different";
 
       // Street, city and country: never configurable, a delivery needs them.
       if (!isDigitalOnly) requireFields([...DELIVERY_DESTINATION_FIELDS]);
@@ -3605,7 +3607,14 @@ function CheckoutForm({
           }),
         );
       }
+      if (data.paymentMethod === "cod" && isDigitalOnly) {
+        throw new Error(
+          "Cash on Delivery is not available for digital items. Please choose an online payment method.",
+        );
+      }
       if (hasPreorderItems && !preorderAccepted) {
+        const ackEl = document.getElementById("checkout-preorder-ack");
+        ackEl?.scrollIntoView({ behavior: "smooth", block: "center" });
         throw new Error("Please confirm the pre-order shipping terms");
       }
       if (needsPreorderMandate && !preorderMandateAccepted) {
@@ -4465,64 +4474,7 @@ function CheckoutForm({
     return <CheckoutSkeleton />;
   }
 
-  // Require login on Checkout: show clean Sign In / Create Account prompt and trigger VIP AuthBottomSheet.
-  if (!authLoading && !isAuthenticated) {
-    return (
-      <div className="container mx-auto flex min-h-[calc(100svh-12rem)] max-w-md flex-col items-center justify-center px-4 py-10 text-center">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          <Lock className="h-6 w-6" />
-        </div>
-        <h1 className="mb-2 text-2xl font-bold tracking-tight">
-          {tr("checkout.account.loginRequiredTitle", "Sign in to check out")}
-        </h1>
-        <p className="mb-6 text-sm text-muted-foreground">
-          {tr(
-            "checkout.account.loginRequired",
-            "Sign in or create an account to complete your order and track delivery easily.",
-          )}
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <Button
-            type="button"
-            size="lg"
-            className="rounded-xl"
-            onClick={() => {
-              window.dispatchEvent(
-                new CustomEvent("storify:open-auth-sheet", {
-                  detail: {
-                    mode: "login",
-                    redirectTo: `/${locale}/checkout`,
-                    reason: "checkout",
-                  },
-                }),
-              );
-            }}
-          >
-            {t("common.login")}
-          </Button>
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            className="rounded-xl bg-transparent"
-            onClick={() => {
-              window.dispatchEvent(
-                new CustomEvent("storify:open-auth-sheet", {
-                  detail: {
-                    mode: "register",
-                    redirectTo: `/${locale}/checkout`,
-                    reason: "checkout",
-                  },
-                }),
-              );
-            }}
-          >
-            {tr("common.register", "Create account")}
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  // Guest & signed-in checkout are both supported (v1.0.1).
 
   if (items.length === 0) {
     return (
@@ -5604,7 +5556,7 @@ function CheckoutForm({
                     <Button
                       type="button"
                       onClick={() => void handleContinueFromContact()}
-                      className="h-11 w-full gap-1.5 rounded-xl px-4 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
+                      className="h-11 w-full gap-1.5 rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 px-4 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>
                         {isDigitalOnly
@@ -5701,7 +5653,7 @@ function CheckoutForm({
                         pickupAvailability.loading ||
                         pickupSelectionRequired
                       }
-                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
+                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>
                         {fulfillmentMethod === "pickup"
@@ -6168,7 +6120,7 @@ function CheckoutForm({
                                 <Button
                                   type="button"
                                   size="lg"
-                                  className="h-12 w-full rounded-2xl font-semibold"
+                                  className="h-12 w-full rounded-2xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 font-semibold"
                                   onClick={() => setManualAddressSheetOpen(false)}
                                 >
                                   Save Address
@@ -6179,14 +6131,25 @@ function CheckoutForm({
                         </Sheet>
                     </div>
 
-                    {/* House number, building, street — always required manually (min 10 characters) */}
-                    <div className="pt-1">
-                      {renderFloatingField(
-                        "apartment",
-                        "House number, building, street",
-                        "text",
-                        "shipping address-line2",
-                      )}
+                    {/* Professional delivery details note — street/flat/house input stays inside the Delivery Address popup */}
+                    <div className="flex items-start justify-between gap-3 rounded-xl border border-border/55 bg-muted/25 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                      <p className="min-w-0 flex-1">
+                        {(watchedApartment || "").trim() ? (
+                          <>
+                            <span className="font-semibold text-foreground">Flat / House / Street:</span>{" "}
+                            <span className="text-foreground/90">{watchedApartment}</span>
+                          </>
+                        ) : (
+                          "Please include your Flat no., House no., Building, and Street details inside the Delivery Address popup for accurate doorstep delivery."
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setManualAddressSheetOpen(true)}
+                        className="shrink-0 font-semibold text-foreground underline underline-offset-2 transition hover:opacity-75"
+                      >
+                        {(watchedApartment || "").trim() ? "Edit" : "Add details"}
+                      </button>
                     </div>
 
                     {customFieldsAt("delivery").length > 0 ? (
@@ -6547,10 +6510,9 @@ function CheckoutForm({
                         (fulfillmentMethod === "pickup" &&
                           (fulfillmentBlocked || pickupAvailability.loading || pickupSelectionRequired)) ||
                         (fulfillmentMethod === "delivery" &&
-                          ((!deliveryAvailable && pickupAvailable) ||
-                            (watchedApartment || "").trim().length < 10))
+                          !deliveryAvailable && pickupAvailable)
                       }
-                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
+                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>
                         {fulfillmentMethod === "pickup"
@@ -6873,7 +6835,7 @@ function CheckoutForm({
                           shippingRateFailed ||
                           shippingQuotePending
                         }
-                        className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
+                        className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                       >
                         <span>Continue to Order</span>
                         <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -7180,7 +7142,7 @@ function CheckoutForm({
                     <Button
                       type="button"
                       onClick={() => handleContinueToPayment()}
-                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
+                      className="h-11 flex-1 min-w-0 gap-1.5 rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 px-3.5 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>Continue to Payment</span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" />

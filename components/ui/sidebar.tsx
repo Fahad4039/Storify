@@ -189,7 +189,7 @@ function Sidebar({
           data-slot="sidebar"
           data-mobile="true"
           className={cn(
-            "bg-sidebar text-sidebar-foreground w-(--sidebar-width) max-w-(--sidebar-width) p-0 outline-none [&>button]:hidden",
+            "bg-sidebar text-sidebar-foreground flex max-h-[86dvh] flex-col overflow-hidden w-(--sidebar-width) max-w-(--sidebar-width) p-0 outline-none [&>button]:hidden",
             className,
           )}
           // The drawer takes focus itself rather than its first control: that
@@ -211,7 +211,7 @@ function Sidebar({
             <SheetTitle>{t("mobileTitle")}</SheetTitle>
             <SheetDescription>{t("mobileDescription")}</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="flex min-h-0 flex-1 w-full flex-col overflow-hidden">{children}</div>
         </SheetContent>
       </Sheet>
     );

@@ -24,7 +24,7 @@ async function loadStorefrontProductBySlug(slug: string) {
     .select(STOREFRONT_PRODUCT_SELECT)
     .populate(
       "vendorId",
-      "storeName slug logo description rating messaging isDefault",
+      "storeName slug logo description rating messaging isDefault verified status createdAt",
     )
     .populate("category", "name slug image icon")
     .populate("brand", "name slug logo")
@@ -48,6 +48,33 @@ async function loadStorefrontProductBySlug(slug: string) {
   if (!serialized.vendorId || serialized.vendorId.isDefault === true) {
     serialized.platformMessaging = await getPlatformMessagingSettings();
   }
+
+  // Real count of matching active products in the same category or brand for the Overview box
+  try {
+    const storefrontConstraint = await getStorefrontProductConstraint();
+    const matchClauses: Record<string, unknown>[] = [];
+    const rawCategoryId =
+      product.category && typeof product.category === "object" && "_id" in product.category
+        ? (product.category as { _id?: unknown })._id
+        : product.category;
+    const rawBrandId =
+      product.brand && typeof product.brand === "object" && "_id" in product.brand
+        ? (product.brand as { _id?: unknown })._id
+        : product.brand;
+    if (rawCategoryId) matchClauses.push({ category: rawCategoryId });
+    if (rawBrandId) matchClauses.push({ brand: rawBrandId });
+
+    const overviewMatchesCount = await Product.countDocuments({
+      status: PRODUCT_STATUS.ACTIVE,
+      _id: { $ne: product._id },
+      ...storefrontConstraint,
+      ...(matchClauses.length > 0 ? { $or: matchClauses } : {}),
+    });
+    serialized.overviewMatchesCount = overviewMatchesCount;
+  } catch {
+    serialized.overviewMatchesCount = 0;
+  }
+
   return serialized;
 }
 

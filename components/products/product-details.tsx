@@ -849,10 +849,204 @@ export async function ProductDetails({
                     className="mb-5 text-left text-xl sm:text-2xl"
                   />
                 ) : null}
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {descriptionSummary ||
-                    tf("product.noDescription", "No description available.")}
-                </p>
+                {(() => {
+                  const rawProduct = product as unknown as Record<string, unknown>;
+                  const rawVendor = product.vendorId as unknown as
+                    | (Record<string, unknown> & {
+                        storeName?: string;
+                        slug?: string;
+                        logo?: string;
+                        isDefault?: boolean;
+                        verified?: boolean;
+                        status?: string;
+                        rating?: { average?: number; count?: number };
+                      })
+                    | undefined;
+                  const sellerName =
+                    rawVendor?.storeName ||
+                    tf("product.officialStore", "Official Store");
+                  const sellerSlug =
+                    rawVendor && rawVendor.isDefault !== true ? rawVendor.slug : undefined;
+                  const sellerStatusLabel = rawVendor?.verified
+                    ? "Verified Seller"
+                    : rawVendor?.isDefault === true
+                      ? "Official Store"
+                      : rawVendor?.status === "active"
+                        ? "Active Seller"
+                        : "Store Seller";
+                  const publishedAtRaw =
+                    typeof rawProduct.createdAt === "string"
+                      ? rawProduct.createdAt
+                      : undefined;
+                  let publishedFormatted: string | null = null;
+                  if (publishedAtRaw) {
+                    const parsedDate = new Date(publishedAtRaw);
+                    if (!Number.isNaN(parsedDate.getTime())) {
+                      publishedFormatted = new Intl.DateTimeFormat(locale || "en-US", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }).format(parsedDate);
+                    }
+                  }
+                  const rawMatches = Number(rawProduct.overviewMatchesCount ?? 0);
+                  const matchesCount = Number.isFinite(rawMatches) && rawMatches > 0 ? rawMatches : 0;
+                  const isDigitalProduct =
+                    rawProduct.productFormat === "digital" ||
+                    (Array.isArray(rawProduct.digitalAssets) && rawProduct.digitalAssets.length > 0);
+                  const categoryObj = product.category;
+                  const brandObj = product.brand;
+                  const viewAllHref = categoryObj?.slug
+                    ? `/products?category=${encodeURIComponent(categoryObj.slug)}`
+                    : brandObj?.slug
+                      ? `/products?brand=${encodeURIComponent(brandObj.slug)}`
+                      : "/products";
+                  const totalStock = Number(product.stock ?? 0);
+                  const availabilityLabel =
+                    product.preorder?.enabled
+                      ? "Pre-order"
+                      : totalStock > 0 || product.inventory?.tracked === false
+                        ? "In Stock"
+                        : "Out of Stock";
+
+                  return (
+                    <div className="rounded-2xl border border-border/60 bg-transparent p-4 sm:p-5 dark:border-white/15">
+                      {/* Seller identity, real status & publish date/time */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3.5 dark:border-white/10">
+                        <div className="flex min-w-0 items-center gap-3">
+                          {rawVendor?.logo ? (
+                            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-border/70 bg-transparent">
+                              <AppImage
+                                src={rawVendor.logo}
+                                alt={sellerName}
+                                fill
+                                sizes="40px"
+                                className="object-cover"
+                              />
+                            </span>
+                          ) : (
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-transparent text-foreground">
+                              <Store className="h-4.5 w-4.5" aria-hidden />
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {sellerSlug ? (
+                                <Link
+                                  href={`/vendors/${encodeURIComponent(sellerSlug)}`}
+                                  className="truncate text-sm font-semibold text-foreground hover:underline"
+                                >
+                                  {sellerName}
+                                </Link>
+                              ) : (
+                                <span className="truncate text-sm font-semibold text-foreground">
+                                  {sellerName}
+                                </span>
+                              )}
+                              <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                {sellerStatusLabel}
+                              </span>
+                            </div>
+                            {publishedFormatted ? (
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                Listed publicly on {publishedFormatted}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {typeof product.rating?.average === "number" &&
+                        Number(product.rating?.count ?? 0) > 0 ? (
+                          <div className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-transparent px-2.5 py-1 text-xs font-semibold text-foreground">
+                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden />
+                            <span className="tabular-nums">{product.rating.average.toFixed(1)}</span>
+                            <span className="text-muted-foreground tabular-nums">
+                              ({product.rating.count})
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {/* Overall product summary */}
+                      <p className="mt-3.5 text-sm leading-relaxed text-foreground/90">
+                        {descriptionSummary ||
+                          tf("product.noDescription", "No description available.")}
+                      </p>
+
+                      {/* Real product overview attributes */}
+                      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        {categoryObj?.name ? (
+                          <div className="rounded-xl border border-border/50 bg-transparent px-3 py-2 dark:border-white/10">
+                            <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                              Category
+                            </p>
+                            <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
+                              {categoryObj.name}
+                            </p>
+                          </div>
+                        ) : null}
+                        {brandObj?.name ? (
+                          <div className="rounded-xl border border-border/50 bg-transparent px-3 py-2 dark:border-white/10">
+                            <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                              Brand
+                            </p>
+                            <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
+                              {brandObj.name}
+                            </p>
+                          </div>
+                        ) : null}
+                        <div className="rounded-xl border border-border/50 bg-transparent px-3 py-2 dark:border-white/10">
+                          <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Type
+                          </p>
+                          <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
+                            {isDigitalProduct ? "Digital Product" : "Physical Product"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-border/50 bg-transparent px-3 py-2 dark:border-white/10">
+                          <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Availability
+                          </p>
+                          <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
+                            {availabilityLabel}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Footer: Real Matches count + Category/Brand + View all */}
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-border/50 pt-3.5 dark:border-white/10">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-bold text-foreground tabular-nums">
+                            {matchesCount > 0 ? `${matchesCount}+ Matches` : "Explore Collection"}
+                          </span>
+                          {categoryObj?.name ? (
+                            <Link
+                              href={`/products?category=${encodeURIComponent(categoryObj.slug)}`}
+                              className="rounded-full border border-border/60 bg-transparent px-2.5 py-0.5 text-[11px] font-medium text-foreground transition hover:bg-muted/40"
+                            >
+                              {categoryObj.name}
+                            </Link>
+                          ) : null}
+                          {brandObj?.name ? (
+                            <Link
+                              href={`/products?brand=${encodeURIComponent(brandObj.slug)}`}
+                              className="rounded-full border border-border/60 bg-transparent px-2.5 py-0.5 text-[11px] font-medium text-foreground transition hover:bg-muted/40"
+                            >
+                              {brandObj.name}
+                            </Link>
+                          ) : null}
+                        </div>
+
+                        <Link
+                          href={viewAllHref}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-foreground transition hover:opacity-75"
+                        >
+                          <span>View all</span>
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Tab 4: Product Details (+ inline specifications if not standalone) */}

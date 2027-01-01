@@ -119,6 +119,8 @@ export type CartProductFacts = {
   compareAtPrice?: number;
   /** Whether the product is marked as Featured. */
   featured?: boolean;
+  /** True only when the product is genuinely a digital product (not merely free/unshipped physical). */
+  isDigital?: boolean;
   /** Admin/seller custom badges configured on the product. */
   customBadges?: Array<{
     badgeId?: string;
@@ -161,6 +163,8 @@ type CartProductRow = OrderQuantityPolicySource & {
   slug?: string;
   stock?: number;
   comparePrice?: number;
+  productFormat?: "physical" | "digital";
+  digitalAssets?: unknown[];
   featured?: boolean;
   customBadges?: Array<{
     badgeId?: string;
@@ -283,6 +287,8 @@ export async function readCartProducts(
           vendorId: 1,
           comparePrice: 1,
           "variants.comparePrice": 1,
+          productFormat: 1,
+          digitalAssets: 1,
           featured: 1,
           customBadges: 1,
           ...(forApp
@@ -439,6 +445,11 @@ export function cartProductFacts(
       purchasable,
       compareAtPrice: (variant ? variant.comparePrice : product.comparePrice) || undefined,
       featured: Boolean(product.featured) || undefined,
+      isDigital:
+        Boolean(
+          product.productFormat === "digital" ||
+            (Array.isArray(product.digitalAssets) && product.digitalAssets.length > 0),
+        ) || undefined,
       customBadges: Array.isArray(product.customBadges)
         ? product.customBadges
             .filter((b): b is { badgeId?: string; name: string; icon?: string; color?: string; textColor?: string } => Boolean(b && typeof b.name === "string" && b.name.trim()))

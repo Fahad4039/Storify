@@ -7,13 +7,46 @@ import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 /**
- * High-Performance Swipeable Sheet Engine (Storify v3.4.3):
- * - Zero forced layout reflow during touchmove (height cached on touchstart)
- * - rAF-batched GPU translate3d transforms with no backdrop-blur drag jank
- * - Never pulls bottom popups upward when scrolling inner content (e.g. CartDrawer)
+ * High-Performance Lag-Free Swipeable Sheet Engine (Storify Launch 1.0.1):
+ * - Single real interactive drag bar with dedicated touch + pointer capture (fixes Admin Panel menu drag-down)
+ * - Strict ref-counted background scroll lock so the page behind never scrolls while open
+ * - Zero forced layout reflow during drag, rAF-batched GPU translate3d transforms, no mobile blur jank
  */
 
 const SheetCloseContext = React.createContext<(() => void) | null>(null)
+const SheetOpenContext = React.createContext<boolean>(false)
+
+let activeScrollLocks = 0
+let savedHtmlOverflow = ""
+let savedBodyOverflow = ""
+let savedHtmlOverscroll = ""
+let savedBodyOverscroll = ""
+
+function acquireBodyScrollLock() {
+  if (typeof document === "undefined") return
+  if (activeScrollLocks === 0) {
+    savedHtmlOverflow = document.documentElement.style.overflow
+    savedBodyOverflow = document.body.style.overflow
+    savedHtmlOverscroll = document.documentElement.style.overscrollBehavior
+    savedBodyOverscroll = document.body.style.overscrollBehavior
+    document.documentElement.style.overflow = "hidden"
+    document.body.style.overflow = "hidden"
+    document.documentElement.style.overscrollBehavior = "none"
+    document.body.style.overscrollBehavior = "none"
+  }
+  activeScrollLocks += 1
+}
+
+function releaseBodyScrollLock() {
+  if (typeof document === "undefined" || activeScrollLocks === 0) return
+  activeScrollLocks = Math.max(0, activeScrollLocks - 1)
+  if (activeScrollLocks === 0) {
+    document.documentElement.style.overflow = savedHtmlOverflow
+    document.body.style.overflow = savedBodyOverflow
+    document.documentElement.style.overscrollBehavior = savedHtmlOverscroll
+    document.body.style.overscrollBehavior = savedBodyOverscroll
+  }
+}
 
 function Sheet({
   open: controlledOpen,
@@ -37,15 +70,25 @@ function Sheet({
     handleOpenChange(false)
   }, [handleOpenChange])
 
+  React.useEffect(() => {
+    if (!open) return
+    acquireBodyScrollLock()
+    return () => {
+      releaseBodyScrollLock()
+    }
+  }, [open])
+
   return (
-    <SheetCloseContext.Provider value={closeSheet}>
-      <SheetPrimitive.Root
-        data-slot="sheet"
-        open={open}
-        onOpenChange={handleOpenChange}
-        {...props}
-      />
-    </SheetCloseContext.Provider>
+    <SheetOpenContext.Provider value={open}>
+      <SheetCloseContext.Provider value={closeSheet}>
+        <SheetPrimitive.Root
+          data-slot="sheet"
+          open={open}
+          onOpenChange={handleOpenChange}
+          {...props}
+        />
+      </SheetCloseContext.Provider>
+    </SheetOpenContext.Provider>
   )
 }
 
@@ -77,9 +120,9 @@ function SheetOverlay({
       data-slot="sheet-overlay"
       style={style}
       className={cn(
-        "fixed inset-0 z-[80] bg-black/42 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        "fixed inset-0 z-[80] touch-none bg-black/45 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        "data-[state=open]:duration-220 data-[state=closed]:duration-160",
+        "data-[state=open]:duration-200 data-[state=closed]:duration-150",
         className,
       )}
       {...props}
@@ -128,8 +171,10 @@ function SheetContent({
 
   const dragState = React.useRef<{
     active: boolean
+    fromHandle: boolean
     locked: boolean
     dismissing: boolean
+    pointerId: number | null
     startX: number
     startY: number
     startTime: number
@@ -138,8 +183,10 @@ function SheetContent({
     scrollParent: HTMLElement | null
   }>({
     active: false,
+    fromHandle: false,
     locked: false,
     dismissing: false,
+    pointerId: null,
     startX: 0,
     startY: 0,
     startTime: 0,
@@ -161,13 +208,28 @@ function SheetContent({
     }
   }, [])
 
+  // Prevent background page scroll/rubber-band while actively dragging the sheet
+  React.useEffect(() => {
+    const el = contentRef.current
+    if (!el) return
+    const onNativeTouchMove = (e: TouchEvent) => {
+      if (dragState.current.active && (dragState.current.fromHandle || dragState.current.locked)) {
+        if (e.cancelable) e.preventDefault()
+      }
+    }
+    el.addEventListener("touchmove", onNativeTouchMove, { passive: false })
+    return () => {
+      el.removeEventListener("touchmove", onNativeTouchMove)
+    }
+  }, [])
+
   const applyDragTransform = React.useCallback((offset: number, immediate: boolean) => {
     const el = contentRef.current
     if (!el) return
 
     el.style.transition = immediate
       ? "none"
-      : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)"
+      : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)"
 
     if (offset === 0) {
       el.style.transform = ""
@@ -180,7 +242,7 @@ function SheetContent({
     if (overlayRef.current) {
       const size = Math.max(180, dragState.current.cachedSize)
       const progress = Math.min(1, Math.max(0, Math.abs(offset) / size))
-      overlayRef.current.style.transition = immediate ? "none" : "opacity 180ms ease-out"
+      overlayRef.current.style.transition = immediate ? "none" : "opacity 170ms ease-out"
       overlayRef.current.style.opacity = offset === 0 ? "" : String(Math.max(0, 1 - progress))
     }
   }, [])
@@ -206,11 +268,11 @@ function SheetContent({
     const targetOffset = exitDistance * dismissSign
 
     el.style.willChange = "transform"
-    el.style.transition = "transform 185ms cubic-bezier(0.32, 0.72, 0, 1)"
+    el.style.transition = "transform 175ms cubic-bezier(0.32, 0.72, 0, 1)"
     el.style.transform = `translate3d(0, ${targetOffset}px, 0)`
 
     if (overlayRef.current) {
-      overlayRef.current.style.transition = "opacity 160ms ease-out"
+      overlayRef.current.style.transition = "opacity 150ms ease-out"
       overlayRef.current.style.opacity = "0"
     }
 
@@ -221,15 +283,136 @@ function SheetContent({
       dismissTimerRef.current = null
       dragState.current.dismissing = false
       closeSheet?.()
-    }, 175)
+    }, 165)
   }, [closeSheet, resolvedSide])
 
+  const finishDrag = React.useCallback(() => {
+    const st = dragState.current
+    if (!st.active || st.dismissing) return
+    st.active = false
+    st.fromHandle = false
+    st.pointerId = null
+
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+
+    const dismissSign = resolvedSide === "bottom" ? 1 : -1
+    const dismissDistance = st.offset * dismissSign
+    const elapsed = Math.max(16, performance.now() - st.startTime)
+    const velocity = (dismissDistance / elapsed) * 1000 // px/s
+
+    if (dismissDistance > 76 || (dismissDistance > 26 && velocity > 360)) {
+      dismissSmoothly()
+    } else if (st.offset !== 0) {
+      st.offset = 0
+      applyDragTransform(0, false)
+    }
+  }, [applyDragTransform, dismissSmoothly, resolvedSide])
+
+  const updateDragPosition = React.useCallback(
+    (clientX: number, clientY: number) => {
+      const st = dragState.current
+      if (!st.active || st.dismissing) return
+      const dx = clientX - st.startX
+      const dy = clientY - st.startY
+      const dismissSign = resolvedSide === "bottom" ? 1 : -1
+      const aligned = dy * dismissSign
+
+      if (!st.locked) {
+        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return
+        if (!st.fromHandle) {
+          if (Math.abs(dx) > Math.abs(dy) * 1.1 || aligned <= 0) {
+            st.active = false
+            return
+          }
+          if (st.scrollParent && resolvedSide === "bottom" && st.scrollParent.scrollTop > 2) {
+            st.active = false
+            return
+          }
+        } else if (aligned <= 0) {
+          return
+        }
+        st.locked = true
+      }
+
+      if (aligned <= 0) {
+        if (st.offset !== 0) {
+          st.offset = 0
+          applyDragTransform(0, true)
+        }
+        return
+      }
+
+      const offset = aligned * dismissSign
+      st.offset = offset
+
+      if (rafRef.current === null) {
+        rafRef.current = window.requestAnimationFrame(() => {
+          rafRef.current = null
+          if (dragState.current.active && !dragState.current.dismissing) {
+            applyDragTransform(dragState.current.offset, true)
+          }
+        })
+      }
+    },
+    [applyDragTransform, resolvedSide],
+  )
+
+  // Dedicated pointer drag on the real handle bar (works on touch, mouse, and trackpad — even over scrollable admin menus)
+  const handleBarPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!swipeable || dragState.current.dismissing) return
+    if (e.pointerType === "mouse" && e.button !== 0) return
+    e.stopPropagation()
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // Ignore synthetic capture failures
+    }
+    dragState.current = {
+      active: true,
+      fromHandle: true,
+      locked: true,
+      dismissing: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startTime: performance.now(),
+      offset: 0,
+      cachedSize: contentRef.current?.offsetHeight || window.innerHeight * 0.65,
+      scrollParent: null,
+    }
+  }
+
+  const handleBarPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragState.current
+    if (!st.active || !st.fromHandle || st.pointerId !== e.pointerId) return
+    e.stopPropagation()
+    updateDragPosition(e.clientX, e.clientY)
+  }
+
+  const handleBarPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragState.current
+    if (!st.fromHandle || st.pointerId !== e.pointerId) return
+    e.stopPropagation()
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }
+    } catch {
+      // Ignore
+    }
+    finishDrag()
+  }
+
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!swipeable || dragState.current.dismissing || e.touches.length !== 1) return
+    if (!swipeable || dragState.current.dismissing || dragState.current.fromHandle || e.touches.length !== 1) {
+      return
+    }
     const el = contentRef.current
     const scrollParent = findScrollableAncestor(e.target, el)
 
-    // If inside a scrollable list and not at the edge, let native scroll handle it completely
     if (scrollParent) {
       if (resolvedSide === "bottom" && scrollParent.scrollTop > 2) return
       if (
@@ -243,8 +426,10 @@ function SheetContent({
     const touch = e.touches[0]
     dragState.current = {
       active: true,
+      fromHandle: false,
       locked: false,
       dismissing: false,
+      pointerId: null,
       startX: touch.clientX,
       startY: touch.clientY,
       startTime: performance.now(),
@@ -255,74 +440,29 @@ function SheetContent({
   }
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    const st = dragState.current
-    if (!st.active || st.dismissing || e.touches.length !== 1) return
+    if (dragState.current.fromHandle || e.touches.length !== 1) return
     const touch = e.touches[0]
-    const dx = touch.clientX - st.startX
-    const dy = touch.clientY - st.startY
-    const dismissSign = resolvedSide === "bottom" ? 1 : -1
-    const aligned = dy * dismissSign
-
-    if (!st.locked) {
-      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
-      // Horizontal gesture or scrolling OPPOSITE to dismiss direction (e.g., scrolling cart items UP):
-      // immediately yield to native scrolling so the popup NEVER jumps upward!
-      if (Math.abs(dx) > Math.abs(dy) * 1.1 || aligned <= 0) {
-        st.active = false
-        return
-      }
-      // Re-check scrollTop in case inner list scrolled
-      if (st.scrollParent && resolvedSide === "bottom" && st.scrollParent.scrollTop > 2) {
-        st.active = false
-        return
-      }
-      st.locked = true
-    }
-
-    // Never allow dragging past 0 in the opposite direction
-    if (aligned <= 0) {
-      if (st.offset !== 0) {
-        st.offset = 0
-        applyDragTransform(0, true)
-      }
-      return
-    }
-
-    const offset = aligned * dismissSign
-    st.offset = offset
-
-    if (rafRef.current === null) {
-      rafRef.current = window.requestAnimationFrame(() => {
-        rafRef.current = null
-        if (dragState.current.active && !dragState.current.dismissing) {
-          applyDragTransform(dragState.current.offset, true)
-        }
-      })
-    }
+    updateDragPosition(touch.clientX, touch.clientY)
   }
 
   const handleTouchEnd = () => {
-    const st = dragState.current
-    if (!st.active || st.dismissing) return
-    st.active = false
-
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current)
-      rafRef.current = null
-    }
-
-    const dismissSign = resolvedSide === "bottom" ? 1 : -1
-    const dismissDistance = st.offset * dismissSign
-    const elapsed = Math.max(16, performance.now() - st.startTime)
-    const velocity = (dismissDistance / elapsed) * 1000 // px/s
-
-    if (dismissDistance > 82 || (dismissDistance > 30 && velocity > 400)) {
-      dismissSmoothly()
-    } else if (st.offset !== 0) {
-      st.offset = 0
-      applyDragTransform(0, false)
-    }
+    if (dragState.current.fromHandle) return
+    finishDrag()
   }
+
+  const realDragBar = (
+    <div
+      data-sheet-drag-handle="true"
+      aria-hidden="true"
+      onPointerDown={handleBarPointerDown}
+      onPointerMove={handleBarPointerMove}
+      onPointerUp={handleBarPointerUp}
+      onPointerCancel={handleBarPointerUp}
+      className="flex w-full shrink-0 cursor-grab select-none items-center justify-center py-2.5 touch-none active:cursor-grabbing"
+    >
+      <span className="h-1.5 w-11 rounded-full bg-foreground/25 transition-colors hover:bg-foreground/40" />
+    </div>
+  )
 
   return (
     <SheetPortal>
@@ -340,32 +480,23 @@ function SheetContent({
           ...style,
         }}
         className={cn(
-          "fixed z-[90] flex flex-col gap-4 overscroll-contain border-border/60 bg-background/[0.97] shadow-2xl outline-none dark:border-white/12 dark:bg-background/[0.96]",
+          "fixed z-[90] flex flex-col gap-0 overscroll-contain border-border/60 bg-background/[0.98] shadow-2xl outline-none dark:border-white/12 dark:bg-background/[0.97]",
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
-          "ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:duration-220 data-[state=closed]:duration-160",
+          "ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:duration-200 data-[state=closed]:duration-150",
           resolvedSide === "top" &&
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 max-h-[88dvh] rounded-b-[26px] border-b",
           resolvedSide === "bottom" &&
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-2xl rounded-t-[26px] border-t pb-[env(safe-area-inset-bottom)]",
           className,
           // Neutralize legacy side-drawer width/height classes when converted to bottom popup
-          resolvedSide === "bottom" && "!inset-x-0 !bottom-0 !top-auto !h-auto !max-h-[88dvh] !w-full !max-w-2xl !rounded-t-[26px] !rounded-b-none",
+          resolvedSide === "bottom" &&
+            "!inset-x-0 !bottom-0 !top-auto !h-auto !max-h-[88dvh] !w-full !max-w-2xl !rounded-t-[26px] !rounded-b-none",
         )}
         {...props}
       >
-        {resolvedSide === "bottom" && swipeable && (
-          <div
-            aria-hidden="true"
-            className="mx-auto mt-2.5 -mb-1 h-1.5 w-11 shrink-0 rounded-full bg-foreground/20"
-          />
-        )}
+        {resolvedSide === "bottom" && swipeable ? realDragBar : null}
         {children}
-        {resolvedSide === "top" && swipeable && (
-          <div
-            aria-hidden="true"
-            className="mx-auto -mt-2 mb-2 h-1.5 w-11 shrink-0 rounded-full bg-foreground/20"
-          />
-        )}
+        {resolvedSide === "top" && swipeable ? realDragBar : null}
         {showCloseButton && (
           <SheetPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-full opacity-75 transition-opacity hover:bg-muted hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
             <XIcon className="size-4" />

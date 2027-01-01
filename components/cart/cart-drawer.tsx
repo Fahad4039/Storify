@@ -4,7 +4,7 @@ import { priceServiceFee, serviceFeeWaiverGap } from "@/lib/checkout/service-fee
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/language/link";
 import { useTranslations } from "next-intl";
-import { motion } from "motion/react";
+import { motion, useDragControls } from "motion/react";
 import { X, ShoppingBag, Trash2, Loader2, ArrowRight, Minus, Plus, CalendarClock, AlertTriangle } from "lucide-react";
 import {
   Sheet,
@@ -58,6 +58,78 @@ function getPreorderPaymentLabel(item: {
   const dueLater = Number(item.preorderOutstandingAmount || 0);
   if (dueLater <= 0) return "";
   return { dueNow, dueLater };
+}
+
+
+function CartDrawerDraggableLine({
+  itemKey,
+  disabled,
+  tossDir,
+  onTossConfirm,
+  children,
+}: {
+  itemKey: string;
+  disabled: boolean;
+  tossDir?: 1 | -1;
+  onTossConfirm: (dir: 1 | -1) => void;
+  children: (startTitleDrag: (e: React.PointerEvent) => void) => React.ReactNode;
+}) {
+  const dragControls = useDragControls();
+  const startTitleDrag = (e: React.PointerEvent) => {
+    if (disabled) return;
+    dragControls.start(e);
+  };
+
+  return (
+    <div
+      data-cart-item-key={itemKey}
+      className="relative overflow-hidden bg-background"
+    >
+      {/* Revealed Toss-Out backdrop when swiping the title sideways */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex items-center justify-between bg-destructive/10 px-6 text-xs font-bold text-destructive"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <Trash2 className="h-4 w-4" />
+          <span>Toss out</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span>Toss out</span>
+          <Trash2 className="h-4 w-4" />
+        </span>
+      </div>
+
+      <motion.div
+        drag={disabled ? false : "x"}
+        dragControls={dragControls}
+        dragListener={false}
+        dragConstraints={{ left: -140, right: 140 }}
+        dragElastic={0.22}
+        dragSnapToOrigin={!tossDir}
+        onDragEnd={(_, info) => {
+          if (Math.abs(info.offset.x) >= 85 || Math.abs(info.velocity.x) >= 440) {
+            onTossConfirm(info.offset.x >= 0 ? 1 : -1);
+          }
+        }}
+        animate={
+          tossDir
+            ? {
+                x: tossDir * 240,
+                y: 72,
+                rotate: tossDir * 16,
+                opacity: 0,
+                scale: 0.88,
+              }
+            : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
+        }
+        transition={{ type: "spring", stiffness: 360, damping: 28 }}
+        className="relative z-10 bg-background px-6 py-5"
+      >
+        {children(startTitleDrag)}
+      </motion.div>
+    </div>
+  );
 }
 
 export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
@@ -213,50 +285,14 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
         };
 
         return (
-          <div
+          <CartDrawerDraggableLine
             key={key}
-            data-cart-item-key={key}
-            className="relative overflow-hidden bg-background"
+            itemKey={key}
+            disabled={isRemoving || Boolean(tossDir)}
+            tossDir={tossDir}
+            onTossConfirm={requestTossConfirm}
           >
-            {/* Revealed Toss-Out backdrop when swiping sideways */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex items-center justify-between bg-destructive/10 px-6 text-xs font-bold text-destructive"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <Trash2 className="h-4 w-4" />
-                <span>Toss out</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span>Toss out</span>
-                <Trash2 className="h-4 w-4" />
-              </span>
-            </div>
-
-            <motion.div
-              drag={isRemoving || Boolean(tossDir) ? false : "x"}
-              dragConstraints={{ left: -140, right: 140 }}
-              dragElastic={0.22}
-              dragSnapToOrigin={!tossDir}
-              onDragEnd={(_, info) => {
-                if (Math.abs(info.offset.x) >= 90 || Math.abs(info.velocity.x) >= 480) {
-                  requestTossConfirm(info.offset.x >= 0 ? 1 : -1);
-                }
-              }}
-              animate={
-                tossDir
-                  ? {
-                      x: tossDir * 240,
-                      y: 72,
-                      rotate: tossDir * 16,
-                      opacity: 0,
-                      scale: 0.88,
-                    }
-                  : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
-              }
-              transition={{ type: "spring", stiffness: 360, damping: 28 }}
-              className="relative z-10 bg-background px-6 py-5"
-            >
+            {(startTitleDrag) => (
             <div className="flex gap-4">
               {/* Product Image — full uncut box */}
               <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/50 bg-muted/35 p-1.5">
@@ -277,7 +313,11 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
 
               {/* Product Details: 1) Title (auto-scroll) -> 2) Badges -> 3) Specs row by row -> 4) Qty +/- & Price */}
               <div className="flex-1 min-w-0">
-                <h3 className="mb-1.5 text-sm font-semibold leading-snug text-foreground">
+                <h3
+                  onPointerDown={startTitleDrag}
+                  title="Drag title sideways to remove"
+                  className="mb-1.5 cursor-grab touch-pan-y select-none text-sm font-semibold leading-snug text-foreground active:cursor-grabbing"
+                >
                   <AutoScrollText title={item.name}>{item.name}</AutoScrollText>
                 </h3>
 
@@ -471,8 +511,8 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                 ) : null}
               </div>
             </div>
-            </motion.div>
-          </div>
+            )}
+          </CartDrawerDraggableLine>
         );
   };
 
@@ -512,7 +552,11 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                 <p className="text-sm text-muted-foreground text-center mb-4">
                   {t("cart.emptyDescription")}
                 </p>
-                <Button asChild onClick={() => onOpenChange(false)}>
+                <Button
+                  asChild
+                  className="rounded-full bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90"
+                  onClick={() => onOpenChange(false)}
+                >
                   <Link href="/products">
                     {t("cart.startShopping")}
                   </Link>
@@ -604,12 +648,15 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
                   </Link>
                 </Button>
                 {quantityBlocked ? (
-                  <Button className="rounded-full" disabled>
+                  <Button
+                    className="rounded-full bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90"
+                    disabled
+                  >
                     {t("cart.checkout")}
                   </Button>
                 ) : (
                   <Button
-                    className="rounded-full"
+                    className="rounded-full bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90"
                     asChild
                     onClick={() => onOpenChange(false)}
                   >

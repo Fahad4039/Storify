@@ -99,7 +99,7 @@ export function POSLocationSwitchDialog({
         aria-label={t("switchLabel")}
         className="flex w-full max-w-lg flex-col rounded-t-3xl border bg-background shadow-2xl duration-300 animate-in slide-in-from-bottom-4 sm:rounded-2xl sm:zoom-in-95"
       >
-        <span className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-border sm:hidden" />
+
 
         <div className="flex items-start gap-3.5 px-5 pb-1 pt-4 sm:pt-5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
