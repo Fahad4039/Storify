@@ -98,14 +98,6 @@ export function LegacyTopVendorsGrid({
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const isCarousel = display.layout === "carousel";
-  const { user } = useAuth();
-  const { isSynced, syncFromServer } = useSavedStores();
-
-  useEffect(() => {
-    if (user && !isSynced) {
-      void syncFromServer();
-    }
-  }, [user, isSynced, syncFromServer]);
 
   const updateScrollState = useCallback(() => {
     const el = scrollerRef.current;
