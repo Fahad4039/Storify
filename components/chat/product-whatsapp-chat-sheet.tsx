@@ -438,7 +438,7 @@ export function ProductWhatsAppChatSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="mx-auto flex h-[62dvh] max-h-[560px] w-full max-w-lg flex-col gap-0 overflow-hidden rounded-t-3xl border-t border-border/60 bg-background p-0 shadow-2xl [&>button]:hidden"
+        className="mx-auto flex h-[66dvh] max-h-[580px] w-full max-w-lg flex-col gap-0 overflow-hidden rounded-t-3xl border-t border-white/25 bg-background/75 p-0 shadow-2xl backdrop-blur-2xl dark:border-white/15 dark:bg-zinc-950/75 [&>button]:hidden"
       >
         <SheetTitle className="sr-only">
           {view === "chat" && activeThread
@@ -450,18 +450,18 @@ export function ProductWhatsAppChatSheet({
         {view === "chat" && activeThread ? (
           <>
             {/* WhatsApp-style Header: Back -> Store DP -> Store Name (small) + Verified/New Store -> Follow -> Close */}
-            <div className="flex shrink-0 items-center gap-2 border-b border-border/50 bg-[#075E54] px-3 py-2.5 text-white dark:bg-[#111B21]">
+            <div className="flex shrink-0 items-center gap-2.5 border-b border-border/40 bg-background/40 px-3.5 py-3 text-foreground backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04]">
               <button
                 type="button"
                 onClick={() => setView("chats")}
                 aria-label="Back to chats"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/90 transition hover:bg-white/10 active:scale-95"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-foreground/85 transition hover:bg-foreground/10 active:scale-95"
               >
                 <ArrowLeft className="h-4.5 w-4.5" />
               </button>
 
               {/* Store DP */}
-              <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-white/15 ring-1 ring-white/25">
+              <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-foreground/10 ring-1 ring-border/60">
                 {activeThread.vendorLogo ? (
                   <AppImage
                     src={activeThread.vendorLogo}
@@ -471,7 +471,7 @@ export function ProductWhatsAppChatSheet({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-xs font-bold text-white">
+                  <span className="flex h-full w-full items-center justify-center text-xs font-bold text-foreground">
                     {activeThread.vendorName.slice(0, 2).toUpperCase()}
                   </span>
                 )}
@@ -479,16 +479,16 @@ export function ProductWhatsAppChatSheet({
 
               {/* Store Name (small font) + Verified (Green) or New Store (Yellow Warning) */}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] font-bold leading-tight text-white">
+                <p className="truncate text-[13px] font-bold leading-tight text-foreground">
                   {activeThread.vendorName}
                 </p>
                 {activeThread.vendorVerified ? (
-                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
                     <BadgeCheck className="h-3 w-3 shrink-0" />
                     <span>Verified</span>
                   </span>
                 ) : (
-                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300">
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">
                     <AlertTriangle className="h-3 w-3 shrink-0" />
                     <span>New store</span>
                   </span>
@@ -503,8 +503,8 @@ export function ProductWhatsAppChatSheet({
                 className={cn(
                   "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition active:scale-95",
                   isFollowingActive
-                    ? "bg-white/20 text-white"
-                    : "bg-emerald-500 text-white hover:bg-emerald-400",
+                    ? "border border-border/60 bg-background/60 text-foreground"
+                    : "bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90",
                 )}
               >
                 {isFollowingActive ? (
@@ -524,14 +524,14 @@ export function ProductWhatsAppChatSheet({
                 type="button"
                 onClick={() => onOpenChange(false)}
                 aria-label="Close chat"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/80 transition hover:bg-white/10"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-foreground/75 transition hover:bg-foreground/10"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Product Context Strip */}
-            <div className="flex shrink-0 items-center gap-2.5 border-b border-border/40 bg-muted/40 px-3.5 py-2">
+            <div className="flex shrink-0 items-center gap-2.5 border-b border-border/35 bg-transparent px-3.5 py-2 dark:border-white/10">
               <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-muted">
                 {activeThread.productImage ? (
                   <AppImage
@@ -552,7 +552,7 @@ export function ProductWhatsAppChatSheet({
                   {activeThread.productName}
                 </p>
                 {activeThread.productPriceLabel ? (
-                  <p className="text-[11px] font-bold text-primary">
+                  <p className="text-[11px] font-bold text-foreground">
                     {activeThread.productPriceLabel}
                   </p>
                 ) : null}
@@ -560,7 +560,7 @@ export function ProductWhatsAppChatSheet({
             </div>
 
             {/* WhatsApp Chat Wallpaper & Bubbles */}
-            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#EFEAE2] px-3.5 py-3 dark:bg-[#0B141A]">
+            <div className="flex-1 space-y-2.5 overflow-y-auto bg-transparent px-3.5 py-3">
               {activeThread.messages.map((msg) => {
                 const isUser = msg.sender === "user";
                 return (
@@ -572,8 +572,8 @@ export function ProductWhatsAppChatSheet({
                       className={cn(
                         "max-w-[84%] rounded-2xl px-3 py-2 text-[12.5px] leading-snug shadow-xs",
                         isUser
-                          ? "rounded-tr-sm bg-[#D9FDD3] text-zinc-900 dark:bg-[#005C4B] dark:text-white"
-                          : "rounded-tl-sm bg-white text-zinc-900 dark:bg-[#202C33] dark:text-zinc-100",
+                          ? "rounded-2xl rounded-tr-sm bg-emerald-500/90 text-white shadow-sm backdrop-blur-md dark:bg-emerald-600/85"
+                          : "rounded-2xl rounded-tl-sm border border-border/50 bg-background/75 text-foreground shadow-xs backdrop-blur-md dark:border-white/10 dark:bg-white/10",
                       )}
                     >
                       <p>{msg.body}</p>
@@ -589,7 +589,7 @@ export function ProductWhatsAppChatSheet({
             </div>
 
             {/* Bottom Selectable Questions ONLY (3 options, no verification!) */}
-            <div className="shrink-0 border-t border-border/50 bg-background px-3 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 border-t border-border/40 bg-background/45 px-3 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.03]">
               <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Ask about this product
               </p>
@@ -611,12 +611,12 @@ export function ProductWhatsAppChatSheet({
         ) : view === "chats" ? (
           /* ===================== VIEW 2: HALF-SCREEN WHATSAPP CHATS LIST ===================== */
           <div className="relative flex h-full flex-col">
-            <div className="flex shrink-0 items-center justify-between border-b border-border/50 bg-[#075E54] px-4 py-3 text-white dark:bg-[#111B21]">
+            <div className="flex shrink-0 items-center justify-between border-b border-border/40 bg-background/45 px-4 py-3 text-foreground backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04]">
               <div className="min-w-0">
                 <p className="truncate text-[15px] font-extrabold tracking-tight">
                   {myStoreName}
                 </p>
-                <p className="text-[11px] text-white/75">
+                <p className="text-[11px] text-muted-foreground">
                   Chats &amp; Store Messages
                 </p>
               </div>
@@ -624,7 +624,7 @@ export function ProductWhatsAppChatSheet({
                 type="button"
                 onClick={() => onOpenChange(false)}
                 aria-label="Close"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/85 transition hover:bg-white/10"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground/80 transition hover:bg-foreground/10"
               >
                 <X className="h-4 w-4" />
               </button>

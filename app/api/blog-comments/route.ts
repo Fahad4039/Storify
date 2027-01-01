@@ -43,15 +43,31 @@ export async function GET(request: NextRequest) {
       maxLimit: 100,
     });
 
+    const isPublicFastPath = sp.get("public") === "1" && isValidObjectId(postId);
+    if (isPublicFastPath) {
+      if (!(await isShownPost(postId))) {
+        return paginatedResponse([], page, limit, 0);
+      }
+
+      const publicQuery = { postId, status: "approved" };
+      const [items, total] = await Promise.all([
+        BlogComment.find(publicQuery)
+          .select({ authorName: 1, content: 1, createdAt: 1, status: 1 })
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        BlogComment.countDocuments(publicQuery),
+      ]);
+      return paginatedResponse(items, page, limit, total);
+    }
+
     const query: Record<string, unknown> = {};
     const session = await auth.api.getSession({ headers: await headers() });
     // An administrator whose team role reaches the blog sees past the public view.
     const isAdmin = await isAdminHolding(session?.user, [ADMIN_AREA_PERMISSIONS.VIEW_CONTENT, ADMIN_AREA_PERMISSIONS.MANAGE_CONTENT]);
 
     if (!isAdmin && !(await isShownPost(postId))) {
-      // Only the comments under a post the blog shows: a private or
-      // unpublished post's discussion — and, through the populate below, its
-      // title — is not anyone's to read.
       return paginatedResponse([], page, limit, 0);
     }
     if (postId) query.postId = postId;

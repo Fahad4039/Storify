@@ -10,6 +10,7 @@ import { StoreBreadcrumb } from "@/components/store/store-breadcrumb";
 import { CommentsSection } from "@/components/store/blog/comments-section";
 import { BlogPostViewTracker } from "@/components/store/blog/blog-post-view-tracker";
 import { ReadingProgress } from "@/components/store/blog/reading-progress";
+import { BlogAiReader } from "@/components/store/blog/blog-ai-reader";
 import { getPublishedBlogPostDetail } from "@/lib/blog/storefront-blog-posts";
 import { isEmailDeliveryConfigured } from "@/lib/email/email";
 import { getSettingsLean } from "@/models/settings.model";
@@ -76,6 +77,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
   return (
     <article className="bg-transparent">
       <BlogPostViewTracker slug={slug} />
+      <BlogAiReader />
 
       {/* The reading progress bar under the header measures this span: the
           masthead down to the end of the body, not the related articles or

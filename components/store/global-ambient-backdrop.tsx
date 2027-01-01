@@ -12,24 +12,22 @@ import {
 function buildBackdropBackground(palette: AmbientColorPalette | null): string {
   if (!palette) {
     return [
-      "radial-gradient(84% 64% at 14% 12%, color-mix(in srgb, var(--primary) 34%, transparent) 0%, transparent 78%)",
-      "radial-gradient(76% 58% at 88% 42%, color-mix(in srgb, var(--primary) 22%, transparent) 0%, transparent 76%)",
+      "radial-gradient(84% 64% at 14% 12%, color-mix(in srgb, var(--foreground) 8%, transparent) 0%, transparent 78%)",
+      "radial-gradient(76% 58% at 88% 42%, color-mix(in srgb, var(--foreground) 5%, transparent) 0%, transparent 76%)",
     ].join(", ");
   }
 
   return [
-    `radial-gradient(80% 60% at 15% 14%, rgb(${palette.primaryRgb} / 0.38) 0%, transparent 78%)`,
-    `radial-gradient(74% 56% at 88% 42%, rgb(${palette.secondaryRgb} / 0.28) 0%, transparent 76%)`,
+    `radial-gradient(84% 64% at 15% 12%, rgb(${palette.primaryRgb} / 0.36) 0%, transparent 78%)`,
+    `radial-gradient(76% 58% at 88% 42%, rgb(${palette.secondaryRgb} / 0.26) 0%, transparent 76%)`,
   ].join(", ");
 }
 
 /**
- * Zero-Lag Ambient Backdrop (Storify v3.5.7).
- * - Never runs querySelectorAll / getBoundingClientRect during scroll or pinch-zoom.
- * - Uses a single GPU-isolated fixed layer (contain: strict) so fast scrolling and
- *   pinch-zoom never drop mobile raster tiles or flash blank screens.
- * - Only samples a palette once on idle after route settle, or immediately when
- *   productPalette changes on product pages.
+ * Adaptive Ambient Backdrop (Storify v1.0.1):
+ * - Works on Home, Category, Seller, Blog, and Product pages alike.
+ * - Samples the primary hero/featured image in <main> once loaded (with safe retry if still streaming).
+ * - GPU-isolated fixed layer so scrolling and pinch-zoom remain completely lag-free.
  */
 export function GlobalAmbientBackdrop() {
   const pathname = usePathname();
@@ -46,44 +44,58 @@ export function GlobalAmbientBackdrop() {
     if (productPaletteRef.current) return;
 
     let cancelled = false;
-    const sampleOnce = () => {
-      if (cancelled || productPaletteRef.current) return;
-      const main = document.querySelector("main");
-      if (!main) return;
-      const img = main.querySelector<HTMLImageElement>("img");
-      if (!img || !img.complete || img.naturalWidth < 40) return;
-      const src = img.currentSrc || img.src;
-      if (!src || src.startsWith("data:image/svg")) return;
+    let attempts = 0;
+    let retryTimer: number | null = null;
 
-      const direct = extractPaletteFromImageElement(img);
+    const findBestImage = (): HTMLImageElement | null => {
+      const main = document.querySelector("main") ?? document.body;
+      const imgs = Array.from(main.querySelectorAll<HTMLImageElement>("img"));
+      let best: HTMLImageElement | null = null;
+      let bestArea = 0;
+      for (const img of imgs) {
+        const src = img.currentSrc || img.src;
+        if (!src || src.startsWith("data:image/svg")) continue;
+        if (!img.complete || img.naturalWidth < 80 || img.naturalHeight < 80) continue;
+        const rect = img.getBoundingClientRect();
+        if (rect.width < 80 || rect.height < 80) continue;
+        const area = rect.width * rect.height;
+        if (area > bestArea) {
+          bestArea = area;
+          best = img;
+        }
+      }
+      return best;
+    };
+
+    const sampleHero = () => {
+      if (cancelled || productPaletteRef.current) return;
+      const best = findBestImage();
+      if (!best) {
+        if (attempts < 6) {
+          attempts += 1;
+          retryTimer = window.setTimeout(sampleHero, 450);
+        }
+        return;
+      }
+      const src = best.currentSrc || best.src;
+      const direct = extractPaletteFromImageElement(best);
       if (direct) {
         setViewportPalette(direct);
         return;
       }
       void extractImageAmbientPalette(src).then((next) => {
-        if (!cancelled && next) setViewportPalette(next);
+        if (!cancelled && next) {
+          setViewportPalette(next);
+        }
       });
     };
 
-    const idleCb = (window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    }).requestIdleCallback;
-
-    let idleId: number | null = null;
-    let timerId: number | null = null;
-    if (typeof idleCb === "function") {
-      idleId = idleCb(sampleOnce, { timeout: 1200 });
-    } else {
-      timerId = window.setTimeout(sampleOnce, 600);
-    }
+    const startTimer = window.setTimeout(sampleHero, 220);
 
     return () => {
       cancelled = true;
-      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
-        window.cancelIdleCallback(idleId);
-      }
-      if (timerId !== null) window.clearTimeout(timerId);
+      window.clearTimeout(startTimer);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
     };
   }, [pathname, isCheckoutRoute]);
 
@@ -99,7 +111,7 @@ export function GlobalAmbientBackdrop() {
         transform: "translate3d(0, 0, 0)",
         backgroundImage: buildBackdropBackground(activePalette),
       }}
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background transition-[background-image] duration-700"
     />
   );
 }

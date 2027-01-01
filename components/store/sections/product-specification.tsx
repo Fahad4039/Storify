@@ -32,7 +32,7 @@ export function ProductSpecification({
     >
       <ElectronicsSectionHeading
         title={title}
-        className="mb-6 text-left text-xl sm:text-2xl"
+        className="mb-6 text-center text-xl sm:text-2xl"
       />
 
       <dl className="space-y-1.5 border-0">

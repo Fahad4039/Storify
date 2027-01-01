@@ -87,7 +87,7 @@ export async function HomeTopVendors({
     return sectionEmptyState(
       { preview },
       {
-        title: title || "Top Vendors",
+        title: title || "Top Sellers",
         hint:
           query.source === "manual"
             ? "Pick approved stores for this section."

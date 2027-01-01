@@ -1,8 +1,8 @@
 {
   "metadata": {
     "title": "Minimart - Online Marketplace",
-    "description": "Discover amazing products from verified vendors. Shop with confidence and enjoy seamless delivery.",
-    "keywords": "online shopping, marketplace, e-commerce, products, vendors"
+    "description": "Discover amazing products from verified sellers. Shop with confidence and enjoy seamless delivery.",
+    "keywords": "online shopping, marketplace, e-commerce, products, sellers"
   },
   "products": {
     "color": "Color",
@@ -86,7 +86,7 @@
     "guest": "Guest",
     "overview": "Overview",
     "management": "Management",
-    "multiVendorMarketplace": "Multi-Vendor Marketplace",
+    "multiVendorMarketplace": "Multi-Seller Marketplace",
     "onlineStore": "Online Store",
     "notifications": "Notifications",
     "account": "Account",
@@ -612,7 +612,7 @@
     "collections": "Collections",
     "brands": "Brands",
     "productBadges": "Product Badges",
-    "vendors": "Vendors",
+    "vendors": "Sellers",
     "deals": "Deals",
     "newArrivals": "New Arrivals",
     "bestSellers": "Best Sellers",
@@ -799,10 +799,10 @@
     "privacyPolicy": "Privacy Policy",
     "and": "and",
     "shopAsCustomer": "Shop as a Customer",
-    "sellAsVendor": "Sell as a Vendor",
+    "sellAsVendor": "Sell as a Seller",
     "iWantTo": "I want to",
     "wantToSell": "Want to sell on our marketplace?",
-    "becomeVendor": "Become a Vendor",
+    "becomeVendor": "Become a Seller",
     "verify": "Verify",
     "twoFactorTitle": "Two-Factor Authentication",
     "twoFactorDescription": "Enter the verification code from your authenticator app.",
@@ -815,7 +815,7 @@
     "backToLogin": "Back to login",
     "createAccountDescription": "Enter your details to get started",
     "oauthCustomerOnly": "OAuth sign-in is only available for customer accounts.",
-    "vendorRole": "Vendor",
+    "vendorRole": "Seller",
     "oauthRoleConflict": "This email ({email}) is already registered as a {role} account. Please sign in using the {role} login method, or choose a different Google/Facebook account.",
     "oauthRoleConflictNoEmail": "This email is already registered as a {role} account. Please sign in using the {role} login method, or choose a different Google/Facebook account.",
     "loginRequired": "Please log in to continue",
@@ -838,7 +838,7 @@
   },
   "home": {
     "heroTitle": "Welcome to {storeName}",
-    "heroSubtitle": "Discover amazing products from verified vendors. Shop with confidence and enjoy seamless delivery right to your doorstep.",
+    "heroSubtitle": "Discover amazing products from verified sellers. Shop with confidence and enjoy seamless delivery right to your doorstep.",
     "shopByCategory": "Shop by Category",
     "shopByCategoryDescription": "Browse our wide selection of products organized by category",
     "shopAllInCategory": "Shop All {name}",
@@ -847,7 +847,7 @@
     "whyChooseUsDescription": "We provide the best shopping experience with features designed for you",
     "startSelling": "Start Selling on {storeName}",
     "startSellingBadge": "Seller Program",
-    "startSellingDescription": "Join thousands of vendors and reach millions of customers. Easy setup, powerful tools, and dedicated support.",
+    "startSellingDescription": "Join thousands of sellers and reach millions of customers. Easy setup, powerful tools, and dedicated support.",
     "getStartedFree": "Get Started Free",
     "becomeASeller": "Become a Seller",
     "topVendorsRating": "rating",
@@ -918,14 +918,14 @@
   },
   "features": {
     "wideSelection": "Wide Selection",
-    "wideSelectionDescription": "Thousands of products from verified vendors",
+    "wideSelectionDescription": "Thousands of products from verified sellers",
     "secureShoping": "Secure Shopping",
     "secureShopingDescription": "Your data is protected with enterprise-grade security",
     "fastDelivery": "Fast Delivery",
     "fastDeliveryDescription": "Quick and reliable shipping to your doorstep",
     "easyPayments": "Easy Payments",
     "easyPaymentsDescription": "Multiple payment options for your convenience",
-    "verifiedVendors": "Verified Vendors",
+    "verifiedVendors": "Verified Sellers",
     "verifiedVendorsDescription": "All sellers are vetted for quality assurance",
     "support247": "24/7 Support",
     "support247Description": "Round-the-clock customer assistance"
@@ -1008,7 +1008,7 @@
     "sku": "SKU",
     "category": "Category",
     "tags": "Tags",
-    "vendor": "Vendor",
+    "vendor": "Seller",
     "visitStore": "Visit Store",
     "stockStatus": "Stock Status",
     "availability": "Availability",
@@ -1799,7 +1799,7 @@
     "riderTip": "Rider tip",
     "statusTimeline": {
       "title": "Order status",
-      "parcelFrom": "From {vendor}",
+      "parcelFrom": "From {seller}",
       "steps": {
         "placed": "Order placed",
         "processing": "Processing",
@@ -2033,9 +2033,9 @@
       }
     },
     "vendorImport": {
-      "title": "Import vendors",
+      "title": "Import sellers",
       "description": "Bring stores and their owners over from another marketplace with a CSV file.",
-      "sourceHint": "Start from the template, or from a vendors export of {storeName}.",
+      "sourceHint": "Start from the template, or from a sellers export of {storeName}.",
       "downloadTemplate": "Download template",
       "guide": {
         "columnsTitle": "Columns",
@@ -2060,19 +2060,19 @@
           "verified": "yes or no: show the Verified badge on the store.",
           "notes": "Notes only your team sees."
         },
-        "notImported": "Bank details, payout settings and verification documents are never imported. Vendors add them after signing in.",
+        "notImported": "Bank details, payout settings and verification documents are never imported. Sellers add them after signing in.",
         "rulesTitle": "How rows are imported",
         "rules": {
-          "match": "Stores are matched by slug, then by owner email. Stores already in your marketplace are skipped unless Update existing vendors is on.",
+          "match": "Stores are matched by slug, then by owner email. Stores already in your marketplace are skipped unless Update existing sellers is on.",
           "owner": "An email that belongs to an admin, a team member or the owner of another store is refused. A customer with that email becomes the owner.",
-          "plan": "A paid plan needs the vendor's own payment, so those stores get your default plan instead.",
+          "plan": "A paid plan needs the seller's own payment, so those stores get your default plan instead.",
           "rerun": "Importing the same file again is safe: no store is created twice."
         }
       },
       "options": {
-        "updateExisting": "Update existing vendors",
+        "updateExisting": "Update existing sellers",
         "updateExistingHint": "Stores already in your marketplace get the file's details. Empty cells keep what is saved.",
-        "startAs": "Imported vendors start as",
+        "startAs": "Imported sellers start as",
         "startAsApproved": "Approved",
         "startAsPending": "Pending review",
         "startAsApprovedHint": "Owners get an email to set their password and can sell right away.",
@@ -2104,13 +2104,13 @@
         "row_plan_not_found": "No plan is called {plan}.",
         "row_plan_ambiguous": "Several plans are called {plan}. Use its slug.",
         "row_plan_archived": "{plan} is archived, so the default plan was used.",
-        "row_plan_paid": "{plan} is a paid plan, so the default plan was used. The vendor can switch after signing in.",
+        "row_plan_paid": "{plan} is a paid plan, so the default plan was used. The seller can switch after signing in.",
         "row_plan_kept_paid": "The store is paying for its plan, so it was not moved to {plan}.",
         "row_image_failed": "{column} could not be copied: {reason}.",
         "row_duplicate_in_file": "An earlier row in the file is the same store.",
         "row_failed": "The row could not be imported. {message}",
         "run_default_plan_paid": "Your default plan, {plan}, is a paid plan, so new stores got no plan.",
-        "run_plans_off": "Vendor plans are switched off, so the Plan column was left out."
+        "run_plans_off": "Seller plans are switched off, so the Plan column was left out."
       },
       "imageReasons": {
         "invalid_url": "it is not a valid link",
@@ -2125,9 +2125,9 @@
         "unreadable": "it is not an image the store can use"
       },
       "export": {
-        "preparing": "Preparing the vendor export…",
-        "done": "Vendors exported",
-        "failed": "Vendors could not be exported"
+        "preparing": "Preparing the seller export…",
+        "done": "Sellers exported",
+        "failed": "Sellers could not be exported"
       },
       "invites": {
         "progress": "Sending owner invitations · {done} of {total}",
@@ -2279,9 +2279,9 @@
         "internalNotePlaceholder": "Only staff see this note",
         "saveNote": "Save note",
         "contactHidden": "Hidden by the store",
-        "vendorNote": "Vendor note",
+        "vendorNote": "Seller note",
         "vendorNotePlaceholder": "Your own note on this quote. The store can read it; the customer can't.",
-        "vendorNoteReadOnly": "Written by the vendor. Only the vendor can change it.",
+        "vendorNoteReadOnly": "Written by the seller. Only the seller can change it.",
         "lockedByStore": "The store has taken over this quote, so its price is the store's to set. You can still read it and keep your own note."
       },
       "price": {
@@ -2348,7 +2348,7 @@
       },
       "by": {
         "admin": "Store",
-        "vendor": "Vendor"
+        "vendor": "Seller"
       }
     },
     "returnsPage": {
@@ -2378,8 +2378,8 @@
     },
     "vendorAccess": {
       "title": "Effective access",
-      "loading": "Loading the vendor's entitlement…",
-      "description": "What this vendor can actually do, and which layer decides it. Only overrides are set here — policy and plan are read here and changed where they live. Expand a pack to override one permission.",
+      "loading": "Loading the seller's entitlement…",
+      "description": "What this seller can actually do, and which layer decides it. Only overrides are set here — policy and plan are read here and changed where they live. Expand a pack to override one permission.",
       "clearOverrides": "Clear {count} override",
       "clearOverridesPlural": "Clear {count} overrides",
       "columns": {
@@ -2426,8 +2426,8 @@
       "expandedHelp": "Click a permission to cycle it: no override → grant → revoke. The pack's Override button does all of them at once. Revoking a narrow one also drops the broader permission above it — revoke delete and manage goes too, because otherwise it would still satisfy the delete check and the revoke would do nothing.",
       "overridesTitle": "Overrides",
       "overridesDescription": "One row per permission, with who set it and why. Give each a reason — it is what makes the decision answerable months later — and an expiry when the access is only meant to be temporary, so nobody has to remember to take it back. A plan change never touches these.",
-      "overridesEmpty": "No overrides. This vendor holds exactly what their entitlement allows.",
-      "reasonPlaceholder": "Why this vendor deviates from their plan",
+      "overridesEmpty": "No overrides. This seller holds exactly what their entitlement allows.",
+      "reasonPlaceholder": "Why this seller deviates from their plan",
       "setOn": "Set {date}",
       "unsaved": "Unsaved",
       "expires": "Expires",
@@ -2435,13 +2435,13 @@
     },
     "accessRequests": {
       "title": "Access requests",
-      "subtitle": "Vendors asking for a capability pack their entitlement does not include.",
+      "subtitle": "Sellers asking for a capability pack their entitlement does not include.",
       "marketplaceOffTitle": "Marketplace mode is off",
-      "marketplaceOffBody": "Access requests come from vendors, so this queue is empty until multi-vendor mode is enabled.",
+      "marketplaceOffBody": "Access requests come from sellers, so this queue is empty until multi-seller mode is enabled.",
       "tabPending": "Pending",
       "tabDecided": "Decided",
       "emptyPendingTitle": "Nothing waiting",
-      "emptyPendingBody": "Vendors can ask for a pack from the screen that blocked them.",
+      "emptyPendingBody": "Sellers can ask for a pack from the screen that blocked them.",
       "emptyDecidedTitle": "No decisions yet",
       "emptyDecidedBody": "Approved, declined and withdrawn requests appear here.",
       "pendingCount": "{count} waiting",
@@ -2458,9 +2458,9 @@
       "statusApproved": "Approved",
       "statusDeclined": "Declined",
       "statusWithdrawn": "Withdrawn",
-      "outcomeApproved": "Override written on the vendor with this reason and expiry. The plan was not changed.",
-      "outcomeDeclined": "Declined — the vendor was notified. No override written.",
-      "outcomeWithdrawn": "The vendor withdrew this before a decision. Nothing was granted, and they can ask again.",
+      "outcomeApproved": "Override written on the seller with this reason and expiry. The plan was not changed.",
+      "outcomeDeclined": "Declined — the seller was notified. No override written.",
+      "outcomeWithdrawn": "The seller withdrew this before a decision. Nothing was granted, and they can ask again.",
       "decisionFailed": "Could not record the decision",
       "approvedToast": "Access granted and recorded as an override",
       "declinedToast": "Request declined",
@@ -2698,7 +2698,7 @@
       },
       "orderItems": "Order Items",
       "splitShipment": "Split Shipment",
-      "splitShipmentDescription": "This order contains items from multiple vendors and will be delivered in separate shipments.",
+      "splitShipmentDescription": "This order contains items from multiple sellers and will be delivered in separate shipments.",
       "consignments": "Consignments",
       "consignmentSellerFallback": "Seller {number}",
       "consignmentSummary": "{units, plural, one {# unit} other {# units}} · {subtotal}",
@@ -4349,8 +4349,8 @@
       "inventory": "Inventory",
       "transfers": "Transfers",
       "customers": "Customers",
-      "vendors": "Vendors",
-      "vendorPlans": "Vendor Plans",
+      "vendors": "Sellers",
+      "vendorPlans": "Seller Plans",
       "vendorConfiguration": "Configuration",
       "vendorOnboarding": "Onboarding Flow",
       "accessRequests": "Access Requests",
@@ -4419,13 +4419,13 @@
     "totalVisitors": "Total Visitors",
     "liveVisitors": "Live Visitors",
     "live": "LIVE",
-    "activeVendors": "Active Vendors",
+    "activeVendors": "Active Sellers",
     "pendingOrders": "Pending Orders",
     "avgOrderValue": "Avg Order Value",
     "salesChart": "Sales (Last 30 Days)",
     "recentOrders": "Recent Orders",
     "topProducts": "Top Products",
-    "topVendors": "Top Vendors",
+    "topVendors": "Top Sellers",
     "topSellingProducts": "Top Selling Products",
     "customerVolume": "Customer Volume",
     "newCustomer": "New Customer",
@@ -4433,8 +4433,8 @@
     "trafficAnalytic": "Traffic Analytic",
     "viewsFromPlatforms": "Total Views from 4 platforms",
     "vendorsManagement": {
-      "allVendors": "All Vendors",
-      "allVendorsDesc": "View and manage vendor profiles",
+      "allVendors": "All Sellers",
+      "allVendorsDesc": "View and manage seller profiles",
       "searchPlaceholder": "Search store name...",
       "status": {
         "pending": "Pending",
@@ -4449,13 +4449,13 @@
         "sales": "Sales",
         "joined": "Joined",
         "actions": "Actions",
-        "noVendors": "No vendors found",
+        "noVendors": "No sellers found",
         "visitStore": "Visit Store",
         "updateStatus": "Update Status",
         "unknown": "Unknown"
       },
       "toasts": {
-        "statusSuccess": "Vendor status updated successfully",
+        "statusSuccess": "Seller status updated successfully",
         "statusError": "Failed to update status"
       }
     },
@@ -4464,7 +4464,7 @@
       "subtitle": "Manage all products in the marketplace",
       "addProduct": "Add Product",
       "allProducts": "All Products",
-      "allProductsDesc": "View and manage products from all vendors",
+      "allProductsDesc": "View and manage products from all sellers",
       "searchPlaceholder": "Search products, SKU, or barcode...",
       "status": {
         "label": "Status",
@@ -4477,7 +4477,7 @@
       "table": {
         "image": "Image",
         "name": "Name",
-        "vendor": "Vendor",
+        "vendor": "Seller",
         "price": "Price",
         "stock": "Stock",
         "status": "Status",
@@ -4924,7 +4924,7 @@
         "storeCurrencyHint": "Every price, order and payout is in this currency. Changing it relabels prices; it does not convert them.",
         "countries": {
           "title": "Available countries",
-          "description": "Control the country lists used across checkout, vendor onboarding, addresses and shipping. With only one country selected, delivery address fields show it and it can't be changed.",
+          "description": "Control the country lists used across checkout, seller onboarding, addresses and shipping. With only one country selected, delivery address fields show it and it can't be changed.",
           "all": "All countries",
           "allHint": "Show every supported country ({count}) in all country pickers.",
           "specific": "Specific countries",
@@ -5326,8 +5326,8 @@
           "title": "Sign-up verification",
           "description": "New accounts confirm their email address before they can sign in. Accounts made before you switch this on are not blocked.",
           "customers": "Customers",
-          "vendors": "Vendors",
-          "vendorsHint": "Vendors you approve from now on.",
+          "vendors": "Sellers",
+          "vendorsHint": "Sellers you approve from now on.",
           "needTest": "Send a successful test email first, so the links can reach people.",
           "needSave": "Save your server changes and send a test first.",
           "failingTitle": "New accounts can't sign in right now",
@@ -5479,7 +5479,7 @@
         "audiences": {
           "admin": "Admins",
           "staff": "Staff",
-          "vendor": "Vendors",
+          "vendor": "Sellers",
           "customer": "Customers",
           "affiliate": "Affiliates",
           "referral": "Referrals"
@@ -5487,7 +5487,7 @@
         "who": {
           "admin": "Every admin account gets these.",
           "staff": "Active staff get only what their access lets them see.",
-          "vendor": "Each vendor's owner, about their own store only.",
+          "vendor": "Each seller's owner, about their own store only.",
           "customer": "Shoppers, through their account, or the email and phone on a guest order.",
           "affiliate": "The affiliate for most rows below; every admin for the ones marked for admins.",
           "referral": "The referrer for most rows below; every admin for the one marked for admins."
@@ -5506,7 +5506,7 @@
           "inApp": {
             "admin": "The bell in the admin dashboard.",
             "staff": "The bell in the staff dashboard.",
-            "vendor": "The bell in the vendor dashboard.",
+            "vendor": "The bell in the seller dashboard.",
             "customer": "The Notifications page in the shopper's account. Guests have none.",
             "affiliate": "The bell in the affiliate's account, or the admin dashboard for an admin row.",
             "referral": "The bell in the referrer's account, or the admin dashboard for the admin row."
@@ -5531,7 +5531,7 @@
               "title": "New customers"
             },
             "newVendors": {
-              "title": "Vendor applications"
+              "title": "Seller applications"
             },
             "returns": {
               "title": "Return requests"
@@ -5690,19 +5690,19 @@
       },
       "security": {
         "title": "Security & Access Control",
-        "description": "Configure multi-vendor mode, session security, and password policies",
+        "description": "Configure multi-seller mode, session security, and password policies",
         "multiVendor": {
-          "label": "Multi-Vendor Mode",
+          "label": "Multi-Seller Mode",
           "description": "Let other sellers apply, run their own store and dashboard, and sell alongside you.",
           "registrationLink": "Registration, plans & commission",
-          "vendorsLink": "All vendors",
+          "vendorsLink": "All sellers",
           "turnOff": {
-            "title": "Turn off Multi-Vendor Mode?",
-            "description": "Nothing is deleted. Vendor accounts, stores and products come back when you turn it on again. While it's off:",
-            "registration": "Nobody can apply to become a vendor.",
-            "dashboards": "Vendors can't open their dashboards, and their store pages leave the storefront.",
-            "sales": "Vendor products stay on sale, but those orders count as your store's sales, not the vendor's.",
-            "payouts": "Vendor payouts pause.",
+            "title": "Turn off Multi-Seller Mode?",
+            "description": "Nothing is deleted. Seller accounts, stores and products come back when you turn it on again. While it's off:",
+            "registration": "Nobody can apply to become a seller.",
+            "dashboards": "Sellers can't open their dashboards, and their store pages leave the storefront.",
+            "sales": "Seller products stay on sale, but those orders count as your store's sales, not the seller's.",
+            "payouts": "Seller payouts pause.",
             "confirm": "Turn off"
           }
         },
@@ -5714,7 +5714,7 @@
         "rateLimiting": {
           "enabled": "Enable Rate Limiting",
           "adminPreset": "Admin API",
-          "vendorPreset": "Vendor API",
+          "vendorPreset": "Seller API",
           "checkoutPreset": "Checkout / Payments",
           "cartPreset": "Cart",
           "couponPreset": "Coupons",
@@ -5778,11 +5778,11 @@
         "returnShippingFee": "Return shipping fee",
         "returnShippingFeeHint": "Charged once per seller the shopper ships back to.",
         "refundAdminFee": "Refund administration fee",
-        "refundAdminFeeHint": "Share of your commission you keep when a sale is returned. The shopper is refunded in full either way; the cost moves to the vendor.",
+        "refundAdminFeeHint": "Share of your commission you keep when a sale is returned. The shopper is refunded in full either way; the cost moves to the seller.",
         "refundAdminFeeCap": "Fee cap per return ({currency})",
         "refundAdminFeeCapHint": "Set to 0 for no cap.",
-        "billVendorCodShipping": "Bill vendors for cash-on-delivery shipping",
-        "billVendorCodShippingHint": "When a vendor collects cash at the door they hold the delivery charge too. Turn this on to bill them for parcels your own courier carried, alongside the commission they owe.",
+        "billVendorCodShipping": "Bill sellers for cash-on-delivery shipping",
+        "billVendorCodShippingHint": "When a seller collects cash at the door they hold the delivery charge too. Turn this on to bill them for parcels your own courier carried, alongside the commission they owe.",
         "returnInstructions": "Return instructions",
         "returnInstructionsHint": "Sent to the shopper with the return address when a return is approved. Use {returnNumber} for the return number. Leave it empty to use the wording shown.",
         "finalSaleCollections": "Final sale collections",
@@ -5801,11 +5801,11 @@
         "windowStartHintStore": "Counting from the last parcel gives one window for the whole order.",
         "refundsHeading": "Refunds",
         "returnShippingFeeHintStore": "Charged once per return.",
-        "vendorSalesHeading": "Vendor sales",
-        "vendorSalesDescription": "How returns and cash on delivery settle with vendors.",
+        "vendorSalesHeading": "Seller sales",
+        "vendorSalesDescription": "How returns and cash on delivery settle with sellers.",
         "commissionSummaryLabel": "Commission and minimum payout",
         "commissionSummary": "{rate}% commission, {amount} minimum payout.",
-        "vendorConfigLink": "Vendor configuration",
+        "vendorConfigLink": "Seller configuration",
         "refundAdminFeeUpTo": "% up to",
         "tax": "Tax",
         "taxMoved": "Tax rates, tax classes and your registration are now in Tax Settings.",
@@ -6310,17 +6310,17 @@
           "remove": "Remove courier link"
         },
         "vendors": {
-          "title": "Vendors",
-          "description": "How shipping works when an order holds several vendors' items."
+          "title": "Sellers",
+          "description": "How shipping works when an order holds several sellers' items."
         },
         "vendorShipping": {
-          "title": "Per-vendor shipping",
-          "description": "Each vendor's items are rated on that vendor's own shipping profile, or on this one when they have none. Shipping is charged per vendor."
+          "title": "Per-seller shipping",
+          "description": "Each seller's items are rated on that seller's own shipping profile, or on this one when they have none. Shipping is charged per seller."
         },
         "codCollectedBy": {
           "title": "Who collects cash on delivery",
-          "description": "If vendors deliver themselves, they take the cash and owe you commission. If your courier delivers, you take the cash and owe vendors their earnings, and only an admin can mark those orders paid. Applies to new orders.",
-          "vendor": "The vendor",
+          "description": "If sellers deliver themselves, they take the cash and owe you commission. If your courier delivers, you take the cash and owe sellers their earnings, and only an admin can mark those orders paid. Applies to new orders.",
+          "vendor": "The seller",
           "platform": "The store"
         },
         "customs": {
@@ -6709,10 +6709,10 @@
         "description": "Enable two-factor authentication and choose which roles can set it up",
         "enable": "Enable Two-Factor Authentication",
         "admin": "Enable for Administrators",
-        "vendor": "Enable for Vendors",
+        "vendor": "Enable for Sellers",
         "staff": "Enable for Staff",
         "save": "Save 2FA Settings",
-        "enableFirstHint": "Turn on two-factor authentication to offer it to administrators, vendors, or staff."
+        "enableFirstHint": "Turn on two-factor authentication to offer it to administrators, sellers, or staff."
       },
       "oauth": {
         "title": "OAuth / Social Login",
@@ -6771,9 +6771,9 @@
         "accessNone": "Nobody can open the register now. Turn on at least one.",
         "admin": "Admins",
         "adminDesc": "Sell the store's own products.",
-        "vendor": "Vendors",
-        "vendorDesc": "Each vendor sells their own products from their dashboard.",
-        "vendorPackOff": "Vendors have no Point of Sale permission, so this does nothing yet. Turn it on in <link>Multi-Vendor Mode</link>.",
+        "vendor": "Sellers",
+        "vendorDesc": "Each seller sells their own products from their dashboard.",
+        "vendorPackOff": "Sellers have no Point of Sale permission, so this does nothing yet. Turn it on in <link>Multi-Seller Mode</link>.",
         "seller": "Staff",
         "sellerDesc": "Only staff who have the POS permission, set in <link>Team</link>.",
         "checkout": "Payments",
@@ -6829,7 +6829,7 @@
       },
       "vendorPermissions": {
         "title": "Marketplace policy",
-        "description": "What vendors can use. Each switch applies to every vendor at once, not only new ones.",
+        "description": "What sellers can use. Each switch applies to every seller at once, not only new ones.",
         "packCatalog": "Products and brands",
         "packOrders": "Order list, fulfilment, returns",
         "packStorefront": "Store page, branding, shipping settings",
@@ -6847,25 +6847,25 @@
           "money": "Money",
           "insights": "Insights & AI"
         },
-        "turningOff": "When you save, every vendor loses {pack} and sees a page naming this setting."
+        "turningOff": "When you save, every seller loses {pack} and sees a page naming this setting."
       },
       "vendorConfig": {
-        "title": "Vendor Configuration",
-        "description": "Registration, approval, and subscription plan policy for vendors.",
-        "marketplaceOff": "Enable Multi-Vendor Management to configure vendor policy.",
+        "title": "Seller Configuration",
+        "description": "Registration, approval, and subscription plan policy for sellers.",
+        "marketplaceOff": "Enable Multi-Seller Management to configure seller policy.",
         "registration": {
           "title": "Registration & approval"
         },
         "allowRegistration": {
-          "label": "Allow vendor registration",
-          "description": "Let people apply to become a vendor from the storefront."
+          "label": "Allow seller registration",
+          "description": "Let people apply to become a seller from the storefront."
         },
         "plans": {
           "title": "Plans & subscriptions"
         },
         "plansEnabled": {
           "label": "Enable subscription plans",
-          "description": "Show vendors a plan step during onboarding. When off, vendors use the default commission."
+          "description": "Show sellers a plan step during onboarding. When off, sellers use the default commission."
         },
         "requirePlanSelection": {
           "label": "Require a plan at signup",
@@ -6878,9 +6878,9 @@
         },
         "commission": {
           "title": "Default commission",
-          "description": "Applied to vendors without a plan. Also editable under Order Settings.",
+          "description": "Applied to sellers without a plan. Also editable under Order Settings.",
           "rateLabel": "Commission rate",
-          "rateDescription": "Percentage the platform keeps on each vendor sale.",
+          "rateDescription": "Percentage the platform keeps on each seller sale.",
           "minWithdrawalLabel": "Minimum withdrawal amount",
           "minWithdrawalDescription": "Smallest balance a payout is made for, in your store currency.",
           "byCurrencyLabel": "Minimum in other currencies",
@@ -6894,39 +6894,39 @@
         },
         "paymentMethods": {
           "title": "Subscription payment methods",
-          "description": "Which gateways vendors may pay plan subscriptions through. Stripe renews automatically; other gateways bill one period at a time with renewal reminders. Credentials are configured in Payment Settings."
+          "description": "Which gateways sellers may pay plan subscriptions through. Stripe renews automatically; other gateways bill one period at a time with renewal reminders. Credentials are configured in Payment Settings."
         },
         "quotes": {
           "title": "Quotes",
           "showContact": {
-            "label": "Vendors see the customer's email and phone",
-            "description": "On requests for a price on a vendor's product. Turned off, vendors see the customer's name and message but not how to reach them. They can still send a price, which the store delivers."
+            "label": "Sellers see the customer's email and phone",
+            "description": "On requests for a price on a seller's product. Turned off, sellers see the customer's name and message but not how to reach them. They can still send a price, which the store delivers."
           }
         },
         "abandonedCheckouts": {
           "title": "Abandoned checkouts",
           "show": {
-            "label": "Vendors see abandoned checkouts with their products",
-            "description": "Adds Abandoned checkouts under Orders in the vendor dashboard. A vendor sees only its own products in each checkout, and never who the customer was. The store keeps the recovery emails."
+            "label": "Sellers see abandoned checkouts with their products",
+            "description": "Adds Abandoned checkouts under Orders in the seller dashboard. A seller sees only its own products in each checkout, and never who the customer was. The store keeps the recovery emails."
           }
         },
         "abandonedOffers": {
           "title": "Offers on abandoned checkouts",
           "enabled": {
-            "label": "Vendors can send offers",
-            "description": "A vendor can send its own discount to a shopper who left its products in a checkout. The store sends the email, the vendor never sees who the shopper is, and the discount comes off the vendor's earnings."
+            "label": "Sellers can send offers",
+            "description": "A seller can send its own discount to a shopper who left its products in a checkout. The store sends the email, the seller never sees who the shopper is, and the discount comes off the seller's earnings."
           },
           "automatic": {
-            "label": "Vendors can set an automatic offer",
-            "description": "A vendor's standing offer goes out with the store's second recovery email. It needs automatic recovery emails turned on in Checkout settings."
+            "label": "Sellers can set an automatic offer",
+            "description": "A seller's standing offer goes out with the store's second recovery email. It needs automatic recovery emails turned on in Checkout settings."
           },
           "maxPercent": {
             "label": "Largest offer",
-            "description": "The most an offer may take off the vendor's items."
+            "description": "The most an offer may take off the seller's items."
           },
           "maxPerVendorPerDay": {
-            "label": "Offers per vendor per day",
-            "description": "How many offers one vendor may send in 24 hours."
+            "label": "Offers per seller per day",
+            "description": "How many offers one seller may send in 24 hours."
           },
           "maxValidDays": {
             "label": "Longest an offer is valid",
@@ -7095,7 +7095,7 @@
         "accessTitle": "Access & daily limits",
         "accessHint": "Limits are per user per day. 0 means unlimited.",
         "staffEnabled": "Allow staff accounts",
-        "vendorsEnabled": "Allow vendor accounts",
+        "vendorsEnabled": "Allow seller accounts",
         "textLimit": "Text generations / user / day",
         "imageLimit": "Image generations / user / day",
         "imageLimitHint": "Images cost the most — set a cap for shared stores.",
@@ -7539,7 +7539,7 @@
         "digitalDesc": "Downloads such as ebooks and licence keys, or services with nothing to ship.",
         "sellingHeading": "Selling options",
         "preorders": "Pre-orders",
-        "preordersDesc": "Take orders before stock arrives, with a release date and an optional deposit. Vendor approval and limits are under Multi-Vendor Mode.",
+        "preordersDesc": "Take orders before stock arrives, with a release date and an optional deposit. Seller approval and limits are under Multi-Seller Mode.",
         "priceOnRequest": "Price on request",
         "priceOnRequestDesc": "Hide a product's price and show a “Request a quote” button instead.",
         "existingNote": "Turning a feature off never changes a live product: a running pre-order keeps selling, a quote-only product keeps its quote button, and a digital product stays digital."
@@ -7550,10 +7550,10 @@
       },
       "boosting": {
         "title": "Product Boosting",
-        "description": "Vendors pay to show their products in sponsored slots on the storefront.",
-        "descriptionOff": "Off: no sponsored products show, and vendors can't book. Turn it on to set up the position ladder and sell boosts.",
-        "needsVendors": "Boosts are sold to vendors, so this needs Multi-Vendor Mode. It is off for this store.",
-        "openMultiVendor": "Open Multi-Vendor Mode",
+        "description": "Sellers pay to show their products in sponsored slots on the storefront.",
+        "descriptionOff": "Off: no sponsored products show, and sellers can't book. Turn it on to set up the position ladder and sell boosts.",
+        "needsVendors": "Boosts are sold to sellers, so this needs Multi-Seller Mode. It is off for this store.",
+        "openMultiVendor": "Open Multi-Seller Mode",
         "links": {
           "ladder": "Position ladder & pricing",
           "campaigns": "Boost campaigns"
@@ -7562,7 +7562,7 @@
           "count": "{count, plural, one {# position} other {# positions}}",
           "onePrice": "{count, plural, one {# position} other {# positions}}, {price} a day",
           "range": "{count, plural, one {# position} other {# positions}}, {min} to {max} a day",
-          "empty": "The ladder has no positions yet, so vendors have nothing to book."
+          "empty": "The ladder has no positions yet, so sellers have nothing to book."
         },
         "surfaces": {
           "title": "Where sponsored products show",
@@ -7582,14 +7582,14 @@
           "unseenMany": "Positions {positions} would show on no page.",
           "unseenAll": "No page shows sponsored products now.",
           "hideOutOfStock": "Skip out-of-stock products",
-          "hideOutOfStockHint": "The slot shows a regular product instead, and the vendor is credited for that part of the day."
+          "hideOutOfStockHint": "The slot shows a regular product instead, and the seller is credited for that part of the day."
         },
         "rules": {
           "title": "Booking rules",
           "window": "Booking window",
           "windowHint": "How far ahead the booking calendar opens.",
           "longest": "Longest booking",
-          "longestHint": "Keeps one vendor from holding a position for a whole season.",
+          "longestHint": "Keeps one seller from holding a position for a whole season.",
           "longestOverWindow": "Longer than the booking window, so the window is the real limit.",
           "hold": "Unpaid checkout hold",
           "holdHint": "An unpaid checkout keeps its days this long, then they go back on sale. Stripe needs at least {minutes} minutes.",
@@ -7598,14 +7598,14 @@
         },
         "payments": {
           "title": "Payment methods",
-          "description": "What vendors can pay for a boost with. A gateway also has to be on in <link>Payment Settings</link>."
+          "description": "What sellers can pay for a boost with. A gateway also has to be on in <link>Payment Settings</link>."
         },
         "turnOff": {
           "title": "Turn off Product Boosting?",
-          "description": "Sponsored products stop showing on every page and vendors can't book. The ladder, its prices and these settings are kept.",
+          "description": "Sponsored products stop showing on every page and sellers can't book. The ladder, its prices and these settings are kept.",
           "bookings": "Bookings running: {running}. Starting later: {upcoming}.",
           "bookingsUnknown": "Some bookings may be running or about to start.",
-          "notCredited": "They stop showing, and those days are not credited back to the vendors. Pause or refund them first.",
+          "notCredited": "They stop showing, and those days are not credited back to the sellers. Pause or refund them first.",
           "confirm": "Turn off",
           "cancel": "Keep it on"
         }
@@ -7635,10 +7635,10 @@
         "savedPasswordsHint": "Saved passwords are not shown again for security.",
         "enableProvider": "Enable {name}",
         "platformPayments": {
-          "allow": "Let vendors pay with {name}",
+          "allow": "Let sellers pay with {name}",
           "offInPayments": "Off in Payment Settings: {gateways}.",
           "noneOn": "No gateway is on in Payment Settings yet.",
-          "noneAllowed": "With every method off, vendors have no way to pay."
+          "noneAllowed": "With every method off, sellers have no way to pay."
         }
       },
       "demoMode": "Demo mode",
@@ -7679,12 +7679,12 @@
         }
       },
       "preorder": {
-        "title": "Vendor pre-orders",
-        "description": "What a vendor may promise when they sell something before it exists — and who is allowed to.",
-        "storeOff": "Pre-orders are switched off for the whole store. Turn them on in <link>Settings → Products</link> to set what vendors may promise.",
+        "title": "Seller pre-orders",
+        "description": "What a seller may promise when they sell something before it exists — and who is allowed to.",
+        "storeOff": "Pre-orders are switched off for the whole store. Turn them on in <link>Settings → Products</link> to set what sellers may promise.",
         "requireApproval": {
-          "title": "Review vendors before they can sell pre-orders",
-          "description": "When on, a vendor needs your approval before opening their first pre-order. Existing listings keep selling either way."
+          "title": "Review sellers before they can sell pre-orders",
+          "description": "When on, a seller needs your approval before opening their first pre-order. Existing listings keep selling either way."
         },
         "maxLead": {
           "label": "Furthest release date",
@@ -7716,14 +7716,14 @@
           "label": "Payout reserve",
           "percentUnit": "% for",
           "daysUnit": "days",
-          "hint": "Covers card disputes that arrive after the vendor is paid. 0 turns it off."
+          "hint": "Covers card disputes that arrive after the seller is paid. 0 turns it off."
         },
         "access": {
           "waiting": "{count} waiting",
-          "reviewOff": "Review is off, so every vendor can already open pre-orders. Approving here changes nothing until you turn review on above, and the vendor is not notified of it.",
-          "empty": "No vendor has asked for pre-order access yet.",
+          "reviewOff": "Review is off, so every seller can already open pre-orders. Approving here changes nothing until you turn review on above, and the seller is not notified of it.",
+          "empty": "No seller has asked for pre-order access yet.",
           "revokeNote": "Revoking stops the next pre-order. Listings already selling keep their promises — shoppers have paid deposits against them.",
-          "approvedToggle": "{count, plural, one {# approved vendor} other {# approved vendors}}"
+          "approvedToggle": "{count, plural, one {# approved seller} other {# approved sellers}}"
         },
         "movedNote": "Balance requests and expiry apply to every pre-order, yours too, so they live in <link>Settings → Products</link>."
       },
@@ -7830,7 +7830,7 @@
           "rates": "Rates",
           "registration": "Registration",
           "calculation": "Calculation",
-          "vendors": "Vendors"
+          "vendors": "Sellers"
         },
         "links": {
           "report": "Tax report",
@@ -7967,18 +7967,18 @@
           "removedClass": "{key} (removed: standard rate)"
         },
         "vendors": {
-          "policyTitle": "Vendors' product tax",
-          "policyDescription": "Your store answers for the tax its marketplace collects. Choose who may change the tax of a vendor's products: Charge tax, the tax class and custom rates.",
+          "policyTitle": "Sellers' product tax",
+          "policyDescription": "Your store answers for the tax its marketplace collects. Choose who may change the tax of a seller's products: Charge tax, the tax class and custom rates.",
           "policy": {
             "approval": "With your approval",
-            "approvalHint": "Vendors send a request, and you approve or decline it below. Until then their products keep their tax.",
+            "approvalHint": "Sellers send a request, and you approve or decline it below. Until then their products keep their tax.",
             "never": "Only you",
-            "neverHint": "Vendors see their products' tax but cannot change it or ask to.",
-            "free": "Vendors themselves",
-            "freeHint": "Vendors change the tax of their own products without asking."
+            "neverHint": "Sellers see their products' tax but cannot change it or ask to.",
+            "free": "Sellers themselves",
+            "freeHint": "Sellers change the tax of their own products without asking."
           },
           "requestsTitle": "Tax change requests",
-          "requestsDescription": "Approving sets the asked-for tax on every product in the request. Declining keeps their tax and tells the vendor why.",
+          "requestsDescription": "Approving sets the asked-for tax on every product in the request. Declining keeps their tax and tells the seller why.",
           "pendingTab": "Waiting",
           "decidedTab": "Answered",
           "loading": "Loading requests…",
@@ -7991,12 +7991,12 @@
           "now": "now {tax}",
           "moreProducts": "{count, plural, one {and # more product} other {and # more products}}",
           "reason": "Reason",
-          "noteLabel": "Note to the vendor",
+          "noteLabel": "Note to the seller",
           "noteRequiredHint": "required to decline",
           "optional": "optional",
-          "notePlaceholder": "A short note for the vendor",
+          "notePlaceholder": "A short note for the seller",
           "addNote": "Add a note",
-          "noteRequired": "Write a note so the vendor knows why",
+          "noteRequired": "Write a note so the seller knows why",
           "approve": "Approve",
           "decline": "Decline",
           "cancel": "Cancel",
@@ -8115,18 +8115,18 @@
         },
         "save": "Save",
         "vendorExtra": {
-          "heading": "Vendor-funded extra",
+          "heading": "Seller-funded extra",
           "enabled": {
-            "title": "Vendors may add their own extra",
-            "hint": "Lets a vendor pay affiliates more than the platform rate on their own products."
+            "title": "Sellers may add their own extra",
+            "hint": "Lets a seller pay affiliates more than the platform rate on their own products."
           },
           "minRate": {
             "title": "Minimum extra rate",
-            "hint": "The lowest extra a vendor may set."
+            "hint": "The lowest extra a seller may set."
           },
           "maxRate": {
             "title": "Maximum extra rate",
-            "hint": "The highest extra a vendor may set."
+            "hint": "The highest extra a seller may set."
           },
           "decreaseNoticeDays": {
             "title": "Decrease notice",
@@ -8412,15 +8412,15 @@
     "failedToLoadData": "Failed to load data",
     "users": "Users",
     "usersDesc": "Manage users and roles",
-    "vendors": "Vendors",
+    "vendors": "Sellers",
     "vendorsDesc": "Manage seller accounts and approvals",
     "products": "Products",
     "categories": "Categories",
     "orders": "Orders",
     "reports": "Reports",
     "pendingApprovals": "Pending Approvals",
-    "approveVendor": "Approve Vendor",
-    "rejectVendor": "Reject Vendor",
+    "approveVendor": "Approve Seller",
+    "rejectVendor": "Reject Seller",
     "adminPanel": "Admin Panel",
     "dashboard": "Dashboard",
     "home": "Home",
@@ -8545,7 +8545,7 @@
         "archived": "Archived"
       },
       "filters": {
-        "vendors": "Vendors",
+        "vendors": "Sellers",
         "tag": "Tag",
         "statuses": "Statuses",
         "all": "All",
@@ -8613,10 +8613,10 @@
           "countryOfOrigin": "Country name or two-letter code, e.g. BD.",
           "hsCode": "Customs tariff code.",
           "barcode": "EAN-13, UPC-A, GTIN-14 or Code 128. Generated when empty.",
-          "vendorId": "The vendor a product belongs to, as in a vendor's export. Default: your own store.",
-          "vendorSlug": "The vendor's store slug, e.g. green-leaf. Names the vendor when vendorId is empty.",
-          "vendorEmail": "The email the vendor's owner signs in with. Names the vendor when vendorId is empty.",
-          "vendor": "The vendor's store name. Refused when two stores share it; use vendorSlug or vendorEmail then.",
+          "vendorId": "The seller a product belongs to, as in a seller's export. Default: your own store.",
+          "vendorSlug": "The seller's store slug, e.g. green-leaf. Names the seller when vendorId is empty.",
+          "vendorEmail": "The email the seller's owner signs in with. Names the seller when vendorId is empty.",
+          "vendor": "The seller's store name. Refused when two stores share it; use vendorSlug or vendorEmail then.",
           "chargeTax": "true or false: charge tax on this product. Default true.",
           "taxClass": "A tax class from Tax Settings: standard, reduced, zero, exempt or one you added. Write inherit to use the category's tax again.",
           "taxRate": "A custom tax rate in percent, such as 7.5. It takes the place of the tax class, so fill in taxClass or taxRate, not both."
@@ -8793,7 +8793,7 @@
           "status": "active or draft. New collections are draft unless the file says otherwise.",
           "products": "For manual collections: product slugs, SKUs or names separated by |, e.g. blue-shirt|red-shirt.",
           "productIds": "Only in exported files: product ids separated by |. Used together with products.",
-          "conditions": "For automated collections: the rules as a JSON list. Fields: title, productType, vendor, tag, price, comparePrice, weight, stock, createdAt, category, brand.",
+          "conditions": "For automated collections: the rules as a JSON list. Fields: title, productType, seller, tag, price, comparePrice, weight, stock, createdAt, category, brand.",
           "conditionMatch": "all or any: whether a product must meet every rule or just one. Default all.",
           "sortOrder": "manual, best-selling, title-asc, title-desc, price-asc, price-desc, created-asc or created-desc.",
           "position": "A number that orders this collection in lists. Lower comes first.",
@@ -9144,37 +9144,37 @@
       "permissions": "Permissions",
       "none": "None",
       "joined": "Joined",
-      "failed_to_fetch_vendors": "Failed to fetch vendors",
-      "failed_to_update_vendor": "Failed to update vendor",
-      "vendor_status_updated": "Vendor status updated",
-      "failed_to_update_vendor_status": "Failed to update vendor status",
+      "failed_to_fetch_vendors": "Failed to fetch sellers",
+      "failed_to_update_vendor": "Failed to update seller",
+      "vendor_status_updated": "Seller status updated",
+      "failed_to_update_vendor_status": "Failed to update seller status",
       "failed_to_update_account": "Failed to update account",
-      "vendor_account_status_updated": "Vendor account status updated",
+      "vendor_account_status_updated": "Seller account status updated",
       "failed_to_update_account_status": "Failed to update account status",
-      "failed_to_delete_vendor": "Failed to delete vendor",
-      "vendor_deleted": "Vendor deleted",
+      "failed_to_delete_vendor": "Failed to delete seller",
+      "vendor_deleted": "Seller deleted",
       "store_owner": "Store & Owner",
-      "verified_vendor": "Verified vendor",
+      "verified_vendor": "Verified seller",
       "unknown_owner": "Unknown owner",
-      "vendor_status": "Vendor Status",
+      "vendor_status": "Seller Status",
       "approved": "Approved",
       "pending": "Pending",
       "suspended": "Suspended",
       "rejected": "Rejected",
       "commission": "Commission",
       "sales": "Sales",
-      "add_vendor": "Add Vendor",
+      "add_vendor": "Add Seller",
       "details": "Details",
-      "edit_vendor": "Edit vendor",
+      "edit_vendor": "Edit seller",
       "visit_store": "Visit store",
-      "approve_vendor": "Approve vendor",
-      "suspend_vendor": "Suspend vendor",
+      "approve_vendor": "Approve seller",
+      "suspend_vendor": "Suspend seller",
       "ban_account": "Ban account",
       "activate_account": "Activate account",
-      "delete_vendor": "Delete vendor",
-      "vendors": "Vendors",
-      "search_vendors": "Search vendors...",
-      "no_vendors_found": "No vendors found",
+      "delete_vendor": "Delete seller",
+      "vendors": "Sellers",
+      "search_vendors": "Search sellers...",
+      "no_vendors_found": "No sellers found",
       "failed_to_load_discounts": "Failed to load discounts",
       "discount_code_is_required": "Discount code is required",
       "discount_value_must_be_greater_than_0": "Discount value must be greater than 0",
@@ -9289,8 +9289,8 @@
       "list_this_code_in_the_shopping_app_s_coupon_sheet_off_it_works_only_when_typed": "List this code in the shopping app's coupon sheet. Off: it works only when typed.",
       "team_members_exported": "Team members exported",
       "team_members_could_not_be_exported": "Team members could not be exported",
-      "vendors_exported": "Vendors exported",
-      "vendors_could_not_be_exported": "Vendors could not be exported",
+      "vendors_exported": "Sellers exported",
+      "vendors_could_not_be_exported": "Sellers could not be exported",
       "area": "Area",
       "view": "View",
       "manage": "Manage",
@@ -9329,7 +9329,7 @@
       "price_requests_and_offers": "Price requests and offers",
       "applications_stores_plans_and_commissions": "Applications, stores, plans and commissions",
       "payouts": "Payouts",
-      "manage_sends_vendors_their_money": "Manage sends vendors their money",
+      "manage_sends_vendors_their_money": "Manage sends sellers their money",
       "payments": "Payments",
       "transactions_and_chargebacks": "Transactions and chargebacks",
       "finance": "Finance",
@@ -9359,7 +9359,7 @@
       "permission": "permission",
       "abandoned_checkouts": "Abandoned checkouts",
       "added_for_this_member": "Added for this member",
-      "all_vendors_and_locations_including_ones_added_later": "All vendors and locations, including ones added later",
+      "all_vendors_and_locations_including_ones_added_later": "All sellers and locations, including ones added later",
       "also_catalogues_for_ads": "Also catalogues for ads",
       "answers_the_inbox_and_looks_up_orders_and_customers": "Answers the inbox and looks up orders and customers",
       "brands": "Brands",
@@ -9403,7 +9403,7 @@
       "paused": "Paused",
       "permissions_given": "Permissions given",
       "pick_manager_or_administrator_to_give_any_of_these_staff_work_in_the_staff_area_and_at_the_till": "Pick Manager or Administrator to give any of these. Staff work in the staff area and at the till.",
-      "pick_vendors_locations_or_regions_below": "Pick vendors, locations or regions below",
+      "pick_vendors_locations_or_regions_below": "Pick sellers, locations or regions below",
       "point_of_sale": "Point of Sale",
       "popups_and_bars_on_the_home_page": "Popups and bars on the Home page",
       "refund": "Refund",
@@ -9513,11 +9513,11 @@
     "vendorsPage": {
       "stats": {
         "totalVendors": {
-          "title": "Total Vendors",
+          "title": "Total Sellers",
           "description": "All registered stores"
         },
         "approvedVendors": {
-          "title": "Approved Vendors",
+          "title": "Approved Sellers",
           "description": "Currently selling"
         },
         "pendingReview": {
@@ -9525,12 +9525,12 @@
           "description": "Awaiting approval"
         },
         "flaggedVendors": {
-          "title": "Flagged Vendors",
+          "title": "Flagged Sellers",
           "description": "Suspended or rejected"
         },
         "vendorSales": {
-          "title": "Vendor Sales",
-          "description": "Lifetime gross vendor sales"
+          "title": "Seller Sales",
+          "description": "Lifetime gross seller sales"
         }
       }
     },
@@ -9564,7 +9564,7 @@
       "updateError": "Failed to update {count} customers"
     },
     "vendorsDataTable": {
-      "thisVendor": "this vendor",
+      "thisVendor": "this seller",
       "deleteSingleDescription": "Are you sure you want to delete {name}? This action cannot be undone."
     },
     "customerAccountEmail": {
@@ -11203,8 +11203,8 @@
           "subtitle": "Bento grid of feature cards and offers"
         },
         "topVendors": {
-          "title": "Top Vendors",
-          "subtitle": "Showcase highest-rated approved vendors"
+          "title": "Top Sellers",
+          "subtitle": "Showcase highest-rated approved sellers"
         },
         "featuredProducts": {
           "title": "Featured Products",
@@ -11215,8 +11215,8 @@
           "subtitle": "Latest published blog posts carousel"
         },
         "becomeVendor": {
-          "title": "Become a Vendor",
-          "subtitle": "Vendor call-to-action with image, headline & button"
+          "title": "Become a Seller",
+          "subtitle": "Seller call-to-action with image, headline & button"
         },
         "fromInstagram": {
           "title": "From Instagram",
@@ -11224,7 +11224,7 @@
         },
         "sponsoredProducts": {
           "title": "Sponsored Products",
-          "subtitle": "Paid boost placements — products come from live vendor campaigns"
+          "subtitle": "Paid boost placements — products come from live seller campaigns"
         }
       },
       "row": {
@@ -11312,8 +11312,8 @@
             "manual": "Pick exact categories and drag to set their order. Other rules are ignored."
           }
         },
-        "topVendorsTitlePlaceholder": "Top Vendors",
-        "topVendorsLimit": "Max vendors",
+        "topVendorsTitlePlaceholder": "Top Sellers",
+        "topVendorsLimit": "Max sellers",
         "optionalSubtitlePlaceholder": "Optional subtitle",
         "buttonLabel": "Button label",
         "featuredProductsHeading": "Featured Products Heading",
@@ -11348,11 +11348,11 @@
           "titleLabel": "Title",
           "titlePlaceholder": "Start Selling With Us Today",
           "buttonLabel": "Button label",
-          "buttonLabelPlaceholder": "Become a Vendor",
+          "buttonLabelPlaceholder": "Become a Seller",
           "subtitle": "Subtitle",
           "subtitlePlaceholder": "Join our marketplace, manage products easily, accept secure payments, and grow your business faster.",
           "buttonHref": "Button link",
-          "buttonHrefPlaceholder": "/become-vendor"
+          "buttonHrefPlaceholder": "/become-seller"
         },
         "fromInstagram": {
           "titlePlaceholder": "From Instagram",
@@ -11559,14 +11559,14 @@
       "pendingHint": "Started at a gateway, never confirmed",
       "refundedHint": "Fully or in part",
       "reviewPayouts": "Review payouts",
-      "toVendors": "To vendors"
+      "toVendors": "To sellers"
     },
     "payoutsPage": {
       "title": "Payouts",
-      "subtitle": "Create vendor settlement runs and track payout lifecycle.",
+      "subtitle": "Create seller settlement runs and track payout lifecycle.",
       "createSection": {
         "title": "Create Payout",
-        "selectVendor": "Select vendor",
+        "selectVendor": "Select seller",
         "periodStart": "Period start (optional)",
         "periodEnd": "Period end",
         "creating": "Creating...",
@@ -11592,7 +11592,7 @@
         "allStatuses": "All statuses",
         "columns": {
           "payout": "Payout",
-          "vendor": "Vendor",
+          "vendor": "Seller",
           "status": "Status",
           "amount": "Amount",
           "period": "Period",
@@ -12364,11 +12364,11 @@
           "description": "Question & answer accordion"
         },
         "vendor-list": {
-          "name": "Top Vendors",
-          "description": "Vendor cards with ratings"
+          "name": "Top Sellers",
+          "description": "Seller cards with ratings"
         },
         "become-vendor": {
-          "name": "Become a Vendor",
+          "name": "Become a Seller",
           "description": "Marketplace recruitment banner"
         },
         "product-main": {
@@ -13665,7 +13665,7 @@
     },
     "vendorLandingPage": {
       "title": "Landing page",
-      "description": "The Home tab this store designed in its Vendor CMS. It goes live when the vendor publishes it; you can take it down, but not edit it.",
+      "description": "The Home tab this store designed in its Seller CMS. It goes live when the seller publishes it; you can take it down, but not edit it.",
       "loadFailed": "The landing page status could not be loaded.",
       "live": "Published",
       "sections": "{count, plural, one {# section} other {# sections}}",
@@ -13675,12 +13675,12 @@
       "unpublish": "Unpublish",
       "unpublished": "Landing page unpublished. The store opens on its products again.",
       "confirmTitle": "Unpublish this landing page?",
-      "confirmDescription": "Shoppers stop seeing it right away. The vendor keeps their draft and sees your reason in their editor.",
-      "reasonPlaceholder": "Reason for the vendor (optional)"
+      "confirmDescription": "Shoppers stop seeing it right away. The seller keeps their draft and sees your reason in their editor.",
+      "reasonPlaceholder": "Reason for the seller (optional)"
     },
     "preorderAccess": {
-      "vendorFallback": "Vendor",
-      "thisVendor": "this vendor",
+      "vendorFallback": "Seller",
+      "thisVendor": "this seller",
       "unnamedStore": "Unnamed store",
       "approvedToast": "{name} can now open pre-orders",
       "declinedToast": "{name}'s pre-order request was declined",
@@ -13690,7 +13690,7 @@
       "declineTitle": "Decline {name}'s pre-order request?",
       "revokeDescription": "They will not be able to open new pre-orders. Pre-orders already selling keep running — shoppers have paid deposits against them.",
       "declineDescription": "They can send a new request later.",
-      "reasonLabel": "Reason (sent to the vendor)",
+      "reasonLabel": "Reason (sent to the seller)",
       "reasonPlaceholder": "Optional",
       "reasonTooLong": "Keep the reason under {max} characters.",
       "revokeSubmit": "Withdraw access",
@@ -13708,11 +13708,11 @@
       "lastNote": "Last note: {note}",
       "card": {
         "title": "Pre-order access",
-        "description": "Whether this vendor may open pre-orders. A pre-order takes a shopper's money before the goods exist, so the store can review who is allowed to.",
+        "description": "Whether this seller may open pre-orders. A pre-order takes a shopper's money before the goods exist, so the store can review who is allowed to.",
         "rulesLink": "Pre-order rules",
         "loadFailed": "Could not load pre-order access.",
-        "storeOff": "Pre-orders are switched off for the whole store, so nobody can open one right now. What you set here applies once they are back on, and the vendor is not notified of it.",
-        "reviewOff": "Review is off, so this vendor can already open pre-orders. What you set here applies once review is turned on, and the vendor is not notified of it.",
+        "storeOff": "Pre-orders are switched off for the whole store, so nobody can open one right now. What you set here applies once they are back on, and the seller is not notified of it.",
+        "reviewOff": "Review is off, so this seller can already open pre-orders. What you set here applies once review is turned on, and the seller is not notified of it.",
         "limits": "Once approved, release dates can be up to {days, plural, one {# day} other {# days}} out and deposits up to {percent}% of the price. Withdrawing access never pulls listings that are already selling."
       }
     },
@@ -13736,7 +13736,7 @@
       "filters": {
         "date": "Date",
         "role": "Role",
-        "vendor": "Vendor",
+        "vendor": "Seller",
         "action": "Action",
         "resource": "Record type",
         "outcome": "Outcome",
@@ -13754,7 +13754,7 @@
         "admin": "Admin",
         "staff": "Staff",
         "seller": "Seller (legacy staff)",
-        "vendor": "Vendor",
+        "vendor": "Seller",
         "customer": "Customer",
         "system": "System",
         "rider": "Rider"
@@ -13801,7 +13801,7 @@
       },
       "resources": {
         "user": "User",
-        "vendor": "Vendor",
+        "vendor": "Seller",
         "product": "Product",
         "order": "Order",
         "coupon": "Coupon",
@@ -13815,11 +13815,11 @@
         "transfer": "Transfer",
         "collection": "Collection",
         "review": "Review",
-        "vendorPlan": "Vendor plan",
-        "vendorOnboardingTemplate": "Vendor onboarding template",
+        "vendorPlan": "Seller plan",
+        "vendorOnboardingTemplate": "Seller onboarding template",
         "boostPosition": "Boost position",
         "boostCampaign": "Boost campaign",
-        "vendorSubscription": "Vendor subscription",
+        "vendorSubscription": "Seller subscription",
         "expense": "Expense",
         "fiscalPeriod": "Fiscal period",
         "storePage": "Store page",
@@ -13924,13 +13924,13 @@
           }
         },
         "vendor": {
-          "toggleLabel": "Show activity for this vendor",
-          "changesTo": "Changes to this vendor",
-          "actionsBy": "Actions by this vendor's team",
-          "changesDescription": "Admin actions recorded against this vendor, newest first",
-          "actionsDescription": "Actions this vendor and its staff took in the store, newest first",
-          "emptyChanges": "No recorded changes to this vendor yet",
-          "emptyActions": "This vendor's team has not taken a recorded action yet"
+          "toggleLabel": "Show activity for this seller",
+          "changesTo": "Changes to this seller",
+          "actionsBy": "Actions by this seller's team",
+          "changesDescription": "Admin actions recorded against this seller, newest first",
+          "actionsDescription": "Actions this seller and its staff took in the store, newest first",
+          "emptyChanges": "No recorded changes to this seller yet",
+          "emptyActions": "This seller's team has not taken a recorded action yet"
         }
       }
     },
@@ -13975,8 +13975,8 @@
       "valueLabel": "Value",
       "add": "Add condition",
       "remove": "Remove condition",
-      "loadingVendors": "Loading vendors…",
-      "selectVendor": "Select vendor",
+      "loadingVendors": "Loading sellers…",
+      "selectVendor": "Select seller",
       "enterNumber": "Enter number",
       "enterValue": "Enter value",
       "categoryBranchHint": "A category takes in every category below it.",
@@ -13990,7 +13990,7 @@
       "fields": {
         "title": "Product title",
         "productType": "Product type",
-        "vendor": "Vendor",
+        "vendor": "Seller",
         "brand": "Brand",
         "tag": "Product tag",
         "price": "Price",
@@ -14036,16 +14036,16 @@
       "sendFailed": "The email couldn't be sent. Check Settings → Email.",
       "reason": {
         "nonCustomer": "This account belongs to a seller or a team member.",
-        "banned": "This vendor is banned.",
-        "inactive": "This vendor account is inactive or the store is not approved.",
-        "noEmail": "This vendor has no email address.",
-        "recent": "An account email went to this vendor less than 15 minutes ago.",
-        "duplicate": "This vendor was listed twice."
+        "banned": "This seller is banned.",
+        "inactive": "This seller account is inactive or the store is not approved.",
+        "noEmail": "This seller has no email address.",
+        "recent": "An account email went to this seller less than 15 minutes ago.",
+        "duplicate": "This seller was listed twice."
       },
       "bulkAction": "Send password reset",
       "sendToAllMatching": "Send to all {count} matching",
       "confirmBulkTitle": "Send account emails?",
-      "confirmBulkDescription": "{count, plural, one {# vendor gets} other {# vendors get}} an email: a password reset link if they have a password, or an invite to set one if they don't.",
+      "confirmBulkDescription": "{count, plural, one {# seller gets} other {# sellers get}} an email: a password reset link if they have a password, or an invite to set one if they don't.",
       "skippedSummary": "{count, plural, one {# is} other {# are}} left out: {reasons}.",
       "skippedReason": {
         "nonCustomer": "{count, plural, one {# team or seller account} other {# team or seller accounts}}",
@@ -14055,7 +14055,7 @@
         "recent": "{count} emailed in the last 15 minutes",
         "duplicate": "{count} listed twice"
       },
-      "nobodyToSend": "None of these vendors can be sent an account email.",
+      "nobodyToSend": "None of these sellers can be sent an account email.",
       "queued": "{count, plural, one {Sending # account email} other {Sending # account emails}}",
       "progress": "Sending account emails · {done} of {total}",
       "progressFailed": "{count} couldn't be sent",
@@ -14200,7 +14200,7 @@
         "search": "Search products…"
       },
       "vendor": {
-        "topVendors": "Top Vendors",
+        "topVendors": "Top Sellers",
         "rating": "Rating",
         "sold": "Sold",
         "priceLevel": "Price",
@@ -14476,7 +14476,7 @@
       "commissionsTable": {
         "title": "Commissions",
         "order": "Order",
-        "vendor": "Vendor",
+        "vendor": "Seller",
         "house": "House",
         "base": "Base",
         "rate": "Rate",
@@ -14847,7 +14847,7 @@
         "governmentId": "Government ID (store owner)"
       }
     },
-    "vendorDashboard": "Vendor Dashboard",
+    "vendorDashboard": "Seller Dashboard",
     "dashboardSubtitle": "Manage your store and products",
     "myProducts": "My Products",
     "addProduct": "Add Product",
@@ -14873,18 +14873,18 @@
     "storeName": "Store Name",
     "storeDescription": "Store Description",
     "storeSettings": "Store Settings",
-    "becomeVendor": "Become a Vendor",
+    "becomeVendor": "Become a Seller",
     "becomeVendorDesc": "Start selling your products on our marketplace. Apply now and reach thousands of customers.",
-    "applicationForm": "Vendor Application",
-    "applicationDesc": "Fill out the form below to apply as a vendor. We'll review your application within 2-3 business days.",
-    "vendorPanel": "Vendor Panel",
-    "portal": "Vendor Portal",
+    "applicationForm": "Seller Application",
+    "applicationDesc": "Fill out the form below to apply as a seller. We'll review your application within 2-3 business days.",
+    "vendorPanel": "Seller Panel",
+    "portal": "Seller Portal",
     "dashboard": "Dashboard",
     "products": "Products",
     "collections": "Collections",
     "orders": "Orders",
     "settings": "Settings",
-    "goToDashboard": "Go to Vendor Dashboard",
+    "goToDashboard": "Go to Seller Dashboard",
     "overview": "Overview",
     "management": "Management",
     "settingsDesc": "Manage your store settings and preferences",
@@ -14938,26 +14938,26 @@
       "averageRating": "4.8 average seller rating",
       "loginRequired": "Login Required",
       "applicationPending": "Application Under Review",
-      "applicationPendingDesc": "Your vendor application is being reviewed. We'll notify you once it's approved.",
+      "applicationPendingDesc": "Your seller application is being reviewed. We'll notify you once it's approved.",
       "applicationApproved": "Application Approved!",
-      "applicationApprovedDesc": "Congratulations! Your vendor account is active. Start adding products now.",
+      "applicationApprovedDesc": "Congratulations! Your seller account is active. Start adding products now.",
       "applicationRejected": "Application Rejected",
       "applicationRejectedDesc": "Unfortunately, your application was not approved. Please contact support for more information.",
       "applicationRejectedReapplyDesc": "Your application was not approved this time. Review the reason below, update your details, and apply again.",
       "rejectionReasonLabel": "Reason from the review team",
       "reapply": "Update and apply again",
       "applicationSuspended": "Account Suspended",
-      "applicationSuspendedDesc": "Your vendor account has been suspended. Please contact support.",
+      "applicationSuspendedDesc": "Your seller account has been suspended. Please contact support.",
       "optional": "Optional",
       "teamAccountTitle": "This account belongs to the store team",
-      "teamAccountDesc": "Admin and staff accounts cannot apply as a vendor. To open a store, sign out and apply with a customer account."
+      "teamAccountDesc": "Admin and staff accounts cannot apply as a seller. To open a store, sign out and apply with a customer account."
     },
     "viewOrders": "Orders",
     "last30Days": "Last 30 Days",
     "productSummary": "Product Status",
     "active": "Active",
     "byStatus": "By Status",
-    "unableToLoadData": "Unable to load analytics data. Make sure you are a registered vendor.",
+    "unableToLoadData": "Unable to load analytics data. Make sure you are a registered seller.",
     "productsPage": {
       "subtitle": "Manage your products",
       "description": "View and manage your store products"
@@ -15120,8 +15120,8 @@
       "lowStockAlerts": "Low Stock Alerts",
       "lowStockAlertsDesc": "Notify me when products are running low.",
       "productTipsAndUpdates": "Product Tips and Updates",
-      "productTipsAndUpdatesDesc": "Receive product announcements and vendor improvement tips.",
-      "changePasswordDesc": "Update your password to keep your vendor account secure.",
+      "productTipsAndUpdatesDesc": "Receive product announcements and seller improvement tips.",
+      "changePasswordDesc": "Update your password to keep your seller account secure.",
       "passwordMinLength": "New password must be at least 8 characters",
       "passwordsDoNotMatch": "Passwords do not match",
       "addressVisibility": "Address on your store page",
@@ -15162,10 +15162,10 @@
       "payoutScheduleHint": "On your payout day the store prepares a payout of what is ready, once it reaches your minimum and the store's. The store then sends it to the account above."
     },
     "quickLinks": {
-      "dashboardDescription": "Return to your vendor dashboard overview.",
+      "dashboardDescription": "Return to your seller dashboard overview.",
       "productsDescription": "Manage your products and inventory.",
       "ordersDescription": "Review and process your customer orders.",
-      "settingsDescription": "Update your vendor account and store settings."
+      "settingsDescription": "Update your seller account and store settings."
     },
     "untitledProduct": "Untitled Product",
     "dashboardWidgets": {
@@ -15199,9 +15199,9 @@
     },
     "storefront": {
       "title": "{storeName}",
-      "subtitle": "Browse products from this vendor storefront.",
-      "noProducts": "No products found for this vendor.",
-      "notFound": "Vendor storefront not found.",
+      "subtitle": "Browse products from this seller storefront.",
+      "noProducts": "No products found for this seller.",
+      "notFound": "Seller storefront not found.",
       "productCountInStore": "{count, plural, one {# product in this store} other {# products in this store}}",
       "sold": "{count} sold",
       "followers": "{count} followers",
@@ -15209,7 +15209,7 @@
       "shipsIn": "Ships in {min}–{max} days",
       "shipsInSameDay": "Ships same day",
       "pickupAvailable": "Pickup available",
-      "verified": "Verified vendor",
+      "verified": "Verified seller",
       "storeInfo": "Store information",
       "storeDetails": "Store details & address",
       "address": "Address",
@@ -15612,7 +15612,7 @@
     "tooManyRequests": "Too many requests. Wait a moment, then try again.",
     "needHelp": "Need help? Check the documentation or contact support.",
     "adminPageNotFoundDescription": "The admin page you're looking for doesn't exist or has been moved to a different location.",
-    "vendorPageNotFoundDescription": "The vendor page you're looking for doesn't exist or may have been moved.",
+    "vendorPageNotFoundDescription": "The seller page you're looking for doesn't exist or may have been moved.",
     "storePageNotFoundDescription": "We couldn't find the page you're looking for. It might have been moved or no longer exists.",
     "stillNeedHelp": "Still can't find what you need? Contact our support team."
   },
@@ -16854,7 +16854,7 @@
       "instagramCancelled": "Facebook login was cancelled",
       "instagramFailed": "Unable to complete Instagram signup"
     },
-    "chatWithVendor": "Chat with vendor",
+    "chatWithVendor": "Chat with seller",
     "chatWithStore": "Chat with store",
     "chatWithSeller": "Chat with Seller",
     "startConversation": "Start a conversation",
@@ -16910,9 +16910,9 @@
       "subtitle": "Inspect exhausted or retryable provider messages."
     },
     "externalChannels": {
-      "chatOn": "Chat with {vendor} on {channel}",
-      "whatsappStoreMessage": "Hello {vendor}, I have a question about your store.",
-      "whatsappProductMessage": "Hello {vendor}, I have a question about {product}."
+      "chatOn": "Chat with {seller} on {channel}",
+      "whatsappStoreMessage": "Hello {seller}, I have a question about your store.",
+      "whatsappProductMessage": "Hello {seller}, I have a question about {product}."
     },
     "attachFile": "Attach file",
     "selectConversation": "Select a conversation.",
@@ -16964,8 +16964,8 @@
       "adminTitle": "Omnichannel inbox",
       "staffTitle": "Team inbox",
       "staffHeading": "Customer inbox",
-      "staffSubtitle": "Reply to conversations for the vendors assigned to you.",
-      "vendorTitle": "Vendor inbox",
+      "staffSubtitle": "Reply to conversations for the sellers assigned to you.",
+      "vendorTitle": "Seller inbox",
       "vendorSubtitle": "Reply to customers across your connected channels.",
       "customerTitle": "Store conversations",
       "emptyStore": "No customer conversations yet",
@@ -17161,7 +17161,7 @@
     },
     "table": {
       "product": "Product",
-      "vendor": "Vendor",
+      "vendor": "Seller",
       "price": "Price",
       "status": "Status",
       "window": "Runs",
@@ -17281,13 +17281,13 @@
       "createConfirm": "Create booking",
       "created": "Booking created",
       "createFailed": "Failed to create booking",
-      "loadFailed": "Failed to load vendors and positions",
+      "loadFailed": "Failed to load sellers and positions",
       "loadProductsFailed": "Failed to load products",
       "pause": "Pause",
       "resume": "Resume",
       "cancel": "Cancel",
       "cancelTitle": "Cancel booking",
-      "cancelDescription": "Every booked day from tomorrow onward is released back to the calendar immediately and can be resold. Days already run stay billed; anything released is added to the vendor's credit for you to refund at the gateway.",
+      "cancelDescription": "Every booked day from tomorrow onward is released back to the calendar immediately and can be resold. Days already run stay billed; anything released is added to the seller's credit for you to refund at the gateway.",
       "updated": "Campaign updated",
       "updateFailed": "Failed to update campaign",
       "empty": "No boost campaigns yet",
@@ -17327,13 +17327,13 @@
       "archived": "Archived",
       "createTitle": "Add position",
       "created": "Position created",
-      "currencyMismatch": "Positions {positions} were priced in a different currency to the store's {currency}. Re-price them — vendors cannot check out until you do.",
+      "currencyMismatch": "Positions {positions} were priced in a different currency to the store's {currency}. Re-price them — sellers cannot check out until you do.",
       "deleteDescription": "Position numbers are reserved even while archived, so deleting is the only way to free #{position} for a new rung. Bookings from today onward block deletion.",
       "deleteFailed": "Could not delete",
       "deleteTitle": "Delete this position?",
       "deleted": "Position deleted",
       "description": "Description (optional)",
-      "dialogDescription": "Vendors pay this price for every day they book at this position.",
+      "dialogDescription": "Sellers pay this price for every day they book at this position.",
       "editTitle": "Edit position",
       "empty": "No positions yet",
       "emptyHint": "Create Position 1 to open the top sponsored slot for sale.",
@@ -17352,7 +17352,7 @@
       "reachProductPage": "Product pages (top {n})",
       "saveFailed": "Could not save the position",
       "status": "Status",
-      "subtitle": "Vendors book a numbered slot for a range of days. An unsold slot shows a regular product — the slots below it never move up.",
+      "subtitle": "Sellers book a numbered slot for a range of days. An unsold slot shows a regular product — the slots below it never move up.",
       "title": "Position ladder",
       "unarchive": "Unarchive",
       "updated": "Position updated",
@@ -17383,9 +17383,9 @@
       "freeWindow": "Free — no bookings in the next {days} days",
       "freeShort": "Free",
       "notForSale": "Not for sale",
-      "nowhereTrack": "Shown on no page — vendors can't book it.",
+      "nowhereTrack": "Shown on no page — sellers can't book it.",
       "nowhereFix": "Change slot counts",
-      "staleTrack": "Vendors can't check out until it's re-priced",
+      "staleTrack": "Sellers can't check out until it's re-priced",
       "segmentUntil": "until {day}",
       "segmentHold": "On hold · unpaid",
       "segmentRange": "{from} – {to} · {count, plural, one {# day} other {# days}}",
@@ -17417,11 +17417,11 @@
     },
     "disabled": {
       "title": "Product boosting is off",
-      "campaigns": "Enable boosting in Settings → Product Boosting to sell sponsored placements to vendors.",
+      "campaigns": "Enable boosting in Settings → Product Boosting to sell sponsored placements to sellers.",
       "positions": "Enable boosting in Settings → Product Boosting to manage the position ladder."
     },
     "filters": {
-      "allVendors": "All vendors",
+      "allVendors": "All sellers",
       "allPositions": "All positions"
     }
   },
@@ -17566,7 +17566,7 @@
       "cash_bank": "Bank",
       "cash_on_hand": "Cash in hand",
       "inventory": "Inventory",
-      "vendor_payable": "Owed to vendors",
+      "vendor_payable": "Owed to sellers",
       "commission_receivable": "Commission owed to you",
       "customer_receivable": "Owed by customers",
       "tax_payable": "Tax collected",
@@ -17603,7 +17603,7 @@
       "netHint": "Income less costs",
       "gmv": "Order volume",
       "gmvHint": "Everything ordered, before costs and without tax — counted when the order was placed",
-      "gmvHintMarketplace": "Everything ordered through the store, vendors' sales included, without tax — counted when the order was placed",
+      "gmvHintMarketplace": "Everything ordered through the store, sellers' sales included, without tax — counted when the order was placed",
       "whereItCameFrom": "Where it came from",
       "whereItWent": "Where it went",
       "noCosts": "No costs recorded in this period. Payment fees and shipping labels arrive on their own; rent and salaries have to be entered.",
@@ -17614,10 +17614,10 @@
       "onHandHint": "Registers and COD",
       "shippingMargin": "Shipping margin",
       "shippingMarginHint": "Charged to buyers, less what labels cost",
-      "owedToVendors": "Owed to vendors",
+      "owedToVendors": "Owed to sellers",
       "owedToVendorsHint": "Everything the books owe them, including sales not yet due for payout",
       "owedByVendors": "Commission owed to you",
-      "owedByVendorsHint": "On sales the vendor collected themselves",
+      "owedByVendorsHint": "On sales the seller collected themselves",
       "taxPayable": "Tax collected",
       "taxPayableHint": "Charged to buyers and owed onward — record paying it under Adjust balances",
       "dutyPayable": "Duty collected",
@@ -17636,7 +17636,7 @@
       "anomalyHint": "Entries are never edited, so this is resolved by posting a correcting one — use Adjust balances above.",
       "inventory": "Stock on hand",
       "inventoryHint": "What the unsold stock cost, from recorded purchases",
-      "balancesNotFiltered": "The gateway, bank, till and vendor balances are the whole business — one bank account, one gateway and one till sit behind both books.",
+      "balancesNotFiltered": "The gateway, bank, till and seller balances are the whole business — one bank account, one gateway and one till sit behind both books.",
       "orders": "{count} orders",
       "currency": "Currency",
       "currencyHint": "Never added together — each is its own set of books",
@@ -17657,7 +17657,7 @@
       "youOweHint": "Sitting in the accounts above, but not the store's to spend",
       "owedToYou": "Owed to you",
       "owedToYouHint": "Not received yet, so not in the accounts above",
-      "commissionCredit": "Commission credit owed to vendors",
+      "commissionCredit": "Commission credit owed to sellers",
       "commissionCreditHint": "Refunded after the commission was invoiced — comes off their next invoice",
       "costsHint": "Payment fees and shipping labels arrive on their own. Rent and salaries have to be entered under Expenses.",
       "storeCredit": "Store credit held by shoppers",
@@ -17714,18 +17714,18 @@
       "loyaltyWaiting": "{points, plural, one {# more point is} other {# more points are}} waiting for their orders' return windows."
     },
     "receivables": {
-      "title": "Owed to and from vendors",
-      "subtitle": "Money held on a vendor's behalf, against commission they owe on sales they collected themselves.",
-      "vendor": "Vendor",
+      "title": "Owed to and from sellers",
+      "subtitle": "Money held on a seller's behalf, against commission they owe on sales they collected themselves.",
+      "vendor": "Seller",
       "net": "Net to settle",
       "emptyTitle": "Nothing outstanding",
-      "emptyBody": "Balances appear as orders are paid: the platform holds a vendor's share until a payout clears, and a vendor who collects cash themselves owes the commission on it.",
+      "emptyBody": "Balances appear as orders are paid: the platform holds a seller's share until a payout clears, and a seller who collects cash themselves owes the commission on it.",
       "collectNote": "Read from the ledger, so a sale counts from the moment its money arrives. Payouts shows what is payable today.",
       "overpaidTitle": "Paid out more than was ever held",
-      "overpaidHint": "A payout settled a sale whose money the vendor had collected themselves. New payouts can no longer do this; the balance already recorded is cleared with an adjustment on the Finance overview.",
+      "overpaidHint": "A payout settled a sale whose money the seller had collected themselves. New payouts can no longer do this; the balance already recorded is cleared with an adjustment on the Finance overview.",
       "owedBackTitle": "Sellers who owe money back",
       "owedBackHint": "Usually a refund after the seller was already paid. It comes off their next payout on its own, or record a repayment on the seller's Payouts tab if they pay it back. Do not post an adjustment as well — that would recover it twice.",
-      "heldForVendors": "You are holding for vendors",
+      "heldForVendors": "You are holding for sellers",
       "commissionTheyOwe": "Commission they owe you",
       "netToSettle": "Net still to settle",
       "netHint": "What the books owe on balance — a payout sends only the delivered part"
@@ -17843,7 +17843,7 @@
       "gatewayToBank": "The gateway settled money into the bank",
       "cashToBank": "Cash from the registers was banked",
       "bankToGateway": "The bank funded the gateway",
-      "writeOffVendorPayable": "Write off vendor money that was paid but never collected",
+      "writeOffVendorPayable": "Write off seller money that was paid but never collected",
       "custom": "Something else — choose the accounts myself",
       "into": "Into (debit)",
       "outOf": "Out of (credit)",
@@ -17856,9 +17856,9 @@
       "amountRequired": "Enter an amount above zero",
       "samePair": "An entry has to move between two different accounts",
       "reasonRequired": "Say what this corrects",
-      "vendorRequired": "Choose the vendor — this entry moves a balance reported per vendor",
-      "vendorPlaceholder": "Choose a vendor",
-      "vendorHint": "Required: this balance is reported per vendor as well as in total, and both have to move together.",
+      "vendorRequired": "Choose the seller — this entry moves a balance reported per seller",
+      "vendorPlaceholder": "Choose a seller",
+      "vendorHint": "Required: this balance is reported per seller as well as in total, and both have to move together.",
       "currency": "Currency",
       "currencyHint": "The currency the balance was recorded in — a correction in another one opens a new balance instead of fixing this one.",
       "taxPaid": "Collected tax was paid to the tax authority",
@@ -17923,7 +17923,7 @@
       "noPayable": "No payable amount",
       "belowMinimum": "Below minimum withdrawal",
       "tooManyOrders": "Narrow the period: at most 500 orders per payout",
-      "collectionScope": "Customer money collected, including vendor collections",
+      "collectionScope": "Customer money collected, including seller collections",
       "estimatedCollections": "Includes {count} estimated historical receipts",
       "asOf": "Estimate as of {date}",
       "affiliateFeeOffset": "Affiliate fee deducted",
@@ -17947,23 +17947,23 @@
       "frozen": "This seller is suspended, so this payout cannot be sent. Restore the seller, or cancel the payout.",
       "howItWasWorkedOut": "How this payout was worked out",
       "grossSales": "Gross sales",
-      "grossSalesHint": "the vendor's share of the orders below",
+      "grossSalesHint": "the seller's share of the orders below",
       "commission": "Commission",
       "ofGross": "of gross",
       "shippingAmount": "Delivery charges",
-      "shippingAmountHint": "charged to shoppers for parcels the vendor delivered",
+      "shippingAmountHint": "charged to shoppers for parcels the seller delivered",
       "reserveUntil": "released on {date}",
       "commissionOffset": "Commission on cash sales",
-      "commissionOffsetHint": "owed on sales the vendor took the money for, deducted here instead of invoiced",
+      "commissionOffsetHint": "owed on sales the seller took the money for, deducted here instead of invoiced",
       "commissionCredit": "Store promotions on cash sales",
-      "commissionCreditHint": "discounts the store paid for on sales the vendor collected, beyond the commission they owed",
+      "commissionCreditHint": "discounts the store paid for on sales the seller collected, beyond the commission they owed",
       "otherAdjustments": "Other adjustments",
       "otherAdjustmentsHint": "refund recoveries and pre-order reserve movements",
       "netPayout": "Net payout",
       "paidOn": "Paid {date}",
       "reference": "Payment reference",
       "noReference": "No payment reference recorded",
-      "returnedOn": "Came back {date} — the vendor is owed it again",
+      "returnedOn": "Came back {date} — the seller is owed it again",
       "statusTitle": "Status",
       "returnedStep": "Money came back",
       "notRecorded": "Not recorded",
@@ -17972,11 +17972,11 @@
       "accountUnset": "Not recorded",
       "note": "Note",
       "noteReturnedHint": "— required: why the money came back",
-      "noteHint": "— kept on the payout and visible to the vendor",
+      "noteHint": "— kept on the payout and visible to the seller",
       "returnedOnLabel": "Day the money came back",
       "noTransfer": "No transfer — settled against commission",
       "noTransferHint": "Nothing is sent: the seller's earnings are fully settled against the commission they owe.",
-      "returnedWarning": "Use this only when the bank sent the money back. The ledger entry is reversed, the vendor is owed it again, and these sales go back into the next payout.",
+      "returnedWarning": "Use this only when the bank sent the money back. The ledger entry is reversed, the seller is owed it again, and these sales go back into the next payout.",
       "saveWarning": "Marking a payout paid posts a ledger entry and settles the orders behind it. It cannot be unposted — a mistake is corrected with an adjustment.",
       "noChanges": "No changes yet",
       "ordersTitle": "Orders in this payout",
@@ -17985,7 +17985,7 @@
       "placed": "Placed",
       "orderStatus": "Order status",
       "payment": "Payment",
-      "vendorShare": "Vendor's share",
+      "vendorShare": "Seller's share",
       "vendorEarnings": "After commission",
       "noOrders": "No orders linked to this payout.",
       "sellerShareNote": "The seller's share of the goods on each order adds up to gross sales; after commission it adds up to the net payout. Shipping and tax the store collected are not part of it.",
@@ -18006,12 +18006,12 @@
         "commissionOffsetHint": "owed on sales the seller took the money for",
         "commissionCredit": "Store promotions on cash sales",
         "commissionCreditHint": "discounts the store paid for beyond the commission owed",
-        "affiliateFeeOffset": "Affiliate commission (vendor's own share)",
-        "affiliateFeeOffsetHint": "the vendor's own funded extra on affiliate sales, deducted here",
+        "affiliateFeeOffset": "Affiliate commission (seller's own share)",
+        "affiliateFeeOffsetHint": "the seller's own funded extra on affiliate sales, deducted here",
         "loyaltyFunding": "Loyalty points funded",
-        "loyaltyFundingHint": "the vendor's share of the points shoppers spent on their goods",
+        "loyaltyFundingHint": "the seller's share of the points shoppers spent on their goods",
         "loyaltyFundingReturned": "Loyalty points given back",
-        "loyaltyFundingReturnedHint": "the vendor's share of points put back by a refund, on sales already paid out"
+        "loyaltyFundingReturnedHint": "the seller's share of points put back by a refund, on sales already paid out"
       }
     }
   },
@@ -18046,7 +18046,7 @@
     "searchLanguage": "Search language…",
     "currency": "Currency",
     "searchCurrency": "Search currency…",
-    "multiVendor": "Multi-vendor marketplace",
+    "multiVendor": "Multi-seller marketplace",
     "multiVendorHint": "Let other sellers open stores. You can change this later in Settings.",
     "pos": "Point of sale",
     "posHint": "Sell in person and take payments at the counter. You can change this later in Settings.",

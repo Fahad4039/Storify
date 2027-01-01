@@ -10,7 +10,7 @@ export function CheckoutSkeleton() {
       className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-background/95 px-6"
     >
       <div className="w-full max-w-md space-y-5">
-        <div className="mx-auto size-20 rounded-full bg-muted/80 animate-pulse ring-1 ring-border/50" />
+        <div className="min-h-[72svh] mx-auto size-20 rounded-full bg-muted/80 animate-pulse ring-1 ring-border/50" />
         <div className="space-y-2.5">
           <div className="mx-auto h-5 w-44 rounded-full bg-muted/80 animate-pulse" />
           <div className="mx-auto h-3.5 w-60 rounded-full bg-muted/60 animate-pulse" />

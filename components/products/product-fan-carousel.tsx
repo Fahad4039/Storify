@@ -120,6 +120,14 @@ function HangingDiscountTag({
         style={{ transformOrigin: "top center" }}
         className="flex flex-col items-center"
       >
+        {/* Hanging cord ("doori") attaching the ribbon to the top of the gallery */}
+        <div
+          aria-hidden="true"
+          className="flex flex-col items-center"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-foreground/45 dark:bg-white/55" />
+          <span className="h-3.5 w-[2px] bg-foreground/35 dark:bg-white/45" />
+        </div>
         <div
           style={{
             ...(current.color ? { backgroundColor: current.color } : {}),

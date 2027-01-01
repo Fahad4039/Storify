@@ -123,7 +123,7 @@ export function AuthBottomSheet({
               <Button
                 type="button"
                 size="lg"
-                className="h-12 w-full gap-2 rounded-xl text-sm font-bold"
+                className="h-12 w-full gap-2 rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 text-sm font-bold"
                 onClick={() => {
                   loginState.setStep("options");
                   setView("login");
@@ -136,7 +136,7 @@ export function AuthBottomSheet({
                 type="button"
                 size="lg"
                 variant="outline"
-                className="h-12 w-full gap-2 rounded-xl bg-transparent text-sm font-bold"
+                className="h-12 w-full gap-2 rounded-xl border-black/25 bg-transparent text-sm font-bold text-foreground hover:bg-muted/50 dark:border-white/25"
                 onClick={() => {
                   registerState.setStep("options");
                   setView("register");

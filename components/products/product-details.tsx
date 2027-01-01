@@ -972,78 +972,6 @@ export async function ProductDetails({
                           tf("product.noDescription", "No description available.")}
                       </p>
 
-                      {/* Real product overview attributes */}
-                      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        {categoryObj?.name ? (
-                          <div className="rounded-xl border border-border/50 bg-transparent px-3 py-2 dark:border-white/10">
-                            <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-                              Category
-                            </p>
-                            <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
-                              {categoryObj.name}
-                            </p>
-                          </div>
-                        ) : null}
-                        {brandObj?.name ? (
-                          <div className="rounded-xl border border-border/50 bg-transparent px-3 py-2 dark:border-white/10">
-                            <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-                              Brand
-                            </p>
-                            <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
-                              {brandObj.name}
-                            </p>
-                          </div>
-                        ) : null}
-                        <div className="rounded-xl border border-border/50 bg-transparent px-3 py-2 dark:border-white/10">
-                          <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-                            Type
-                          </p>
-                          <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
-                            {isDigitalProduct ? "Digital Product" : "Physical Product"}
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-border/50 bg-transparent px-3 py-2 dark:border-white/10">
-                          <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-                            Availability
-                          </p>
-                          <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
-                            {availabilityLabel}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Footer: Real Matches count + Category/Brand + View all */}
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-border/50 pt-3.5 dark:border-white/10">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-bold text-foreground tabular-nums">
-                            {matchesCount > 0 ? `${matchesCount}+ Matches` : "Explore Collection"}
-                          </span>
-                          {categoryObj?.name ? (
-                            <Link
-                              href={`/products?category=${encodeURIComponent(categoryObj.slug)}`}
-                              className="rounded-full border border-border/60 bg-transparent px-2.5 py-0.5 text-[11px] font-medium text-foreground transition hover:bg-muted/40"
-                            >
-                              {categoryObj.name}
-                            </Link>
-                          ) : null}
-                          {brandObj?.name ? (
-                            <Link
-                              href={`/products?brand=${encodeURIComponent(brandObj.slug)}`}
-                              className="rounded-full border border-border/60 bg-transparent px-2.5 py-0.5 text-[11px] font-medium text-foreground transition hover:bg-muted/40"
-                            >
-                              {brandObj.name}
-                            </Link>
-                          ) : null}
-                        </div>
-
-                        <Link
-                          href={viewAllHref}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-foreground transition hover:opacity-75"
-                        >
-                          <span>View all</span>
-                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-                        </Link>
-                      </div>
                     </div>
                   );
                 })()}
@@ -1068,7 +996,7 @@ export async function ProductDetails({
                   <div data-section="specifications" className="scroll-mt-24">
                     <ElectronicsSectionHeading
                       title={tf("product.specifications", "Specifications")}
-                      className="mb-4 text-left text-lg sm:text-xl"
+                      className="mb-4 text-center text-lg sm:text-xl"
                     />
                     {hasSpecifications ? (
                       <div className="overflow-hidden rounded-2xl bg-foreground/[0.03]">

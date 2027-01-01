@@ -646,16 +646,16 @@ function StoreHeaderBar({
     return () => window.clearTimeout(id);
   }, [locale, router]);
 
-  // Deep frosted liquid glass on header capsules (v1.0.1)
-  const effectiveGlassOpacity = Math.min(68, Math.max(34, mobileBgOpacity - 10));
+  // Ultra-smooth borderless frosted liquid glass on header capsules (v1.0.1)
+  const effectiveGlassOpacity = Math.min(54, Math.max(24, mobileBgOpacity - 22));
   const mobileCapsuleBgStyle: CSSProperties = {
-    background: `linear-gradient(145deg, rgb(var(--glass-surface-rgb) / ${effectiveGlassOpacity}%), rgb(var(--glass-surface-rgb) / ${Math.max(20, effectiveGlassOpacity - 18)}%))`,
-    WebkitBackdropFilter: "blur(38px) saturate(215%)",
-    backdropFilter: "blur(38px) saturate(215%)",
+    background: `linear-gradient(145deg, rgb(var(--glass-surface-rgb) / ${effectiveGlassOpacity}%), rgb(var(--glass-surface-rgb) / ${Math.max(14, effectiveGlassOpacity - 14)}%))`,
+    WebkitBackdropFilter: "blur(48px) saturate(225%)",
+    backdropFilter: "blur(48px) saturate(225%)",
   };
 
   const mobileGlassSurfaceClass =
-    "border border-white/55 dark:border-white/20 shadow-[inset_0_1.5px_1.5px_rgba(255,255,255,0.75),inset_0_-1px_1.5px_rgba(0,0,0,0.06),0_12px_34px_-10px_rgba(0,0,0,0.24)] dark:shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.26),inset_0_-1px_1.5px_rgba(0,0,0,0.42),0_14px_36px_-10px_rgba(0,0,0,0.76)] transition-[background,border-color,box-shadow] duration-500";
+    "border-0 shadow-[0_10px_32px_-12px_rgba(0,0,0,0.18)] dark:shadow-[0_12px_34px_-12px_rgba(0,0,0,0.65)] transition-[background,box-shadow] duration-500";
   const mobileBoxCircleSize =
     mobileSize === "compact"
       ? "h-[52px] w-[52px]"

@@ -923,6 +923,7 @@ function CheckoutForm({
         : null;
 
   const [preorderAccepted, setPreorderAccepted] = useState(false);
+  const [guestModeChosen, setGuestModeChosen] = useState(false);
   // Separate from the shipping acknowledgement above on purpose: one says
   // "I know this ships later", the other hands the store a card to keep.
   // Folding them together would make a payment authorisation something a
@@ -4474,7 +4475,73 @@ function CheckoutForm({
     return <CheckoutSkeleton />;
   }
 
-  // Guest & signed-in checkout are both supported (v1.0.1).
+  // 3-option entry for unlogged-in users: Log in, Create account, or Continue as Guest
+  if (!authLoading && !isAuthenticated && !guestModeChosen) {
+    return (
+      <div className="container mx-auto flex min-h-[72svh] max-w-md flex-col items-center justify-center px-4 py-12 text-center">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-border/60 bg-background/60 text-foreground shadow-sm">
+          <Lock className="h-6 w-6" />
+        </div>
+        <h1 className="mb-2 text-2xl font-bold tracking-tight">
+          {tr("checkout.account.chooseHowTitle", "How would you like to check out?")}
+        </h1>
+        <p className="mb-7 text-sm text-muted-foreground">
+          {tr(
+            "checkout.account.chooseHowSubtitle",
+            "Sign in, create a free account, or continue directly as a guest.",
+          )}
+        </p>
+        <div className="flex w-full flex-col gap-3">
+          <Button
+            type="button"
+            size="lg"
+            className="h-12 w-full rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 font-semibold"
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent("storify:open-auth-sheet", {
+                  detail: {
+                    mode: "login",
+                    redirectTo: `/${locale}/checkout`,
+                    reason: "checkout",
+                  },
+                }),
+              );
+            }}
+          >
+            {t("common.login")}
+          </Button>
+          <Button
+            type="button"
+            size="lg"
+            variant="outline"
+            className="h-12 w-full rounded-xl border-black/25 bg-transparent font-semibold text-foreground hover:bg-muted/50 dark:border-white/25"
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent("storify:open-auth-sheet", {
+                  detail: {
+                    mode: "register",
+                    redirectTo: `/${locale}/checkout`,
+                    reason: "checkout",
+                  },
+                }),
+              );
+            }}
+          >
+            {tr("common.register", "Create account")}
+          </Button>
+          <Button
+            type="button"
+            size="lg"
+            variant="ghost"
+            className="h-12 w-full rounded-xl border border-border/50 bg-transparent font-semibold text-foreground hover:bg-muted/40"
+            onClick={() => setGuestModeChosen(true)}
+          >
+            {tr("checkout.continueAsGuest", "Continue as Guest")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -5195,7 +5262,7 @@ function CheckoutForm({
               });
             }}
           />
-          <div className="mx-auto w-full max-w-[540px] px-4 pt-5 pb-4 sm:pt-6">
+          <div className="mx-auto min-h-[72svh] w-full max-w-[540px] px-4 pt-5 pb-12 sm:pt-6">
             {error ? (
               <Alert variant="destructive" className="mb-4 rounded-2xl">
                 <AlertCircle className="h-4 w-4" />
@@ -5241,13 +5308,17 @@ function CheckoutForm({
                   {/* Built directly on the v3.4.8 profile layout: exact h-24 DP, centered name, Edit right with details */}
                   <div className="flex flex-col items-center px-2 pt-3 pb-1 text-center">
                     <Avatar className="size-24 shrink-0 ring-2 ring-border/70 shadow-lg">
-                      <AvatarImage
-                        src={contactDraftOverride.image || user?.image || undefined}
-                        alt={contactDraftOverride.name || user?.name || user?.email || "Account"}
-                        className="object-cover"
-                      />
-                      <AvatarFallback className="bg-muted text-2xl font-bold text-foreground">
-                        {(contactDraftOverride.name || user?.name || contactLabel || "C").slice(0, 1).toUpperCase()}
+                      {isAuthenticated ? (
+                        <AvatarImage
+                          src={contactDraftOverride.image || user?.image || undefined}
+                          alt={contactDraftOverride.name || user?.name || user?.email || "Account"}
+                          className="object-cover"
+                        />
+                      ) : null}
+                      <AvatarFallback className="bg-black text-3xl font-bold text-white dark:bg-white dark:text-black">
+                        {isAuthenticated
+                          ? (contactDraftOverride.name || user?.name || contactLabel || "C").slice(0, 1).toUpperCase()
+                          : "G"}
                       </AvatarFallback>
                     </Avatar>
 
@@ -5255,9 +5326,9 @@ function CheckoutForm({
                       Checking out as
                     </p>
                     <h3 className="mt-1 max-w-full truncate text-2xl font-bold tracking-tight text-foreground">
-                      {contactDraftOverride.name || user?.name || "Customer"}
+                      {isAuthenticated ? (contactDraftOverride.name || user?.name || "Customer") : "Guest"}
                     </h3>
-                    {(() => {
+                    {!isAuthenticated ? null : (() => {
                       const rawTier = String(loyaltyFetched?.tier || "bronze").toLowerCase();
                       const tierMeta: Record<
                         string,
@@ -5372,28 +5443,7 @@ function CheckoutForm({
                       Only render contact phone / store custom contact fields if required by store settings. */}
                   {!isAuthenticated || contactPhoneFieldShown || customFieldsAt("contact").length > 0 ? (
                   <section className="space-y-4 border-b border-border/60 pb-5">
-                    {!isAuthenticated && (
-                      <div className="space-y-1">
-                        <h2 className="text-xl font-semibold tracking-tight">
-                          {guestCheckout
-                            ? tr("checkout.guestTitle", "Checkout as Guest")
-                            : tr(
-                                "checkout.account.createToCheckout",
-                                "Create an account to check out",
-                              )}
-                        </h2>
-                        <p className="text-muted-foreground text-sm">
-                          {t("common.or")}{" "}
-                          <Link
-                            href={buildLoginUrl(locale, `/${locale}/checkout`)}
-                            className="font-medium text-foreground underline underline-offset-4"
-                          >
-                            {tr("checkout.logIn", "Log in")}
-                          </Link>{" "}
-                          {tr("checkout.forFasterCheckout", "for faster checkout")}
-                        </p>
-                      </div>
-                    )}
+
 
                     <div className="space-y-3">
                       {!isAuthenticated ? (
@@ -5555,8 +5605,13 @@ function CheckoutForm({
                   <div className="pt-1">
                     <Button
                       type="button"
+                      disabled={
+                        !isAuthenticated &&
+                        ((collects.email && !(watchedEmail || "").trim()) ||
+                          (contactPhoneFieldShown && !(form.getValues("contactPhone") || "").trim()))
+                      }
                       onClick={() => void handleContinueFromContact()}
-                      className="h-11 w-full gap-1.5 rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90 px-4 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
+                      className="h-11 w-full gap-1.5 rounded-xl bg-black text-white hover:bg-black/90 disabled:opacity-45 dark:bg-white dark:text-black dark:hover:bg-white/90 px-4 text-[13px] font-semibold whitespace-nowrap sm:text-sm"
                     >
                       <span>
                         {isDigitalOnly
@@ -6131,26 +6186,7 @@ function CheckoutForm({
                         </Sheet>
                     </div>
 
-                    {/* Professional delivery details note — street/flat/house input stays inside the Delivery Address popup */}
-                    <div className="flex items-start justify-between gap-3 rounded-xl border border-border/55 bg-muted/25 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-                      <p className="min-w-0 flex-1">
-                        {(watchedApartment || "").trim() ? (
-                          <>
-                            <span className="font-semibold text-foreground">Flat / House / Street:</span>{" "}
-                            <span className="text-foreground/90">{watchedApartment}</span>
-                          </>
-                        ) : (
-                          "Please include your Flat no., House no., Building, and Street details inside the Delivery Address popup for accurate doorstep delivery."
-                        )}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setManualAddressSheetOpen(true)}
-                        className="shrink-0 font-semibold text-foreground underline underline-offset-2 transition hover:opacity-75"
-                      >
-                        {(watchedApartment || "").trim() ? "Edit" : "Add details"}
-                      </button>
-                    </div>
+
 
                     {customFieldsAt("delivery").length > 0 ? (
                       <div className="space-y-3">
@@ -6173,15 +6209,15 @@ function CheckoutForm({
                           control={form.control}
                           name="billingSameAsShipping"
                           render={({ field }) => (
-                            <div className="inline-flex rounded-full border border-border/70 bg-muted/40 p-0.5">
+                            <div className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-transparent p-1 dark:border-white/15">
                               <button
                                 type="button"
                                 onClick={() => field.onChange("same")}
                                 className={cn(
-                                  "rounded-full px-3 py-1 text-[11px] font-semibold transition",
+                                  "rounded-full px-3.5 py-1 text-[11.5px] font-semibold transition-all",
                                   field.value === "same"
-                                    ? "bg-foreground text-background shadow-xs"
-                                    : "text-muted-foreground hover:text-foreground",
+                                    ? "bg-black text-white shadow-xs dark:bg-white dark:text-black"
+                                    : "bg-transparent text-muted-foreground hover:text-foreground",
                                 )}
                               >
                                 Same
@@ -6193,10 +6229,10 @@ function CheckoutForm({
                                   setBillingAddressSheetOpen(true);
                                 }}
                                 className={cn(
-                                  "rounded-full px-3 py-1 text-[11px] font-semibold transition",
+                                  "rounded-full px-3.5 py-1 text-[11.5px] font-semibold transition-all",
                                   field.value === "different"
-                                    ? "bg-foreground text-background shadow-xs"
-                                    : "text-muted-foreground hover:text-foreground",
+                                    ? "bg-black text-white shadow-xs dark:bg-white dark:text-black"
+                                    : "bg-transparent text-muted-foreground hover:text-foreground",
                                 )}
                               >
                                 Different

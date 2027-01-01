@@ -42,15 +42,21 @@ export function CommentsSection({
 
   const fetchComments = useCallback(async () => {
     setLoading(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 6000);
     try {
-      const res = await fetch(`/api/blog-comments?postId=${postId}&limit=50`);
+      const res = await fetch(
+        `/api/blog-comments?postId=${encodeURIComponent(postId)}&limit=50&public=1`,
+        { signal: controller.signal },
+      );
       const data = await res.json();
       if (data.success) {
-        setComments(data.data.data || []);
+        setComments(data.data?.data || []);
       }
     } catch {
-      // ignore
+      // ignore transient timeouts so the UI never hangs
     } finally {
+      window.clearTimeout(timeoutId);
       setLoading(false);
     }
   }, [postId]);
@@ -217,7 +223,7 @@ export function CommentsSection({
             {subscribeNote}
           </p>
         ) : null}
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" disabled={submitting} className="rounded-xl bg-black text-white hover:bg-black/90 dark:bg-white dark:text-black dark:hover:bg-white/90">
           {submitting ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
