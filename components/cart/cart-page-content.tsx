@@ -230,11 +230,14 @@ export function CartPageContent() {
 
         <motion.article
           drag={isUpdating || Boolean(tossDir) ? false : "x"}
-          dragConstraints={{ left: -140, right: 140 }}
-          dragElastic={0.22}
+          dragDirectionLock
+          dragConstraints={{ left: -170, right: 170 }}
+          dragElastic={0.45}
+          dragMomentum={false}
           dragSnapToOrigin={!tossDir}
+          whileDrag={{ scale: 0.985, cursor: "grabbing" }}
           onDragEnd={(_, info) => {
-            if (Math.abs(info.offset.x) >= 90 || Math.abs(info.velocity.x) >= 480) {
+            if (Math.abs(info.offset.x) >= 52 || Math.abs(info.velocity.x) >= 240) {
               requestTossConfirm(info.offset.x >= 0 ? 1 : -1);
             }
           }}
@@ -249,8 +252,9 @@ export function CartPageContent() {
                 }
               : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
           }
-          transition={{ type: "spring", stiffness: 360, damping: 28 }}
-          className="relative z-10 grid grid-cols-[100px_minmax(0,1fr)] gap-x-3.5 gap-y-3 rounded-2xl border border-border/60 bg-background/95 px-3 py-3 shadow-xs sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0 sm:p-4"
+          transition={{ type: "spring", stiffness: 420, damping: 30 }}
+          style={{ touchAction: "pan-y", willChange: "transform" }}
+          className="relative z-10 grid cursor-grab select-none grid-cols-[100px_minmax(0,1fr)] gap-x-3.5 gap-y-3 rounded-2xl border border-border/60 bg-background/95 px-3 py-3 shadow-xs active:cursor-grabbing sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0 sm:p-4 [&_a]:select-none [&_img]:pointer-events-none"
         >
           {/* Full uncut square product image box */}
           <div className="relative h-28 w-28 overflow-hidden rounded-2xl border border-border/50 bg-muted/30 p-1.5 sm:row-span-2 sm:h-34 sm:w-34">

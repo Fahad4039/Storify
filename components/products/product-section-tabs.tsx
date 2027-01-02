@@ -143,7 +143,7 @@ export function ProductSectionTabs({
               title={label}
               as="h2"
               emphasis={id === "product-details" ? "first" : "last"}
-              className="text-center text-[18px] leading-snug sm:text-[20px]"
+              className="text-center leading-snug"
             />
           </div>
 

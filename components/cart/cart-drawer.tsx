@@ -103,12 +103,15 @@ function CartDrawerDraggableLine({
       <motion.div
         drag={disabled ? false : "x"}
         dragControls={dragControls}
-        dragListener={false}
-        dragConstraints={{ left: -140, right: 140 }}
-        dragElastic={0.22}
+        dragListener={!disabled}
+        dragDirectionLock
+        dragConstraints={{ left: -170, right: 170 }}
+        dragElastic={0.45}
+        dragMomentum={false}
         dragSnapToOrigin={!tossDir}
+        whileDrag={{ scale: 0.985, cursor: "grabbing" }}
         onDragEnd={(_, info) => {
-          if (Math.abs(info.offset.x) >= 85 || Math.abs(info.velocity.x) >= 440) {
+          if (Math.abs(info.offset.x) >= 50 || Math.abs(info.velocity.x) >= 240) {
             onTossConfirm(info.offset.x >= 0 ? 1 : -1);
           }
         }}
@@ -123,8 +126,9 @@ function CartDrawerDraggableLine({
               }
             : { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
         }
-        transition={{ type: "spring", stiffness: 360, damping: 28 }}
-        className="relative z-10 bg-background px-6 py-5"
+        transition={{ type: "spring", stiffness: 420, damping: 30 }}
+        style={{ touchAction: "pan-y", willChange: "transform" }}
+        className="relative z-10 cursor-grab select-none bg-background px-6 py-5 active:cursor-grabbing [&_a]:select-none [&_img]:pointer-events-none"
       >
         {children(startTitleDrag)}
       </motion.div>

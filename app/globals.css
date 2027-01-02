@@ -2735,12 +2735,11 @@ article {
   contain: layout style;
 }
 
-/* On touch/mobile devices, disable expensive per-frame backdrop-filter readbacks so GPU goes 100% to 120fps scroll, zoom & animations */
-@media (hover: none) and (pointer: coarse) {
-  .store-surface [class*="backdrop-blur-"] {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
+/* Storify 1.0.3: Preserve genuine frosted glass backdrop-blur on mobile & desktop */
+[data-store-chrome="header"] [class*="backdrop-blur-"],
+[data-storify-floating-nav] {
+  -webkit-backdrop-filter: blur(48px) saturate(210%);
+  backdrop-filter: blur(48px) saturate(210%);
 }
 
 

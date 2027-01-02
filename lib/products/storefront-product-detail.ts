@@ -24,7 +24,7 @@ async function loadStorefrontProductBySlug(slug: string) {
     .select(STOREFRONT_PRODUCT_SELECT)
     .populate(
       "vendorId",
-      "storeName slug logo description rating messaging isDefault verified status createdAt",
+      "storeName slug logo banner description rating messaging isDefault verified status createdAt",
     )
     .populate("category", "name slug image icon")
     .populate("brand", "name slug logo")

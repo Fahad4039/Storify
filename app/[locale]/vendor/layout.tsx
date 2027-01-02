@@ -6,7 +6,7 @@ import { type Locale } from "@/config/i18n.config";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { getSettings } from "@/models/settings.model";
-import { VendorHeader } from "@/components/vendor/vendor-header";
+import { DashboardFloatingNav } from "@/components/layout/unified-floating-nav";
 import { requireVendorAreaAccess } from "@/lib/access/vendor-area-guard";
 import { VendorApplicationStatus } from "@/components/vendor/vendor-application-status";
 import { VendorPaymentReturnVerifier } from "@/components/vendor/vendor-payment-return-verifier";
@@ -221,23 +221,8 @@ export default async function VendorLayout({ children, params }: LayoutProps) {
             vendorPermissions={vendorPermissions}
             vendorAbandonedCheckouts={vendorsSeeAbandonedCheckouts(settings)}
           />
-          <SidebarInset className="[--dashboard-header-height:5rem]">
-            <VendorHeader
-              user={{
-                name: session.user.name,
-                email: session.user.email,
-                image: session.user.image || undefined,
-              }}
-              locale={locale as Locale}
-              storeName={storeName}
-              storeLogo={storeLogo}
-              posEnabled={canAccessPos}
-              // The settings page's own check (`required: [VIEW_STORE_SETTINGS]`).
-              canOpenSettings={Boolean(
-                access?.has(VENDOR_PERMISSIONS.VIEW_STORE_SETTINGS),
-              )}
-            />
-            <main className="isolate flex-1 space-y-8 p-6 md:p-6">
+          <SidebarInset className="[--dashboard-header-height:0px]">
+            <main className="isolate flex-1 space-y-8 p-4 pb-24 md:p-6 md:pb-24">
               <EmailVerificationNotice
                 email={session.user.email}
                 status={session.user.emailVerificationStatus}
@@ -291,6 +276,19 @@ export default async function VendorLayout({ children, params }: LayoutProps) {
               ) : null}
               {children}
             </main>
+            <DashboardFloatingNav
+              mode="vendor"
+              user={{
+                name: session.user.name,
+                email: session.user.email,
+                image: session.user.image || undefined,
+              }}
+              locale={locale as Locale}
+              posEnabled={canAccessPos}
+              canOpenSettings={Boolean(
+                access?.has(VENDOR_PERMISSIONS.VIEW_STORE_SETTINGS),
+              )}
+            />
           </SidebarInset>
         </SidebarProvider>
       </AiAvailabilityProvider>

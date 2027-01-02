@@ -1389,7 +1389,7 @@ export function PurchaseGallery({
         rating: typeof product.rating === "number" ? product.rating : 0,
         reviewCount: typeof product.reviewCount === "number" ? product.reviewCount : 0,
         ratingColor: sty.ratingColor || undefined,
-        ribbonBadges: ribbonBadges.slice(0, 3),
+        ribbonBadges,
         livePreviewUrl,
         inStock,
         productId: String(product._id),

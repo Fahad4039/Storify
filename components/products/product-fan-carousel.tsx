@@ -57,101 +57,136 @@ function HangingDiscountTag({
   reducedMotion: boolean;
   boundsRef: RefObject<HTMLDivElement | null>;
 }) {
-  const visibleBadges = badges.slice(0, 4);
   const [badgeIdx, setBadgeIdx] = useState(0);
-  const [isDraggingRibbon, setIsDraggingRibbon] = useState(false);
+  const safeLen = Math.max(1, badges.length);
+  const currentBadge = badges[badgeIdx % safeLen] ?? badges[0];
+  const fullText = currentBadge?.label || "";
+  const [typedLen, setTypedLen] = useState(1);
+  const didDragRef = useRef(false);
 
   useEffect(() => {
-    if (visibleBadges.length <= 1 || !active || reducedMotion || isDraggingRibbon) return;
-    const id = window.setInterval(() => {
-      setBadgeIdx((prev) => (prev + 1) % visibleBadges.length);
-    }, 4600);
-    return () => window.clearInterval(id);
-  }, [active, isDraggingRibbon, reducedMotion, visibleBadges.length]);
+    setBadgeIdx(0);
+  }, [badges.length]);
 
-  if (visibleBadges.length === 0) return null;
+  const tagX = useMotionValue(0);
+  const tagY = useMotionValue(0);
+  const baseCordLen = 14;
 
-  const current = visibleBadges[badgeIdx % visibleBadges.length];
+  // Dynamic stretchy cord ("doori") anchored strictly at the top edge of the carousel card
+  const cordLength = useTransform([tagX, tagY], ([xVal, yVal]: number[]) => {
+    const clampedY = Math.max(0, yVal);
+    return Math.hypot(xVal, baseCordLen + clampedY);
+  });
+  const cordAngle = useTransform([tagX, tagY], ([xVal, yVal]: number[]) => {
+    const clampedY = Math.max(0, yVal);
+    return -(Math.atan2(xVal, baseCordLen + clampedY) * 180) / Math.PI;
+  });
+
+  useEffect(() => {
+    if (reducedMotion || !active) {
+      setTypedLen(fullText.length);
+      return;
+    }
+    let idx = 0;
+    let pauseTimeout: number | null = null;
+    let stepInterval: number | null = null;
+
+    const runCycle = () => {
+      idx = 0;
+      setTypedLen(0);
+      stepInterval = window.setInterval(() => {
+        idx += 1;
+        setTypedLen(idx);
+        if (idx >= fullText.length) {
+          if (stepInterval !== null) window.clearInterval(stepInterval);
+          pauseTimeout = window.setTimeout(() => {
+            if (badges.length > 1) {
+              setBadgeIdx((prev) => (prev + 1) % badges.length);
+            } else {
+              runCycle();
+            }
+          }, 10_000);
+        }
+      }, 90);
+    };
+
+    runCycle();
+    return () => {
+      if (stepInterval !== null) window.clearInterval(stepInterval);
+      if (pauseTimeout !== null) window.clearTimeout(pauseTimeout);
+    };
+  }, [fullText, active, reducedMotion, badges.length]);
+
+  const snapBack = useCallback(() => {
+    animate(tagX, 0, { type: "spring", stiffness: 520, damping: 24 });
+    animate(tagY, 0, { type: "spring", stiffness: 520, damping: 24 });
+  }, [tagX, tagY]);
+
+  if (!badges.length) return null;
 
   return (
-    <motion.div
-      initial={reducedMotion ? { opacity: 1 } : { y: -28, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 320, damping: 24, mass: 0.7 }}
-      drag={!reducedMotion}
-      dragConstraints={boundsRef}
-      dragSnapToOrigin
-      dragElastic={0.08}
-      dragMomentum={false}
-      dragTransition={{ bounceStiffness: 420, bounceDamping: 22 }}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-      }}
-      onDragStart={() => {
-        setIsDraggingRibbon(true);
-      }}
-      onDragEnd={() => {
-        setIsDraggingRibbon(false);
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (visibleBadges.length > 1) {
-          setBadgeIdx((prev) => (prev + 1) % visibleBadges.length);
-        }
-      }}
-      style={{ willChange: "transform", touchAction: "none" }}
-      className={cn(
-        "absolute left-3.5 top-0 flex cursor-grab select-none flex-col items-center active:cursor-grabbing",
-        isDraggingRibbon ? "z-40" : "z-30",
-      )}
+    <div
+      aria-label={fullText}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      className="pointer-events-none absolute left-3 top-0 z-30 flex flex-col items-center"
     >
-      {/* Slow, gentle hanging ribbon motion */}
-      <motion.div
-        animate={
-          !reducedMotion && active && !isDraggingRibbon
-            ? { y: [0, 2.5, 0], rotate: [-1.2, 1.2, -1.2] }
-            : { y: 0, rotate: 0 }
-        }
-        transition={{
-          duration: 4.8,
-          repeat: Infinity,
-          ease: "easeInOut",
+      {/* Anchored top stretchy cord ("doori") — color matched to active badge */}
+      <motion.span
+        aria-hidden="true"
+        style={{
+          height: cordLength,
+          rotate: cordAngle,
+          transformOrigin: "top center",
+          ...(currentBadge?.color ? { backgroundColor: currentBadge.color } : {}),
         }}
-        style={{ transformOrigin: "top center" }}
-        className="flex flex-col items-center"
+        className="pointer-events-none absolute left-1/2 top-0 w-[2px] -translate-x-1/2 rounded-full bg-store-sale/90 shadow-xs transition-colors duration-300"
+      />
+
+      {/* Single combined ribbon badge box: unlimited badges cycle on tap/touch or swipe up */}
+      <motion.div
+        drag={!reducedMotion}
+        dragConstraints={boundsRef}
+        dragElastic={0.06}
+        dragMomentum={false}
+        onDragStart={() => {
+          didDragRef.current = true;
+        }}
+        onDragEnd={(_, info) => {
+          if (badges.length > 1 && (Math.abs(info.offset.y) > 10 || Math.abs(info.offset.x) > 14)) {
+            setBadgeIdx((prev) => (prev + 1) % badges.length);
+          }
+          snapBack();
+          window.setTimeout(() => {
+            didDragRef.current = false;
+          }, 80);
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (didDragRef.current) return;
+          if (badges.length > 1) {
+            setBadgeIdx((prev) => (prev + 1) % badges.length);
+          }
+        }}
+        style={{
+          x: tagX,
+          y: tagY,
+          marginTop: baseCordLen - 2,
+          transformOrigin: "top center",
+          willChange: "transform",
+          ...(currentBadge?.color ? { backgroundColor: currentBadge.color } : {}),
+          ...(currentBadge?.textColor ? { color: currentBadge.textColor } : {}),
+        }}
+        className="pointer-events-auto relative flex cursor-grab touch-none select-none items-center justify-center gap-1 rounded-xl rounded-tl-md border-0 bg-store-sale px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.22)] transition-colors duration-300 active:cursor-grabbing"
       >
-        {/* Hanging cord ("doori") attaching the ribbon to the top of the gallery */}
-        <div
-          aria-hidden="true"
-          className="flex flex-col items-center"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-foreground/45 dark:bg-white/55" />
-          <span className="h-3.5 w-[2px] bg-foreground/35 dark:bg-white/45" />
-        </div>
-        <div
-          style={{
-            ...(current.color ? { backgroundColor: current.color } : {}),
-            ...(current.textColor ? { color: current.textColor } : {}),
-            clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%)",
-          }}
-          className="relative flex items-center justify-center rounded-t-[2px] bg-store-sale px-3 pb-3 pt-2 text-store-on-sale shadow-[0_6px_16px_rgba(0,0,0,0.22)]"
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={`${current.label}-${badgeIdx % visibleBadges.length}`}
-              initial={reducedMotion ? { opacity: 1 } : { y: -8, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={reducedMotion ? { opacity: 0 } : { y: 8, opacity: 0 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-extrabold tracking-tight tabular-nums"
-            >
-              {current.icon ? <BadgeIcon name={current.icon} className="h-3 w-3 shrink-0" /> : null}
-              <span>{current.label}</span>
-            </motion.span>
-          </AnimatePresence>
-        </div>
+        {currentBadge?.icon ? (
+          <BadgeIcon name={currentBadge.icon} className="h-3 w-3 shrink-0" />
+        ) : null}
+        <span className="min-w-[48px] text-center whitespace-nowrap tabular-nums">
+          {fullText.slice(0, Math.max(1, typedLen))}
+        </span>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }
 

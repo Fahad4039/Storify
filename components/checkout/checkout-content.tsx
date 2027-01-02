@@ -5394,17 +5394,28 @@ function CheckoutForm({
                         </Button>
                       </div>
 
-                      <div className="space-y-2 text-sm">
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setContactEditOpen(true)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setContactEditOpen(true);
+                          }
+                        }}
+                        className="cursor-pointer space-y-2 rounded-xl text-sm transition-opacity hover:opacity-80"
+                      >
                         <div className="flex items-center gap-2.5">
                           <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           <span className="truncate text-foreground">
-                            {contactDraftOverride.email || user?.email || watchedEmail || "No email on file"}
+                            {contactDraftOverride.email || user?.email || watchedEmail || "Tap Edit to add email"}
                           </span>
                         </div>
                         <div className="flex items-center gap-2.5">
                           <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           <span className="truncate text-foreground">
-                            {contactDraftOverride.phone || user?.phone || form.getValues("contactPhone") || "No phone added yet"}
+                            {contactDraftOverride.phone || user?.phone || form.getValues("contactPhone") || "Tap Edit to add phone"}
                           </span>
                         </div>
                         {secondaryEmail ? (
@@ -5439,59 +5450,11 @@ function CheckoutForm({
                     </p>
                   </div>
 
-                  {/* Contact Section — skipped for authenticated shoppers because their real DP & account menu live in the checkout header.
-                      Only render contact phone / store custom contact fields if required by store settings. */}
-                  {!isAuthenticated || contactPhoneFieldShown || customFieldsAt("contact").length > 0 ? (
+                  {/* Contact Section — email & phone are edited via the top "Order contact details" Edit popup (Storify 1.0.3).
+                      Only render store custom contact fields or marketing opt-in here when applicable. */}
+                  {customFieldsAt("contact").length > 0 ? (
                   <section className="space-y-4 border-b border-border/60 pb-5">
-
-
                     <div className="space-y-3">
-                      {!isAuthenticated ? (
-                        <div className="flex items-center gap-1.5">
-                          <h3 className="text-lg font-semibold">
-                            {tr("checkout.contactDetails", "Contact details")}
-                          </h3>
-                          <InfoTip
-                            text={tr(
-                              "checkout.contactDetailsHint",
-                              "We use your email or phone to send your order confirmation and delivery updates.",
-                            )}
-                          />
-                        </div>
-                      ) : null}
-                      {isAuthenticated ? null : combinedContactField ? (
-                        renderCombinedContactField()
-                      ) : collects.email ? (
-                        renderFloatingField(
-                          "email",
-                          checkoutSettings.contact.emailLabel ||
-                            tr("checkout.email", "Email"),
-                          "email",
-                          "email",
-                        )
-                      ) : null}
-                      {contactPhoneFieldShown
-                        ? renderFloatingField(
-                            "contactPhone",
-                            checkoutSettings.contact.phoneLabel ||
-                              t("checkout.phone"),
-                            "tel",
-                            "tel",
-                          )
-                        : null}
-                      {combinedContactField ? (
-                        <p className="text-xs text-muted-foreground">
-                          {watchedCreateAccount || accountRequired
-                            ? tr(
-                                "checkout.emailOrPhoneAccountHint",
-                                "An account is created with an email address, so enter one here.",
-                              )
-                            : tr(
-                                "checkout.emailOrPhoneHint",
-                                "Enter an email or a phone number — we'll send order updates there.",
-                              )}
-                        </p>
-                      ) : null}
                       {marketingChannel === "sms" ? (
                         <div className="space-y-1 pt-1">
                           <div className="flex items-center gap-2">

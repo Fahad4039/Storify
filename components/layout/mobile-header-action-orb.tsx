@@ -517,7 +517,7 @@ export function MobileHeaderActionOrb({
             initial={reducedMotion ? false : "enter"}
             animate="center"
             exit={reducedMotion ? { opacity: 0 } : "exit"}
-            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ type: "spring", stiffness: 460, damping: 30 }}
             className="inline-flex items-center justify-center"
           >
             {renderAnimatedGlyph(activeAction, ORB_ICON_CLASS[size])}

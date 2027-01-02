@@ -12,6 +12,7 @@ import {
 import Link from "@/components/language/link";
 import { AppImage } from "@/components/ui/app-image";
 import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
+import { ProductOverviewStoreChat } from "@/components/products/product-overview-store-chat";
 import { AutoMarqueeLine } from "@/components/products/auto-marquee-line";
 import { VendorExternalChannels } from "@/components/chat/vendor-external-channels";
 import { type Locale } from "@/config/i18n.config";
@@ -824,7 +825,7 @@ export async function ProductDetails({
                 {!vis.sectionTabs ? (
                   <ElectronicsSectionHeading
                     title={tf("product.description", "Description")}
-                    className="mb-5 text-left text-xl sm:text-2xl"
+                    className="mb-5 text-center"
                   />
                 ) : null}
                 {hasDescription ? (
@@ -846,20 +847,22 @@ export async function ProductDetails({
                 {!vis.sectionTabs ? (
                   <ElectronicsSectionHeading
                     title={tf("product.overview", "Overview")}
-                    className="mb-5 text-left text-xl sm:text-2xl"
+                    className="mb-5 text-center"
                   />
                 ) : null}
                 {(() => {
                   const rawProduct = product as unknown as Record<string, unknown>;
                   const rawVendor = product.vendorId as unknown as
                     | (Record<string, unknown> & {
+                        _id?: string;
                         storeName?: string;
                         slug?: string;
                         logo?: string;
+                        banner?: string;
                         isDefault?: boolean;
                         verified?: boolean;
                         status?: string;
-                        rating?: { average?: number; count?: number };
+                        createdAt?: string;
                       })
                     | undefined;
                   const sellerName =
@@ -867,13 +870,6 @@ export async function ProductDetails({
                     tf("product.officialStore", "Official Store");
                   const sellerSlug =
                     rawVendor && rawVendor.isDefault !== true ? rawVendor.slug : undefined;
-                  const sellerStatusLabel = rawVendor?.verified
-                    ? "Verified Seller"
-                    : rawVendor?.isDefault === true
-                      ? "Official Store"
-                      : rawVendor?.status === "active"
-                        ? "Active Seller"
-                        : "Store Seller";
                   const publishedAtRaw =
                     typeof rawProduct.createdAt === "string"
                       ? rawProduct.createdAt
@@ -888,90 +884,38 @@ export async function ProductDetails({
                       }).format(parsedDate);
                     }
                   }
-                  const rawMatches = Number(rawProduct.overviewMatchesCount ?? 0);
-                  const matchesCount = Number.isFinite(rawMatches) && rawMatches > 0 ? rawMatches : 0;
-                  const isDigitalProduct =
-                    rawProduct.productFormat === "digital" ||
-                    (Array.isArray(rawProduct.digitalAssets) && rawProduct.digitalAssets.length > 0);
-                  const categoryObj = product.category;
-                  const brandObj = product.brand;
-                  const viewAllHref = categoryObj?.slug
-                    ? `/products?category=${encodeURIComponent(categoryObj.slug)}`
-                    : brandObj?.slug
-                      ? `/products?brand=${encodeURIComponent(brandObj.slug)}`
-                      : "/products";
-                  const totalStock = Number(product.stock ?? 0);
-                  const availabilityLabel =
-                    product.preorder?.enabled
-                      ? "Pre-order"
-                      : totalStock > 0 || product.inventory?.tracked === false
-                        ? "In Stock"
-                        : "Out of Stock";
+                  const primaryImage =
+                    Array.isArray(product.media) && product.media[0]?.url
+                      ? product.media[0].url
+                      : undefined;
 
                   return (
-                    <div className="rounded-2xl border border-border/60 bg-transparent p-4 sm:p-5 dark:border-white/15">
-                      {/* Seller identity, real status & publish date/time */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3.5 dark:border-white/10">
-                        <div className="flex min-w-0 items-center gap-3">
-                          {rawVendor?.logo ? (
-                            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-border/70 bg-transparent">
-                              <AppImage
-                                src={rawVendor.logo}
-                                alt={sellerName}
-                                fill
-                                sizes="40px"
-                                className="object-cover"
-                              />
-                            </span>
-                          ) : (
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-transparent text-foreground">
-                              <Store className="h-4.5 w-4.5" aria-hidden />
-                            </span>
-                          )}
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {sellerSlug ? (
-                                <Link
-                                  href={`/vendors/${encodeURIComponent(sellerSlug)}`}
-                                  className="truncate text-sm font-semibold text-foreground hover:underline"
-                                >
-                                  {sellerName}
-                                </Link>
-                              ) : (
-                                <span className="truncate text-sm font-semibold text-foreground">
-                                  {sellerName}
-                                </span>
-                              )}
-                              <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                {sellerStatusLabel}
-                              </span>
-                            </div>
-                            {publishedFormatted ? (
-                              <p className="mt-0.5 text-xs text-muted-foreground">
-                                Listed publicly on {publishedFormatted}
-                              </p>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        {typeof product.rating?.average === "number" &&
-                        Number(product.rating?.count ?? 0) > 0 ? (
-                          <div className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-transparent px-2.5 py-1 text-xs font-semibold text-foreground">
-                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden />
-                            <span className="tabular-nums">{product.rating.average.toFixed(1)}</span>
-                            <span className="text-muted-foreground tabular-nums">
-                              ({product.rating.count})
-                            </span>
-                          </div>
-                        ) : null}
-                      </div>
-
-                      {/* Overall product summary */}
-                      <p className="mt-3.5 text-sm leading-relaxed text-foreground/90">
+                    <div className="bg-transparent">
+                      {/* Clean Overview summary text (no store DP/name on top) */}
+                      <p className="text-sm leading-relaxed text-foreground/90">
                         {descriptionSummary ||
                           tf("product.noDescription", "No description available.")}
                       </p>
 
+                      {/* End of Overview: Store Banner + Verified Blue Tick + Since/New Store + 3-Option Chat Box + Published Date */}
+                      <ProductOverviewStoreChat
+                        locale={locale}
+                        productId={String(product._id)}
+                        productName={product.name}
+                        productImage={primaryImage}
+                        vendorId={rawVendor?._id ? String(rawVendor._id) : undefined}
+                        vendorName={sellerName}
+                        vendorSlug={sellerSlug}
+                        vendorLogo={rawVendor?.logo}
+                        vendorBanner={rawVendor?.banner}
+                        vendorVerified={Boolean(rawVendor?.verified)}
+                        vendorCreatedAt={
+                          typeof rawVendor?.createdAt === "string"
+                            ? rawVendor.createdAt
+                            : undefined
+                        }
+                        publishedFormatted={publishedFormatted}
+                      />
                     </div>
                   );
                 })()}
@@ -983,7 +927,7 @@ export async function ProductDetails({
                   {!vis.sectionTabs ? (
                     <ElectronicsSectionHeading
                       title={productInfoSectionTitle}
-                      className="mb-5 text-left text-xl sm:text-2xl"
+                      className="mb-5 text-center"
                     />
                   ) : null}
                   <ProductIsland
@@ -996,7 +940,7 @@ export async function ProductDetails({
                   <div data-section="specifications" className="scroll-mt-24">
                     <ElectronicsSectionHeading
                       title={tf("product.specifications", "Specifications")}
-                      className="mb-4 text-center text-lg sm:text-xl"
+                      className="mb-4 text-center"
                     />
                     {hasSpecifications ? (
                       <div className="overflow-hidden rounded-2xl bg-foreground/[0.03]">

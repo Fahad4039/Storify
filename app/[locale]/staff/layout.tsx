@@ -4,7 +4,7 @@ import { type Locale } from "@/config/i18n.config";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { getSettings } from "@/models/settings.model";
-import { StaffHeader } from "@/components/staff/staff-header";
+import { DashboardFloatingNav } from "@/components/layout/unified-floating-nav";
 import { StaffSidebar } from "@/components/staff/staff-sidebar";
 import { requireStaffAreaAccess } from "@/lib/access/staff-area-guard";
 import {
@@ -62,8 +62,12 @@ export default async function StaffLayout({ children, params }: LayoutProps) {
             abandonedCheckoutsInScope={staffScopeReachesAbandonedCheckouts(staffScope)}
             campaignBannersInScope={!hasStaffScope(staffScope)}
           />
-          <SidebarInset className="[--dashboard-header-height:4rem]">
-            <StaffHeader
+          <SidebarInset className="[--dashboard-header-height:0px]">
+            <main className="isolate flex-1 min-w-0 space-y-8 overflow-x-clip p-4 pb-24 md:p-6 md:pb-24">
+              {children}
+            </main>
+            <DashboardFloatingNav
+              mode="staff"
               user={{
                 name: session.user.name,
                 email: session.user.email,
@@ -72,9 +76,6 @@ export default async function StaffLayout({ children, params }: LayoutProps) {
               locale={locale as Locale}
               posEnabled={posEnabled}
             />
-            <main className="isolate flex-1 min-w-0 space-y-8 overflow-x-clip p-6 md:p-6">
-              {children}
-            </main>
           </SidebarInset>
         </SidebarProvider>
       </AiAvailabilityProvider>
