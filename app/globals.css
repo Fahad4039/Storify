@@ -2735,11 +2735,13 @@ article {
   contain: layout style;
 }
 
-/* Storify 1.0.3: Preserve genuine frosted glass backdrop-blur on mobile & desktop */
-[data-store-chrome="header"] [class*="backdrop-blur-"],
-[data-storify-floating-nav] {
-  -webkit-backdrop-filter: blur(48px) saturate(210%);
-  backdrop-filter: blur(48px) saturate(210%);
+/* Storify 1.0.3: Clean transparent header (zero blur) + realistic bottom fade glow */
+[data-store-chrome="header"] header {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 

@@ -1733,7 +1733,7 @@ export function DashboardSidebar({
           <Link
             prefetch={false}
             href="/"
-            className="flex w-full items-center px-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+            className="flex w-full items-center justify-center px-4 text-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
           >
             {renderSidebarBrand()}
           </Link>
@@ -1896,7 +1896,7 @@ export function DashboardSidebar({
         <Link
           prefetch={false}
           href="/"
-          className="flex w-full items-center px-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          className="flex w-full items-center justify-center px-4 text-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
           {renderSidebarBrand()}
         </Link>

@@ -5,6 +5,7 @@ import Link from "@/components/language/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowUpRight, BarChart3, ShoppingBag } from "lucide-react";
 import { useFallbackTranslator } from "@/hooks/use-fallback-translator";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 
 /** What the subtitle says the numbers below cover, per dashboard period. */
 const SUBTITLE_FALLBACK: Record<string, string> = {
@@ -36,9 +37,8 @@ function resolveGreetingKey(): GreetingKey {
 }
 
 /**
- * Personalized greeting + quick links shown at the top of the admin dashboard.
- * Kept in its own module so the loading skeleton can reuse it without pulling
- * in the chart-heavy dashboard content bundle.
+ * Centered Personalized Greeting + Quick Links (Storify 1.0.3).
+ * Uses the site-wide stylish gradient heading (ElectronicsSectionHeading) and centers all text cleanly.
  */
 export function DashboardHeader({
   userName,
@@ -82,28 +82,30 @@ export function DashboardHeader({
     return () => clearInterval(interval);
   }, []);
 
-  const displayName =
-    userName?.trim() || t("common.guest");
+  const displayName = userName?.trim() || t("common.guest");
+  const greetingText = t(`admin.dashboardPage.${greetingKey}`, {
+    name: displayName,
+    defaultMessage:
+      greetingKey === "goodMorning"
+        ? `Good morning, ${displayName}.`
+        : greetingKey === "goodAfternoon"
+          ? `Good afternoon, ${displayName}.`
+          : `Good evening, ${displayName}.`,
+  });
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight text-foreground sm:text-2xl">
-          {t(`admin.dashboardPage.${greetingKey}`, {
-            name: displayName,
-            defaultMessage:
-              greetingKey === "goodMorning"
-                ? `Good morning, ${displayName}.`
-                : greetingKey === "goodAfternoon"
-                  ? `Good afternoon, ${displayName}.`
-                  : `Good evening, ${displayName}.`,
-          })}
-        </h1>
-        <p className="text-sm text-muted-foreground">
+    <div className="flex flex-col items-center gap-3 text-center">
+      <div className="flex flex-col items-center text-center">
+        <ElectronicsSectionHeading
+          title={greetingText}
+          as="h1"
+          className="text-center"
+        />
+        <p className="mt-1 text-center text-sm text-muted-foreground">
           {subtitle}
         </p>
       </div>
-      <div className="flex w-full flex-wrap items-stretch gap-2 sm:w-auto sm:flex-nowrap">
+      <div className="flex w-full flex-wrap items-center justify-center gap-2 sm:w-auto sm:flex-nowrap">
         {filter ? <div className="w-full sm:w-auto">{filter}</div> : null}
         <Link
           href="/admin/analytics"

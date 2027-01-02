@@ -1,6 +1,7 @@
 import Link from "@/components/language/link";
 import { ShieldCheck, Store } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { CheckoutLiquidEtherBackground } from "@/components/checkout/checkout-liquid-ether-background";
 import { CheckoutFooterTrustBar } from "@/components/checkout/checkout-footer-trust-bar";
 import {

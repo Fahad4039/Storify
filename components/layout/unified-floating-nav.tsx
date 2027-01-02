@@ -37,6 +37,7 @@ import { useCart } from "@/hooks/use-cart";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { useLiveResource } from "@/hooks/use-live-resource";
 import { useHydrated } from "@/hooks/use-client-value";
+import { useAppSettings } from "@/providers/app-settings-provider";
 import { signOutAndReload } from "@/lib/auth/auth-client";
 import { getRoleDashboardPath } from "@/lib/access/role-dashboard";
 import { isProductDetailPath } from "@/hooks/use-scroll-reveal";
@@ -52,7 +53,9 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { SearchModal } from "@/components/admin/search-modal";
 import { NotificationDrawer } from "@/components/admin/notification-drawer";
 import { PreferencesDrawer } from "@/components/layout/preferences-drawer";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { USER_ROLES } from "@/config/app.config";
+import { DEFAULT_STORE_NAME } from "@/config/branding.config";
 import { type Locale } from "@/config/i18n.config";
 import { cn } from "@/lib/utils";
 
@@ -102,12 +105,18 @@ function useScrollRotateAvatarRef() {
   return avatarRef;
 }
 
-const FLOATING_PILL_STYLE: React.CSSProperties = {
-  background:
-    "linear-gradient(145deg, rgb(var(--glass-surface-rgb, 255 255 255) / 56%), rgb(var(--glass-surface-rgb, 255 255 255) / 42%))",
-  WebkitBackdropFilter: "blur(48px) saturate(210%)",
-  backdropFilter: "blur(48px) saturate(210%)",
-};
+/**
+ * Realistic bottom fade/glow cover behind the floating pill:
+ * White fade-out in Light mode, Black fade-out in Dark mode (no harsh line under the pill).
+ */
+function BottomFadeGlowBackdrop() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-28 bg-gradient-to-t from-white via-white/85 to-transparent dark:from-black dark:via-black/85 dark:to-transparent print:hidden"
+    />
+  );
+}
 
 /* ============================================================================
  * 1. STOREFRONT / USER FLOATING PILL NAV (All-in-One)
@@ -123,10 +132,16 @@ export function StoreFloatingNav({ locale }: StoreFloatingNavProps) {
   const router = useRouter();
   const mounted = useHydrated();
   const { isAuthenticated, isLoading: sessionLoading, user } = useAuth();
+  const { storeName } = useAppSettings();
   const { totalItems: cartCount } = useCart();
   const { items: wishlistItems, fetchWishlist, isSynced } = useWishlist();
   const [menuOpen, setMenuOpen] = useState(false);
   const avatarRotateRef = useScrollRotateAvatarRef();
+
+  const resolvedStoreName =
+    typeof storeName === "string" && storeName.trim()
+      ? storeName.trim()
+      : DEFAULT_STORE_NAME;
 
   const isLoading = sessionLoading || !mounted;
   const dashboardHref = getRoleDashboardPath(locale, user?.role);
@@ -247,24 +262,28 @@ export function StoreFloatingNav({ locale }: StoreFloatingNavProps) {
 
   const initials = getInitials(user?.name, user?.email);
 
+  const isActiveHref = (href: string) => {
+    const localized = href === "/" ? `/${locale}` : `/${locale}${href}`;
+    return pathname === localized || (href !== "/" && pathname?.startsWith(`${localized}/`));
+  };
+
   return (
     <>
+      <BottomFadeGlowBackdrop />
+
       <nav
         aria-label="Unified navigation"
         data-storify-floating-nav="store"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] z-50 flex justify-center px-3 print:hidden"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(0.9rem+env(safe-area-inset-bottom,0px))] z-50 flex items-center justify-center px-3 print:hidden"
       >
-        <div
-          style={FLOATING_PILL_STYLE}
-          className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-border/50 px-3.5 py-1.5 shadow-[0_12px_36px_-10px_rgba(0,0,0,0.28)] dark:border-white/15 dark:shadow-[0_14px_38px_-10px_rgba(0,0,0,0.72)]"
-        >
+        <div className="pointer-events-auto inline-flex items-center justify-center gap-2.5 rounded-full border-0 bg-background/95 px-3.5 py-1.5 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.22)] ring-1 ring-border/40 dark:bg-neutral-950/95 dark:shadow-[0_12px_34px_-8px_rgba(0,0,0,0.8)] dark:ring-white/15">
           {/* Left: Three-bar icon + MENU text */}
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label="Open Menu"
             aria-expanded={menuOpen}
-            className="inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs font-extrabold tracking-wider text-foreground transition-transform active:scale-95"
+            className="inline-flex items-center justify-center gap-2 rounded-full px-2 py-1 text-xs font-extrabold tracking-wider text-foreground transition-transform active:scale-95"
           >
             <Menu className="h-4.5 w-4.5 shrink-0" aria-hidden />
             <span>MENU</span>
@@ -286,7 +305,7 @@ export function StoreFloatingNav({ locale }: StoreFloatingNavProps) {
             <div
               ref={avatarRotateRef}
               style={{ willChange: "transform" }}
-              className="h-9 w-9 rounded-full"
+              className="flex h-9 w-9 items-center justify-center rounded-full"
             >
               <Avatar className="h-9 w-9 ring-2 ring-foreground/15">
                 {user?.image ? (
@@ -308,60 +327,90 @@ export function StoreFloatingNav({ locale }: StoreFloatingNavProps) {
         </div>
       </nav>
 
-      {/* Bottom Sheet Popup for User Menu */}
+      {/* Admin-Panel-Style Vertical One-by-One User Menu Popup */}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent
           side="bottom"
-          className="mx-auto max-h-[85dvh] w-full max-w-xl overflow-hidden rounded-t-3xl border-t border-border/60 bg-background/95 p-0 backdrop-blur-2xl"
+          className="mx-auto max-h-[86dvh] w-full max-w-md overflow-hidden rounded-t-3xl border-0 bg-background p-0 shadow-2xl"
         >
-          <div className="flex max-h-[85dvh] flex-col">
-            <SheetHeader className="border-b border-border/50 px-5 pb-3.5 pt-4 text-left">
-              <div className="flex items-center justify-between gap-3 pr-8">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar className="h-10 w-10 ring-1 ring-border">
-                    {user?.image ? (
-                      <AvatarImage
-                        src={user.image}
-                        alt={user?.name || "User"}
-                        className="object-cover"
-                      />
-                    ) : null}
-                    <AvatarFallback className="bg-foreground text-xs font-bold text-background">
-                      {isAuthenticated ? initials : <User className="h-4 w-4" />}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <SheetTitle className="truncate text-base font-bold">
-                      {isAuthenticated ? user?.name || "My Account" : "Menu"}
-                    </SheetTitle>
-                    <SheetDescription className="truncate text-xs text-muted-foreground">
-                      {isAuthenticated
-                        ? user?.email
-                        : "Sign in to manage orders, wishlist & credits"}
-                    </SheetDescription>
-                  </div>
-                </div>
-              </div>
+          <div className="flex max-h-[86dvh] flex-col">
+            {/* Centered Website Name Header inside Popup (exact Admin sidebar style) */}
+            <SheetHeader className="border-b-0 px-5 pb-2 pt-5 text-center">
+              <SheetTitle className="flex justify-center text-center">
+                <ElectronicsSectionHeading
+                  title={resolvedStoreName}
+                  as="span"
+                  className="text-center text-xl sm:text-2xl"
+                />
+              </SheetTitle>
+              <SheetDescription className="text-center text-xs text-muted-foreground">
+                {isAuthenticated
+                  ? user?.name || user?.email
+                  : "Browse store or sign in to your account"}
+              </SheetDescription>
             </SheetHeader>
 
-            <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4">
-              {/* Quick Storefront Navigation */}
+            {/* One-by-one vertical sidebar list (matches Admin DashboardSidebar) */}
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-6 pt-2">
+              {/* Admin/Seller/Staff quick jump if signed in with dashboard role */}
+              {dashboardHref ? (
+                <div className="px-1">
+                  <Link
+                    href={dashboardHref}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center justify-center gap-2.5 rounded-xl bg-foreground px-4 py-2.5 text-sm font-bold text-background transition-opacity hover:opacity-90"
+                  >
+                    <LayoutDashboard className="h-4 w-4" />
+                    <span>Open Dashboard</span>
+                  </Link>
+                </div>
+              ) : null}
+
+              {/* Auth buttons when guest */}
+              {!isAuthenticated ? (
+                <div className="grid grid-cols-2 gap-2 px-1">
+                  <button
+                    type="button"
+                    onClick={() => openAuthSheet("signin")}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-xs font-semibold text-background transition-opacity hover:opacity-90"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Log in</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAuthSheet("signup")}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    <span>Create account</span>
+                  </button>
+                </div>
+              ) : null}
+
+              {/* Group 1: Explore (one by one vertical list) */}
               <div>
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">
                   Explore
                 </p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="flex flex-col gap-0.5">
                   {exploreLinks.map((item) => {
                     const Icon = item.icon;
+                    const active = isActiveHref(item.href);
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-foreground/[0.02] px-3 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.06]"
+                        className={cn(
+                          "flex h-9 w-full items-center justify-between rounded-lg px-3 text-[13px] font-semibold transition-colors",
+                          active
+                            ? "bg-foreground/10 text-foreground"
+                            : "text-foreground/75 hover:bg-muted/60 hover:text-foreground",
+                        )}
                       >
-                        <span className="flex items-center gap-2 truncate">
-                          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="flex items-center gap-3 truncate">
+                          <Icon className="h-4 w-4 shrink-0" />
                           <span className="truncate">{item.label}</span>
                         </span>
                         {item.badge ? (
@@ -375,61 +424,31 @@ export function StoreFloatingNav({ locale }: StoreFloatingNavProps) {
                 </div>
               </div>
 
-              {/* Admin/Seller/Staff quick jump if signed in with dashboard role */}
-              {dashboardHref ? (
-                <Link
-                  href={dashboardHref}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center justify-between rounded-xl bg-foreground px-4 py-3 text-sm font-bold text-background transition-opacity hover:opacity-90"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <LayoutDashboard className="h-4 w-4" />
-                    <span>Open Dashboard</span>
-                  </span>
-                </Link>
-              ) : null}
-
-              {/* Auth buttons when guest */}
-              {!isAuthenticated ? (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => openAuthSheet("signin")}
-                    className="flex items-center justify-center gap-2 rounded-xl bg-foreground px-4 py-3 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Log in</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openAuthSheet("signup")}
-                    className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-                  >
-                    <UserPlus className="h-4 w-4" />
-                    <span>Create account</span>
-                  </button>
-                </div>
-              ) : null}
-
-              {/* Account Links */}
+              {/* Group 2: Account (one by one vertical list) */}
               {isAuthenticated && !dashboardHref ? (
                 <>
                   <div>
-                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">
                       Account
                     </p>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="flex flex-col gap-0.5">
                       {accountLinks.map((item) => {
                         const Icon = item.icon;
+                        const active = isActiveHref(item.href);
                         return (
                           <Link
                             key={item.href}
                             href={item.href}
                             onClick={() => setMenuOpen(false)}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-foreground/[0.02] px-3 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.06]"
+                            className={cn(
+                              "flex h-9 w-full items-center justify-between rounded-lg px-3 text-[13px] font-semibold transition-colors",
+                              active
+                                ? "bg-foreground/10 text-foreground"
+                                : "text-foreground/75 hover:bg-muted/60 hover:text-foreground",
+                            )}
                           >
-                            <span className="flex items-center gap-2 truncate">
-                              <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <span className="flex items-center gap-3 truncate">
+                              <Icon className="h-4 w-4 shrink-0" />
                               <span className="truncate">{item.label}</span>
                             </span>
                             {item.badge ? (
@@ -443,22 +462,28 @@ export function StoreFloatingNav({ locale }: StoreFloatingNavProps) {
                     </div>
                   </div>
 
-                  {/* Settings Links */}
+                  {/* Group 3: Settings (one by one vertical list) */}
                   <div>
-                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">
                       Settings
                     </p>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="flex flex-col gap-0.5">
                       {settingsLinks.map((item) => {
                         const Icon = item.icon;
+                        const active = isActiveHref(item.href);
                         return (
                           <Link
                             key={item.href}
                             href={item.href}
                             onClick={() => setMenuOpen(false)}
-                            className="flex items-center gap-2 rounded-xl border border-border/60 bg-foreground/[0.02] px-3 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.06]"
+                            className={cn(
+                              "flex h-9 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-semibold transition-colors",
+                              active
+                                ? "bg-foreground/10 text-foreground"
+                                : "text-foreground/75 hover:bg-muted/60 hover:text-foreground",
+                            )}
                           >
-                            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <Icon className="h-4 w-4 shrink-0" />
                             <span className="truncate">{item.label}</span>
                           </Link>
                         );
@@ -470,14 +495,14 @@ export function StoreFloatingNav({ locale }: StoreFloatingNavProps) {
 
               {/* Sign Out */}
               {isAuthenticated ? (
-                <div className="border-t border-border/50 pt-3">
+                <div className="pt-2">
                   <button
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
                       void signOutAndReload(locale);
                     }}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/15"
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-destructive/10 px-4 text-xs font-bold text-destructive transition-colors hover:bg-destructive/15"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>{t("auth.signOut")}</span>
@@ -545,24 +570,21 @@ export function DashboardFloatingNav({
 
   return (
     <>
-      {/* Hidden PreferencesDrawer listener so sidebar preferences action continues to work */}
       <PreferencesDrawer locale={locale} showTrigger={false} />
+      <BottomFadeGlowBackdrop />
 
       <nav
         aria-label="Dashboard floating navigation"
         data-storify-floating-nav={mode}
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] z-50 flex justify-center px-3 print:hidden"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(0.9rem+env(safe-area-inset-bottom,0px))] z-50 flex items-center justify-center px-3 print:hidden"
       >
-        <div
-          style={FLOATING_PILL_STYLE}
-          className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 shadow-[0_12px_36px_-10px_rgba(0,0,0,0.28)] dark:border-white/15 dark:shadow-[0_14px_38px_-10px_rgba(0,0,0,0.72)] sm:gap-2"
-        >
+        <div className="pointer-events-auto inline-flex max-w-full items-center justify-center gap-1.5 rounded-full border-0 bg-background/95 px-3 py-1.5 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.22)] ring-1 ring-border/40 dark:bg-neutral-950/95 dark:shadow-[0_12px_34px_-8px_rgba(0,0,0,0.8)] dark:ring-white/15 sm:gap-2">
           {/* Left: Three-bar icon + MENU text -> toggles existing Admin/Seller/Staff Sidebar Popup */}
           <button
             type="button"
             onClick={() => toggleSidebar()}
             aria-label="Open Dashboard Menu"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs font-extrabold tracking-wider text-foreground transition-transform active:scale-95"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-2 py-1 text-xs font-extrabold tracking-wider text-foreground transition-transform active:scale-95"
           >
             <Menu className="h-4.5 w-4.5 shrink-0" aria-hidden />
             <span>MENU</span>
@@ -627,7 +649,7 @@ export function DashboardFloatingNav({
             <div
               ref={avatarRotateRef}
               style={{ willChange: "transform" }}
-              className="h-9 w-9 rounded-full"
+              className="flex h-9 w-9 items-center justify-center rounded-full"
             >
               <Avatar className="h-9 w-9 ring-2 ring-foreground/15">
                 {user.image ? (

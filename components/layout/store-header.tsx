@@ -130,6 +130,7 @@ import {
   useScrollReveal,
 } from "@/hooks/use-scroll-reveal";
 import { MobileHeaderBreadcrumb } from "@/components/layout/mobile-header-breadcrumb";
+import { ElectronicsSectionHeading } from "@/components/store/sections/themes/electronics-section-heading";
 import { MobileHeaderActionOrb } from "@/components/layout/mobile-header-action-orb";
 import { NotificationsPopupSheet, WishlistPopupSheet } from "@/components/layout/header-quick-hub-sheet";
 import {
@@ -2704,605 +2705,61 @@ function StoreHeaderBar({
         } as CSSProperties}
       >
         <header
-          className={cn(
-            "relative w-full [&_button]:cursor-pointer",
-            // The fade back to the configured bar as the hero passes.
-            overlapLayout && "transition-colors duration-300",
-            overlapping && "max-lg:[box-shadow:var(--header-bar-shadow,none)]",
-            // Floating is desktop-only: below lg the bar keeps its own paint.
-            overlapping
-              ? headerTransparent
-                ? "max-lg:border-0 max-lg:bg-background/70 max-lg:backdrop-blur-md max-lg:supports-[backdrop-filter]:bg-background/60 lg:bg-transparent"
-                : rowsPaintThemselves
-                  ? "bg-transparent"
-                  : "bg-background lg:bg-transparent"
-              : headerTransparent
-                ? "border-0 bg-background/70 backdrop-blur-md supports-[backdrop-filter]:bg-background/60"
-                : rowsPaintThemselves
-                  ? "bg-transparent"
-                  : "bg-background",
-            // Placed LAST so tailwind-merge strips every desktop border/bg/shadow
-            // on mobile when glass-pill floating capsule mode is active (zero ghost lines!).
-            mobileStyle === "glass-pill" &&
-              "max-lg:!border-0 max-lg:!bg-transparent max-lg:!shadow-none max-lg:!backdrop-blur-none max-lg:!transition-none",
-          )}
-          style={{
-            ...headerThemeStyle,
-            // Only the solid bar casts it: glass shows the page through, and
-            // self-painting rows carry their own. A floating bar casts none —
-            // on desktop, the only size that floats.
-            ...(!headerTransparent && !rowsPaintThemselves && barShadow
-              ? overlapping
-                ? { "--header-bar-shadow": barShadow }
-                : { boxShadow: barShadow }
-              : {}),
-          } as CSSProperties}
+          className="relative w-full border-0 bg-transparent shadow-none backdrop-blur-none [&_button]:cursor-pointer"
         >
-          {/* A soft fade from the top edge, in the hero tone's own shadow —
-              black over a dark hero, white over a light one — reaching past
-              the bar's foot so the ink reads over a busy picture. Behind the
-              rows, in front of the hero; gone as the bar returns to its
-              colours. */}
-          {overlapLayout && overlapScrim > 0 ? (
-            <div
-              aria-hidden
-              className="pointer-events-none max-lg:hidden absolute inset-x-0 top-0 -z-10 h-[160%] transition-opacity duration-300"
-              style={{
-                opacity: overlapping ? 1 : 0,
-                background: `linear-gradient(to bottom, ${
-                  overlapTone === "dark" ? "rgba(0,0,0," : "rgba(255,255,255,"
-                }${overlapScrim / 100}), transparent)`,
-              }}
-            />
-          ) : null}
-          {/* From lg up: the layout tree, row by row. A row's paint spans
-              the full width — a coloured nav strip runs edge to edge — while
-              its columns sit inside the container. */}
-          <div
-            className="hidden lg:block"
-            style={
-              overlapping
-                ? ({
-                    // Ink only: the popover variables stay as configured, or
-                    // every dropdown opened from the floating bar would come
-                    // up transparent too.
-                    "--background": "transparent",
-                    "--foreground": overlapInk,
-                    "--muted-foreground": overlapInk,
-                    // `color` itself, not only the token: globals.css applies
-                    // text-foreground at BODY, so an item that does not use
-                    // the utility inherits the page's ink and would stay dark
-                    // on a dark hero however the variable is set here.
-                    color: overlapInk,
-                  } as CSSProperties)
-                : undefined
-            }
-          >
-            {paintedTree.rows.map((row, index) => {
-              const columns = visibleColumns(row);
-              // Leading hiding rows are slid off by the wrapper's `top`;
-              // only a hiding row below a fixed one has to fold.
-              const folds = row.hideOnScroll && index >= leadingHidingRows;
-              const folded =
-                folds && (rowReturnsOnScrollUp(row, index) ? scrolled : pastTop);
-              // While floating, the surface behind every row is the hero,
-              // not the row's own paint — so the logo picks its artwork from
-              // the tone the merchant named for it.
-              const rowTone = overlapping
-                ? overlapTone
-                : surfaceTone(row.background);
-              return (
-                // A folding row folds through a 1fr → 0fr grid track, which
-                // animates its height without knowing what that height is.
-                <div
-                  key={row.id}
-                  data-header-row
-                  className={cn(
-                    // The row holding an open search dropdown sits above the
-                    // rows after it; otherwise a row that forms its own
-                    // stacking context (blur, a fold) keeps the panel under
-                    // the next row's links.
-                    "has-data-search-suggestions:relative has-data-search-suggestions:z-60",
-                    folds &&
-                      "grid transition-[grid-template-rows,opacity] duration-[220ms] ease-out motion-reduce:transition-none",
-                    folded && "opacity-0",
-                  )}
-                  style={
-                    folds
-                      ? {
-                          gridTemplateRows: folded ? "0fr" : "1fr",
-                          // The row is about to animate its own height; say
-                          // so, so the first frame is not the expensive one.
-                          willChange: "grid-template-rows, opacity",
-                          // The copy fades out ahead of the collapse and in
-                          // behind it, so text never squashes as it goes.
-                          transitionDelay: folded ? "0ms, 0ms" : "60ms, 60ms",
-                        }
-                      : undefined
-                  }
-                  aria-hidden={folded || undefined}
-                >
-                <div
-                  className={cn(folds && "min-h-0 overflow-hidden")}
-                  style={{
-                    // A floating row paints nothing: its own background, its
-                    // ink and its rule would all draw a bar across the hero.
-                    ...(overlapping
-                      ? {}
-                      : {
-                          ...backgroundCss(row.background),
-                          ...rowSurfaceCss(row),
-                          ...rowBlurCss(row),
-                          borderBottom: "none",
-                        }),
-                  }}
-                >
-                  <div className={headerContainerClass} style={headerContainerStyle}>
-                    <div
-                      className={cn(
-                        brandScaleOf(row) < 1 &&
-                          "transition-[min-height] duration-200 ease-out",
-                      )}
-                      style={{
-                        ...rowGridStyle(row),
-                        // The row compacts with its logo: the same ratio
-                        // on its minimum height, animated alongside.
-                        ...(scrolled && row.height && brandScaleOf(row) < 1
-                          ? { minHeight: Math.round(row.height * brandScaleOf(row)) }
-                          : {}),
-                      }}
-                    >
-                      {columns.map((column) => (
-                        <div key={column.id} style={columnStyle(column, row)}>
-                          {column.items.map((item) => (
-                            <Fragment key={item.id}>
-                              {renderItem(item, rowTone)}
-                            </Fragment>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Below lg: Floating Glass Capsule Header (same smooth feel, size & opacity as Bottom Bar).
-              - Pushed down cleanly from browser URL bar (pt-2.5)
-              - Home: Real Logo + Animated Gradient Store Name + Customizable Actions (Theme, Bell, Menu)
-              - Sub-pages: Pinned Real Logo | Clickable Back + Auto-Scrolling Breadcrumb
-              - Product pages: Share button appears ONLY on product pages alongside Theme toggle */}
-          <motion.div
-            initial={false}
-            animate={
-              mobileHeaderVisible
-                ? {
-                    opacity: 1,
-                    y: 0,
-                  }
-                : mobileReducedMotion
-                  ? { opacity: 0 }
-                  : { opacity: 0, y: -32 }
-            }
-            transition={{
-              duration: mobileHeaderVisible ? 0.42 : 0.3,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className={cn(
-              headerContainerClass,
-              "lg:hidden",
-              !mobileHeaderVisible && "pointer-events-none",
-            )}
-            style={headerContainerStyle}
-          >
-            {mobileStyle === "glass-pill" ? (
-              <div className="space-y-1.5 pb-1.5 pt-2.5">
-                {/* 3-Box Floating Glass Mobile Header (v3.2.6 — Zero legacy flash, adaptive ambient glow, product logo cycling) */}
-                <div className="mx-auto flex w-full items-center gap-2">
-                  {/* BOX 1 (Left Circle): App Icon on Home/Subpages | App Icon + Store Logo cycling on Product Pages */}
-                  {mobileShowLogo ? (
-                    <MobileHeaderLogoOrb
-                      locale={locale}
-                      brandName={brandName}
-                      mainLogoUrl={currentLogoUrl || faviconUrl}
-                      mainLogoAlt={headerLogoAlt || storeName || "Logo"}
-                      websiteIconUrl={faviconUrl}
-                      vendorName={productHeaderContext?.vendorName}
-                      vendorSlug={productHeaderContext?.vendorSlug}
-                      vendorLogoUrl={productHeaderContext?.vendorLogo}
-                      enableVendorCycle={isProductPage && mobileProductContextHeader}
-                      cycleIntervalMs={10_000}
-                      sizeClass={mobileBoxCircleSize}
-                      surfaceStyle={mobileCapsuleBgStyle}
-                      surfaceClassName={mobileGlassSurfaceClass}
-                      glassy={mobileGlassy}
-                      bgOpacity={mobileBgOpacity}
-                    />
-                  ) : null}
-
-                  {/* BOX 2 (Middle Wide Rounded Pill):
-                      Search Popup Input | Open Sheet Title | Product Category+Brand Logo Cycle | Clean Page Name | Home Store Name */}
-                  <div
-                    style={mobileCapsuleBgStyle}
-                    className={cn(
-                      "relative isolate flex min-w-0 flex-1 items-center rounded-full text-foreground",
-                      mobileBoxMiddleHeight,
-                      mobileGlassSurfaceClass,
-                      (mobileGlassy || mobileBgOpacity < 100) && "backdrop-blur-2xl backdrop-saturate-150",
-                    )}
-                  >
-                    {!mounted && !brandName ? (
-                      <div className="flex w-full items-center justify-center">
-                        <Skeleton className="h-4 w-28 rounded-full" />
-                      </div>
-                    ) : mobileSearchOpen ? (
-                      <MobileHeaderSearchInput
-                        locale={locale}
-                        placeholders={mobileSearchPlaceholders}
-                        query={mobileSearchQuery}
-                        onQueryChange={setMobileSearchQuery}
-                        onClose={() => setMobileSearchOpen(false)}
-                        onSubmitQuery={(trimmed) => {
-                          setMobileSearchOpen(false);
-                          router.push(
-                            `/${locale}/products?search=${encodeURIComponent(trimmed)}`,
-                          );
-                        }}
-                      />
-                    ) : activePopupTitle ? (
-                      <div className="flex min-w-0 flex-1 items-center justify-center">
-                        <span
-                          className={cn(
-                            "truncate text-[15px] font-extrabold tracking-tight leading-none",
-                            mobileAnimateBrandName
-                              ? "storify-brand-gradient-text"
-                              : "text-foreground",
-                          )}
-                        >
-                          {activePopupTitle}
-                        </span>
-                      </div>
-                    ) : !isHome && mobileShowBreadcrumbInHeader ? (
-                      <MobileHeaderBreadcrumb
-                        items={resolvedBreadcrumbs}
-                        isProductPage={isProductPage}
-                        productContext={productHeaderContext}
-                        enableProductContext={mobileProductContextHeader}
-                        websiteLogoUrl={currentLogoUrl}
-                        websiteLogoAlt={headerLogoAlt || brandName}
-                        headerVisible={mobileHeaderVisible}
-                        cycleIntervalMs={10_000}
-                      />
-                    ) : (
-                      <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2">
-                        {currentLogoUrl ? (
-                          <Link
-                            href={`/${locale}`}
-                            aria-label={headerLogoAlt || brandName}
-                            className="flex min-w-0 items-center justify-center"
-                          >
-                            <AppImage
-                              src={currentLogoUrl}
-                              alt={headerLogoAlt || brandName}
-                              width={140}
-                              height={32}
-                              className="h-7 w-auto max-w-[132px] object-contain"
-
-                        priority
-                        loading="eager"
-                        fetchPriority="high"
-                      />
-                          </Link>
-                        ) : mobileShowBrandName ? (
-                          <Link
-                            href={`/${locale}`}
-                            className="min-w-0 truncate text-[15px] font-extrabold tracking-tight leading-none"
-                          >
-                            <span
-                              className={cn(
-                                "truncate",
-                                mobileAnimateBrandName
-                                  ? "storify-brand-gradient-text"
-                                  : "text-foreground",
-                              )}
-                            >
-                              {brandName}
-                            </span>
-                          </Link>
-                        ) : null}
-
-                        {showSearch && showMobileSearch ? (
-                          <MobileHeaderSearchPill
-                            placeholders={mobileSearchPlaceholders}
-                            onOpenSearch={() => setMobileSearchOpen(true)}
-                          />
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* BOX 3 (Right Circle): Animated one-by-one cycling action button */}
-                  <MobileHeaderActionOrb
-                    actions={mobileActions}
-                    isDark={isDark}
-                    isProductPage={isProductPage}
-                    isVendorPage={/^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:vendors|store)\/[^/]+/i.test(pathname)}
-                    headerVisible={mobileHeaderVisible}
-                    showShareButton={
-                      mobileShowShareButton ||
-                      pathname === "/" ||
-                      pathname === `/${locale}` ||
-                      pathname === `/${locale}/` ||
-                      /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:vendors|store)\/[^/]+/i.test(pathname)
-                    }
-                    size={mobileSize}
-                    glassy={mobileGlassy}
-                    bgOpacity={mobileBgOpacity}
-                    cycleIntervalMs={10_000}
-                    surfaceStyle={mobileCapsuleBgStyle}
-                    surfaceClassName={mobileGlassSurfaceClass}
-                    onToggleTheme={handleThemeToggle}
-                    onOpenCart={() => setIsCartOpen(true)}
-                    onOpenMenu={() => setIsOpen(true)}
-                    onOpenSearch={() => setMobileSearchOpen((prev) => !prev)}
-                    onOpenNotifications={() => {
-                      setWishlistPopupOpen(false);
-                      setNotificationsPopupOpen(true);
-                    }}
-                    onOpenWishlist={() => {
-                      setNotificationsPopupOpen(false);
-                      setWishlistPopupOpen(true);
-                    }}
-                    websiteLogoUrl={faviconUrl || currentLogoUrl}
-                    websiteLogoAlt={headerLogoAlt || brandName}
-                    onShare={handleMobileShare}
-                    onNavigate={(dest) => {
-                      if (/^https?:\/\//i.test(dest)) {
-                        window.location.assign(dest);
-                      } else {
-                        router.push(dest);
-                      }
-                    }}
-                    locale={locale}
-                  />
-                </div>
-
-                {/* Separate Real-time Notifications Popup */}
-                <NotificationsPopupSheet
-                  open={notificationsPopupOpen}
-                  onOpenChange={setNotificationsPopupOpen}
-                  locale={locale}
+          <div className="mx-auto flex w-full max-w-[540px] items-center justify-center px-4 pb-3 pt-4 sm:pb-4 sm:pt-5">
+            {isProductPage && mobileProductContextHeader ? (
+              <div className="flex min-w-0 w-full items-center justify-center">
+                <MobileHeaderBreadcrumb
+                  items={resolvedBreadcrumbs}
+                  isProductPage={isProductPage}
+                  productContext={productHeaderContext}
+                  enableProductContext={mobileProductContextHeader}
+                  websiteLogoUrl={currentLogoUrl}
+                  websiteLogoAlt={headerLogoAlt || brandName}
+                  headerVisible={mobileHeaderVisible}
+                  cycleIntervalMs={10_000}
                 />
-
-                {/* Separate Real-time Wishlist Popup */}
-                <WishlistPopupSheet
-                  open={wishlistPopupOpen}
-                  onOpenChange={setWishlistPopupOpen}
-                  locale={locale}
-                />
-
-                {/* Centered Header Search Popup (opens directly under Box 2 instead of navigating to /products) */}
-                <MobileHeaderSearchPopup
-                  open={mobileSearchOpen}
-                  locale={locale}
-                  query={mobileSearchQuery}
-                  surfaceStyle={mobileCapsuleBgStyle}
-                  surfaceClassName={mobileGlassSurfaceClass}
-                  glassy={mobileGlassy}
-                  bgOpacity={mobileBgOpacity}
-                  onClose={() => setMobileSearchOpen(false)}
-                  onSelectQuery={() => setMobileSearchOpen(false)}
-                />
-
-                {/* Optional Compact Location Sub-Row (only if enabled in Admin) */}
-                {!isProductPage && mobileShowLocation ? (
-                  <div className="flex items-center">
-                    <div
-                      style={mobileCapsuleBgStyle}
-                      className={cn(
-                        "inline-flex max-w-full items-center rounded-full border border-border/60 px-2.5 py-1 shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-colors",
-                        (mobileGlassy || mobileBgOpacity < 100) && "backdrop-blur-xl",
-                      )}
-                    >
-                      <LocationPickerLazy
-                        appearance="header"
-                        caption={null}
-                        iconSize={12}
-                        className="min-w-0 max-w-[240px] whitespace-nowrap text-[11px] font-medium leading-none"
-                      />
-                    </div>
-                  </div>
-                ) : null}
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-4 py-3">
-                <Link
-                  href={`/${locale}`}
-                  className="flex min-w-0 shrink-0 items-center gap-2"
-                >
-                  {mobileShowLogo && currentLogoUrl ? (
-                    <span
-                      className="relative block h-8 overflow-hidden"
-                      style={{ width: "calc(var(--layout-mobile) * var(--chrome-logo-mobile) + var(--layout-tablet) * var(--chrome-logo-tablet))" }}
-                    >
-                      <AppImage
-                        src={currentLogoUrl}
-                        alt={headerLogoAlt || storeName || "Logo"}
-                        className="h-8 w-full object-contain object-left"
-                        width={144}
-                        height={32}
-                        priority
-
-                        loading="eager"
-                        fetchPriority="high"
-                      />
-                    </span>
-                  ) : (
-                    <>
-                      {mobileShowLogo ? <Store className="h-6 w-6 text-store-link" /> : null}
-                      {mobileShowBrandName ? (
-                        <span
-                          className={cn(
-                            "truncate text-xl font-bold",
-                            mobileAnimateBrandName && "storify-brand-gradient-text",
-                          )}
-                        >
-                          {brandName}
-                        </span>
-                      ) : null}
-                    </>
-                  )}
-                </Link>
-                <div className="flex shrink-0 items-center gap-2.5 text-foreground/90">
-                  {mobileShowThemeToggle ? (
-                    <button
-                      type="button"
-                      onClick={handleThemeToggle}
-                      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-muted"
-                    >
-                      {isDark ? (
-                        <Sun className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Moon className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  ) : null}
-                  {isProductPage && mobileShowShareButton ? (
-                    <button
-                      type="button"
-                      onClick={handleMobileShare}
-                      aria-label="Share product"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-muted"
-                    >
-                      <Share2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  ) : null}
-                  {mobileShowCartButton ? cartButton(20) : null}
-                  {mobileShowMenuButton ? (
-                    <button
-                      type="button"
-                      onClick={() => setIsOpen(true)}
-                      aria-label={mobileMenuButtonLabel}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-muted"
-                    >
-                      <IconLibraryGlyph
-                        name={mobileMenuButtonIcon}
-                        className="h-4 w-4 shrink-0"
-                      />
-                      <span>{mobileMenuButtonLabel}</span>
-                    </button>
-                  ) : null}
-                </div>
-              </div>
+              <Link
+                href={`/${locale}`}
+                aria-label={headerLogoAlt || brandName}
+                className="inline-flex items-center justify-center text-center transition-opacity hover:opacity-85"
+              >
+                {currentLogoUrl ? (
+                  <AppImage
+                    src={currentLogoUrl}
+                    alt={headerLogoAlt || brandName}
+                    width={200}
+                    height={48}
+                    className="h-10 w-auto max-w-[200px] object-contain sm:h-11"
+                    priority
+                    loading="eager"
+                    fetchPriority="high"
+                  />
+                ) : (
+                  <ElectronicsSectionHeading
+                    title={brandName}
+                    as="span"
+                    className="text-center"
+                  />
+                )}
+              </Link>
             )}
+          </div>
 
-            {/* Classic-only search row */}
-            {mobileStyle === "classic" && showSearch && showMobileSearch && !isProductPage && (
-              <HeaderMobileSearch
-                placeholder={searchPlaceholder}
-                inputStyle={mobileSearchInputStyle}
-                iconStyle={
-                  activeHeaderColors
-                    ? { color: "var(--header-search-text)" }
-                    : undefined
-                }
-                showAiSearch={showAiSearch}
-              />
-            )}
-
-            {/* Classic-only secondary location strip */}
-            {mobileStyle === "classic" && mobileShowLocation && !isProductPage ? (
-              <div className="-mt-1 pb-2">
-                <LocationPickerLazy
-                  appearance="header"
-                  className="w-full rounded-lg bg-foreground/[0.04] px-3 py-1.5"
-                />
-              </div>
-            ) : null}
-          </motion.div>
-
-          {cartDrawerMounted ? (
-            <CartDrawer open={isCartOpen} onOpenChange={setIsCartOpen} />
-          ) : null}
-
-          {mobileMenuMounted ? (
-            <MobileMenuSheet
-              locale={locale}
-              isOpen={isOpen}
-              setIsOpen={setIsOpen}
-              closeMobileMenu={closeMobileMenu}
-              categories={categories}
-              collections={collections}
-              brandName={brandName}
-              brandLogoUrl={currentLogoUrl}
-              showMobileMarketSelectors={showMobileMarketSelectors}
-              showMobileThemeSelector={showMobileThemeSelector}
-              showMobileCollections={showMobileCollections}
-              showMobileAccountSummary={showMobileAccountSummary}
-              showMobileCategoryShortcuts={showMobileCategoryShortcuts}
-              showLanguageSelector={showLanguageSelector}
-              showCurrencySelector={showCurrencySelector}
-              showCollectionsMenu={showCollectionsMenu}
-              showUtilityMenu={showUtilityMenu}
-              showAccountMenu={showAccountMenu}
-              categoryMenuLabel={categoryMenuLabel}
-              collectionsMenuLabel={collectionsMenuLabel}
-              categoriesPageHref={categoriesPageHref}
-              getDashboardLink={getDashboardLink}
-              getSettingsLink={getSettingsLink}
-              getInboxLink={getInboxLink}
-              handleLogout={handleLogout}
-              handleMobileLanguageChange={handleMobileLanguageChange}
-              handleThemeChange={handleThemeChange}
-              menuItems={menuItems}
-              megaMenuRootItems={megaMenuRootItems}
-              hasCustomMegaMenu={hasCustomMegaMenu}
-              categoryMobileLimit={categoryMobileLimit}
-              collectionsLimit={collectionsLimit}
-              megaMenuRootLimit={MAX_MEGA_MENU_ROOT_ITEMS}
-            />
-          ) : null}
-
-          {sideDrawer ? (
-            <SideDrawer
-              open={sideDrawerOpen}
-              onOpenChange={setSideDrawerOpen}
-              side={sideDrawer.side}
-              primary={sideDrawer.primary}
-              secondary={sideDrawer.secondary}
-              label={sideDrawer.label}
-              onSearch={
-                showSearch && drawerSearchIcon
-                  ? () => openSearchDrawerFor(drawerSearchIcon)
-                  : undefined
-              }
-              onSearchSubmit={showSearch ? searchFor : undefined}
-              languages={languages.map(({ code, name }) => ({ code, name }))}
-              currentLanguage={locale || language.code}
-              onLanguageChange={(code) => {
-                const current = locale || language.code;
-                if (code !== current) {
-                  router.push(swapLocaleInPathname(pathname, current, code));
-                }
-              }}
-            />
-          ) : null}
-
-          {searchDrawer ? (
-            <HeaderSearchDrawer
-              open={searchDrawerOpen}
-              onOpenChange={setSearchDrawerOpen}
-              placeholder={searchPlaceholder}
-              trending={searchDrawer.trending}
-              collectionIds={searchDrawer.collections}
-              fieldStyle={searchDrawer.fieldStyle}
-              fieldRadius={searchDrawer.fieldRadius}
-              brand={{ logoUrl: currentLogoUrl, name: brandName }}
-            />
-          ) : null}
+          {/* Separate Real-time Notifications & Wishlist Popups (kept mounted cleanly) */}
+          <NotificationsPopupSheet
+            open={notificationsPopupOpen}
+            onOpenChange={setNotificationsPopupOpen}
+            locale={locale}
+          />
+          <WishlistPopupSheet
+            open={wishlistPopupOpen}
+            onOpenChange={setWishlistPopupOpen}
+            locale={locale}
+          />
         </header>
       </div>
       <StorifyShareSheet
