@@ -19,6 +19,7 @@ interface MobileHeaderBreadcrumbProps {
   enableProductContext?: boolean;
   websiteLogoUrl?: string;
   websiteLogoAlt?: string;
+  omitWebsiteLogo?: boolean;
   headerVisible?: boolean;
   cycleIntervalMs?: number;
   className?: string;
@@ -57,6 +58,7 @@ export function MobileHeaderBreadcrumb({
   enableProductContext = true,
   websiteLogoUrl,
   websiteLogoAlt = "Logo",
+  omitWebsiteLogo = false,
   headerVisible = true,
   cycleIntervalMs = 10_000,
   className,
@@ -71,7 +73,7 @@ export function MobileHeaderBreadcrumb({
   const didSwipe = useRef(false);
 
   const slides: HeaderCenterSlide[] = useMemo(() => {
-    const logoSlide: HeaderCenterSlide | null = websiteLogoUrl
+    const logoSlide: HeaderCenterSlide | null = !omitWebsiteLogo && websiteLogoUrl
       ? {
           key: "site-logo-first",
           label: websiteLogoAlt,
@@ -96,15 +98,20 @@ export function MobileHeaderBreadcrumb({
         });
       }
       if (productContext.brandName || productContext.brandLogo) {
-        list.push({
+        const brandSlide: HeaderCenterSlide = {
           key: `brand-${productContext.brandSlug || productContext.brandName || "logo"}`,
           label: productContext.brandName || "",
           href: productContext.brandSlug
             ? `/brands/${encodeURIComponent(productContext.brandSlug)}`
             : undefined,
           logoUrl: productContext.brandLogo || undefined,
-          logoOnly: Boolean(productContext.brandLogo),
-        });
+          logoOnly: omitWebsiteLogo ? false : Boolean(productContext.brandLogo),
+        };
+        if (omitWebsiteLogo) {
+          list.unshift(brandSlide);
+        } else {
+          list.push(brandSlide);
+        }
       }
       if (list.length > 0) return list;
     }
@@ -124,7 +131,7 @@ export function MobileHeaderBreadcrumb({
       logoOnly: false,
     }));
     return logoSlide ? [logoSlide, ...crumbSlides] : crumbSlides;
-  }, [enableProductContext, isProductPage, items, productContext, websiteLogoAlt, websiteLogoUrl]);
+  }, [enableProductContext, isProductPage, items, omitWebsiteLogo, productContext, websiteLogoAlt, websiteLogoUrl]);
 
   const slidesSignature = slides.map((s) => s.key).join("|");
 

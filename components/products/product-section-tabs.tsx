@@ -25,7 +25,6 @@ export function ProductSectionTabs({
   >(new Map());
 
   const sectionTabs: { id: SectionTabId; label: string }[] = [
-    { id: "overview", label: "Overview" },
     { id: "product-details", label: "Product Details" },
     { id: "description", label: "Description" },
     ...(sectionTargets.reviews
@@ -66,14 +65,12 @@ export function ProductSectionTabs({
       el.setAttribute("aria-hidden", "false");
     };
 
-    rememberAndMove(overviewEl, slotRefs.current["overview"]);
     rememberAndMove(detailsEl, slotRefs.current["product-details"]);
     rememberAndMove(inlineSpecEl, slotRefs.current["product-details"]);
     rememberAndMove(specSectionEl, slotRefs.current["product-details"]);
     rememberAndMove(descEl, slotRefs.current["description"]);
     rememberAndMove(revEl, slotRefs.current["reviews"]);
 
-    showEl(overviewEl);
     showEl(detailsEl);
     showEl(inlineSpecEl);
     showEl(specSectionEl);

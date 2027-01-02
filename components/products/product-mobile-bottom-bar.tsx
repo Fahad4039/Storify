@@ -79,7 +79,7 @@ type TransitionPhase = "idle" | "closing-cart" | "closing-buy";
  * - Background text feedback hint: while pressed/tilting/swiping, the "Swipe to Buy Now"
  *   text behind it plays a subtle hint animation (highlight sweep + rightward shift + chevron pulse).
  */
-function SwipeToBuyControl({
+export function SwipeToBuyControl({
   label,
   disabled,
   status,
@@ -401,7 +401,7 @@ function SwipeToBuyControl({
 /**
  * Boxless Rotating Info Line (9s cycle).
  */
-function RotatingInfoLine({
+export function RotatingInfoLine({
   amount,
   preorderPurchase,
   floating = false,
