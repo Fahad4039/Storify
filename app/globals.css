@@ -2735,13 +2735,10 @@ article {
   contain: layout style;
 }
 
-/* Storify 1.0.3: Clean transparent header (zero blur) + realistic bottom fade glow */
-[data-store-chrome="header"] header {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
+/* Storify Worthified AURA: Floating glass pill header */
+[data-store-chrome="header"] header[data-worthified-header="true"] {
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
 }
 
 

@@ -11,6 +11,7 @@ import {
   PurchaseVariantsRow,
 } from "./product-purchase-rows";
 import { ProductSectionTabs } from "./product-section-tabs";
+import { WorthifiedProductHero } from "./worthified-product-hero";
 import { ShareCopyLink } from "./share-copy-link";
 
 export { ProductPurchaseProvider } from "./product-purchase";
@@ -33,6 +34,7 @@ const ISLANDS = {
   chat: PurchaseChatButton,
   copyLink: ShareCopyLink,
   tabs: ProductSectionTabs,
+  worthifiedHero: WorthifiedProductHero,
 };
 
 type Islands = typeof ISLANDS;

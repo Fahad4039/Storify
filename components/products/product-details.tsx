@@ -665,154 +665,65 @@ export async function ProductDetails({
       >
         <div
           data-product-page="true"
-          className={cn(
-            "space-y-6 lg:space-y-14",
-            sty.contentMaxWidth > 0 && "mx-auto w-full",
-          )}
-          style={{
-            overflowX: "clip",
-            ...(sty.contentMaxWidth > 0 ? { maxWidth: sty.contentMaxWidth } : {}),
-          }}
+          className="mx-auto w-full max-w-[1380px] space-y-6 lg:space-y-10"
+          style={{ overflowX: "clip" }}
         >
-          <div
-            className={cn(
-              "grid grid-cols-1 gap-2",
-              // The split used to wait for xl (1280): a 13" laptop at default
-              // zoom never reached it, so 1024 rendered the phone layout — a
-              // 992px-wide gallery with the price a full screen below it.
-              // The gallery's share of the row is the merchant's; the buy box
-              // takes what is left.
-              !isFullWidthLayout &&
-                "lg:grid-cols-[minmax(0,var(--pdp-gallery-w,50%))_minmax(0,1fr)] lg:gap-10 xl:gap-12",
-            )}
-            style={
-              !isFullWidthLayout
-                ? ({ "--pdp-gallery-w": `${sty.galleryWidth}%` } as CSSProperties)
+          <ProductIsland
+            island="worthifiedHero"
+            descriptionSummary={descriptionSummary}
+            eyebrow={
+              [product.brand?.name, product.category?.name]
+                .filter(Boolean)
+                .join(" · ") || soldByVendor?.storeName
+            }
+            brandLabel={
+              product.brand?.name ||
+              soldByVendor?.storeName ||
+              tf("product.officialStore", "WORTHIFIED")
+            }
+            category={
+              product.category
+                ? {
+                    name: product.category.name,
+                    slug: product.category.slug,
+                    image: product.category.image || undefined,
+                  }
                 : undefined
             }
-          >
-            {/* Sticky offset tracks the real header height (--storefront-header-height,
-                published by store-header) instead of a hardcoded value that pushed the
-                gallery below the buy box at scroll 0. Pinned from lg, where the
-                two-column layout starts. */}
-            <div
-              className={cn(
-                !isFullWidthLayout &&
-                  !isVerticalLayout &&
-                  pinColumn &&
-                  (bleedTop
-                    ? // Flush under the header while it scrolls, too.
-                      "lg:sticky lg:top-[var(--storefront-header-height,4rem)] lg:self-start"
-                    : "lg:sticky lg:top-[calc(var(--storefront-header-height,4rem)+1.5rem)] lg:self-start"),
-                // Stacked, the gallery runs edge to edge; beside the buy box it
-                // runs out to the left edge only. Negative margins on a stretched
-                // grid item widen it by exactly the inset.
-                bleedLeft &&
-                  (isFullWidthLayout
-                    ? "-mx-[var(--store-content-inset,1rem)]"
-                    : "-mx-[var(--store-content-inset,1rem)] lg:mr-0"),
-                // Larger top hero banner presence with minimal dead gap above gallery
-                bleedTop ? "-mt-3 lg:-mt-5" : "mt-0 lg:mt-0",
-              )}
-            >
-              <ProductIsland island="gallery" layout={galleryInternalLayout} />
-            </div>
-
-            <div
-              className={cn(
-                // Same cap the gallery carries (GALLERY_STACK_CLASS) so the two
-                // read as one centred column while stacked, instead of a label
-                // pinned left and its values flung 400px away at the right edge.
-                !isFullWidthLayout && "mx-auto w-full max-w-xl lg:max-w-none",
-                isVerticalLayout &&
-                  pinColumn &&
-                  "lg:sticky lg:top-[calc(var(--storefront-header-height,4rem)+1.5rem)] lg:self-start",
-              )}
-            >
-              {/* ── Minimal buy box (Figma 774:4992) ──────────────────────────
-                Merchant-ordered rows from the section's "Order" setting.
-                Hairlines are not between every pair of groups: per the Figma
-                they sit ON TOP of the variants block, the cart row, and each
-                accordion row — the heading, price, and info-card runs separate
-                by whitespace alone. */}
-              <div
-                style={
-                  { "--pdp-group-pad": `${sty.groupGap / 2}px` } as CSSProperties
-                }
-              >
-                {minimalRenderedGroups.map(({ keys, rows }, groupIndex) => {
-                  // A group of nothing but accordions renders as one hairline
-                  // list (the Figma's Description / Technical Details run)
-                  // instead of gap-spaced rows.
-                  const accordionsOnly = keys.every(
-                    (key) => key === "description" || key === "details",
-                  );
-                  const desktopOnlyVariants =
-                    keys.length === 1 && keys[0] === "variants";
-                  const groupClassName = cn(
-                    desktopOnlyVariants
-                      ? "hidden xl:flex flex-col py-(--pdp-group-pad) first:pt-0 last:pb-0"
-                      : "flex flex-col py-0.5 lg:py-(--pdp-group-pad) first:pt-0 last:pb-0",
-                    (accordionsOnly ||
-                      keys[0] === "variants" ||
-                      keys[0] === "quantity-cart") &&
-                      "border-0",
-                  );
-                  const isTitleOrPriceGroup =
-                    keys.includes("title") || keys.includes("price");
-                  const groupStyle = {
-                    rowGap: accordionsOnly
-                      ? 0
-                      : isTitleOrPriceGroup
-                        ? 6
-                        : Math.max(10, Math.min(sty.itemGap, 14)),
-                  };
-                  if (
-                    infoCardForPreorder &&
-                    rows.length === 1 &&
-                    rows[0].row === "info-card"
-                  ) {
-                    return (
-                      <ProductIsland
-                        key={`minimal-group-${groupIndex}`}
-                        island="infoCard"
-                        group={{ className: groupClassName, style: groupStyle }}
-                      />
-                    );
+            brand={
+              product.brand?.name
+                ? {
+                    name: product.brand.name,
+                    slug: product.brand.slug,
+                    logo: product.brand.logo || undefined,
                   }
-                  return (
-                    <div
-                      key={`minimal-group-${groupIndex}`}
-                      className={groupClassName}
-                      style={groupStyle}
-                    >
-                      {accordionsOnly ? (
-                        <div
-                          className="space-y-2"
-                          // The hairline colour, scoped to this list.
-                          style={
-                            sty.accordionDivider
-                              ? ({
-                                  "--border": sty.accordionDivider,
-                                } as CSSProperties)
-                              : undefined
-                          }
-                        >
-                          {rows.map(({ key, node }) => (
-                            <Fragment key={key}>{node}</Fragment>
-                          ))}
-                        </div>
-                      ) : (
-                        rows.map(({ key, node }) => (
-                          <Fragment key={key}>{node}</Fragment>
-                        ))
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+                : undefined
+            }
+            vendorName={soldByVendor?.storeName}
+            vendorSlug={soldByVendor?.slug}
+            vendorLogo={soldByVendor?.logo || undefined}
+            protectionRow={protectionRow}
+            headerTrail={[
+              { label: t("common.home"), href: "/" },
+              ...(product.category
+                ? [
+                    {
+                      label: product.category.name,
+                      href: `/categories/${product.category.slug}`,
+                    },
+                  ]
+                : []),
+              ...(product.brand?.name
+                ? [
+                    {
+                      label: product.brand.name,
+                      href: `/brands/${encodeURIComponent(product.brand.slug)}`,
+                    },
+                  ]
+                : []),
+              { label: product.name },
+            ]}
+          />
 
           <section className="pb-2 pt-1 lg:py-4">
             {vis.sectionTabs ? (

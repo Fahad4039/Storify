@@ -6,6 +6,8 @@ import { resolveLocalizedSetting, LEGACY_SEARCH_PLACEHOLDERS } from "@/lib/i18n/
 import Link from "@/components/language/link";
 import {
   ShoppingCart,
+  ShoppingBag,
+  X,
   Search,
   User,
   LayoutDashboard,
@@ -2705,51 +2707,208 @@ function StoreHeaderBar({
         } as CSSProperties}
       >
         <header
-          className="relative w-full border-0 bg-transparent shadow-none backdrop-blur-none [&_button]:cursor-pointer"
+          data-worthified-header="true"
+          className="mx-auto mt-2.5 flex h-[56px] w-[min(1380px,calc(100%-clamp(18px,4vw,48px)))] items-center justify-between rounded-[20px] border border-white/80 bg-[#fafaf8]/82 px-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.045)] backdrop-blur-[22px] sm:mt-3.5 sm:h-[62px] sm:rounded-[24px] sm:px-5 dark:border-white/15 dark:bg-zinc-900/82 [&_button]:cursor-pointer"
         >
-          <div className="mx-auto flex w-full max-w-[540px] items-center justify-center px-4 pb-3 pt-4 sm:pb-4 sm:pt-5">
-            {isProductPage && mobileProductContextHeader ? (
-              <div className="flex min-w-0 w-full items-center justify-center">
-                <MobileHeaderBreadcrumb
-                  items={resolvedBreadcrumbs}
-                  isProductPage={isProductPage}
-                  productContext={productHeaderContext}
-                  enableProductContext={mobileProductContextHeader}
-                  websiteLogoUrl={currentLogoUrl}
-                  websiteLogoAlt={headerLogoAlt || brandName}
-                  headerVisible={mobileHeaderVisible}
-                  cycleIntervalMs={10_000}
-                />
-              </div>
+          {/* Left: Brand (worthified. style) */}
+          <Link
+            href={`/${locale}`}
+            aria-label={headerLogoAlt || brandName}
+            className="flex shrink-0 items-center gap-0.5 text-[clamp(17px,1.6vw,20px)] font-extrabold tracking-[-0.07em] text-[#111211] transition-opacity hover:opacity-85 dark:text-white"
+          >
+            {currentLogoUrl ? (
+              <AppImage
+                src={currentLogoUrl}
+                alt={headerLogoAlt || brandName}
+                width={150}
+                height={34}
+                className="h-7 w-auto max-w-[150px] object-contain sm:h-8"
+                priority
+                loading="eager"
+                fetchPriority="high"
+              />
             ) : (
-              <Link
-                href={`/${locale}`}
-                aria-label={headerLogoAlt || brandName}
-                className="inline-flex items-center justify-center text-center transition-opacity hover:opacity-85"
-              >
-                {currentLogoUrl ? (
-                  <AppImage
-                    src={currentLogoUrl}
-                    alt={headerLogoAlt || brandName}
-                    width={200}
-                    height={48}
-                    className="h-10 w-auto max-w-[200px] object-contain sm:h-11"
-                    priority
-                    loading="eager"
-                    fetchPriority="high"
-                  />
-                ) : (
-                  <ElectronicsSectionHeading
-                    title={brandName}
-                    as="span"
-                    className="text-center"
-                  />
-                )}
+              <>
+                <span>{brandName.toLowerCase()}</span>
+                <span className="font-normal text-[#7f9683]">.</span>
+              </>
+            )}
+          </Link>
+
+          {/* Center: Clean Minimal Desktop Navigation */}
+          <nav
+            aria-label="Main navigation"
+            className="hidden items-center gap-6 text-[13px] font-medium text-[#565b57] dark:text-zinc-300 md:flex lg:gap-7"
+          >
+            <Link href={`/${locale}/products`} className="py-1.5 transition-colors hover:text-[#111211] dark:hover:text-white">
+              {t.has("nav.products") ? t("nav.products") : "Shop"}
+            </Link>
+            <Link href={`/${locale}/categories`} className="py-1.5 transition-colors hover:text-[#111211] dark:hover:text-white">
+              {t.has("nav.categories") ? t("nav.categories") : "Categories"}
+            </Link>
+            <Link href={`/${locale}/brands`} className="py-1.5 transition-colors hover:text-[#111211] dark:hover:text-white">
+              {t.has("nav.brands") ? t("nav.brands") : "Brands"}
+            </Link>
+            {isProductPage ? (
+              <a href="#reviews" className="py-1.5 transition-colors hover:text-[#111211] dark:hover:text-white">
+                {t.has("product.reviews") ? t("product.reviews") : "Reviews"}
+              </a>
+            ) : (
+              <Link href={`/${locale}/track-order`} className="py-1.5 transition-colors hover:text-[#111211] dark:hover:text-white">
+                {t.has("nav.trackOrder") ? t("nav.trackOrder") : "Track Order"}
               </Link>
             )}
+          </nav>
+
+          {/* Right: Circular Glass Icon Buttons (Search, Wishlist, Bag, Mobile Menu) */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              aria-label={t.has("common.search") ? t("common.search") : "Search"}
+              className="relative grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-[#111211] transition hover:-translate-y-0.5 hover:border-black/25 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100 sm:h-[38px] sm:w-[38px]"
+            >
+              {mobileSearchOpen ? (
+                <X className="h-[15px] w-[15px]" strokeWidth={1.9} />
+              ) : (
+                <Search className="h-[15px] w-[15px]" strokeWidth={1.9} />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWishlistPopupOpen(true)}
+              aria-label={t.has("common.wishlist") ? t("common.wishlist") : "Wishlist"}
+              className="relative grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-[#111211] transition hover:-translate-y-0.5 hover:border-black/25 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100 sm:h-[38px] sm:w-[38px]"
+            >
+              <Heart
+                className={cn(
+                  "h-[15px] w-[15px]",
+                  wishlistItems.length > 0 && "fill-[#141815] stroke-[#141815] dark:fill-white dark:stroke-white",
+                )}
+                strokeWidth={1.9}
+              />
+              {wishlistItems.length > 0 ? (
+                <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#141815] px-1 text-[10px] font-bold text-white dark:bg-white dark:text-[#141815]">
+                  {wishlistItems.length > 99 ? "99+" : wishlistItems.length}
+                </span>
+              ) : null}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              aria-label={t.has("common.openCart") ? t("common.openCart") : "Open bag"}
+              className="relative grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-[#111211] transition hover:-translate-y-0.5 hover:border-black/25 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100 sm:h-[38px] sm:w-[38px]"
+            >
+              <CartCount size={15}>
+                <ShoppingBag className="h-[15px] w-[15px]" strokeWidth={1.9} />
+              </CartCount>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsOpen(!isOpen)}
+              aria-label={t.has("common.menu") ? t("common.menu") : "Menu"}
+              className="relative grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-[#111211] transition hover:-translate-y-0.5 hover:border-black/25 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100 md:hidden"
+            >
+              {isOpen ? (
+                <X className="h-[15px] w-[15px]" strokeWidth={1.9} />
+              ) : (
+                <Menu className="h-[15px] w-[15px]" strokeWidth={1.9} />
+              )}
+            </button>
           </div>
 
-          {/* Separate Real-time Notifications & Wishlist Popups (kept mounted cleanly) */}
+          {/* Inline Glass Search Bar Overlay */}
+          {mobileSearchOpen ? (
+            <div className="fixed inset-x-3 top-[74px] z-50 mx-auto max-w-[640px] rounded-[22px] border border-black/10 bg-white/95 p-3 shadow-[0_24px_60px_rgba(0,0,0,0.16)] backdrop-blur-xl dark:border-white/15 dark:bg-zinc-900/95">
+              <MobileHeaderSearchInput
+                locale={locale}
+                placeholders={[t.has("common.searchProducts") ? t("common.searchProducts") : "Search products..."]}
+                query={mobileSearchQuery}
+                onQueryChange={setMobileSearchQuery}
+                onClose={() => {
+                  setMobileSearchOpen(false);
+                  setMobileSearchQuery("");
+                }}
+                onSubmitQuery={(trimmed) => {
+                  setMobileSearchOpen(false);
+                  router.push(`/products?search=${encodeURIComponent(trimmed)}`);
+                }}
+              />
+              <MobileHeaderSearchPopup
+                open={mobileSearchOpen && mobileSearchQuery.trim().length > 0}
+                locale={locale}
+                query={mobileSearchQuery}
+                surfaceStyle={{}}
+                surfaceClassName="mt-2 rounded-2xl border border-black/10 bg-white/95 dark:border-white/15 dark:bg-zinc-900/95"
+                glassy={true}
+                bgOpacity={95}
+                onClose={() => setMobileSearchOpen(false)}
+                onSelectQuery={(term) => {
+                  setMobileSearchOpen(false);
+                  router.push(`/products?search=${encodeURIComponent(term)}`);
+                }}
+              />
+            </div>
+          ) : null}
+
+          {/* Floating Mobile Nav Drawer (.mobilenav) */}
+          {isOpen ? (
+            <nav
+              aria-label="Mobile navigation"
+              className="fixed inset-x-3 top-[72px] z-50 flex flex-col gap-0.5 rounded-[22px] border border-black/10 bg-white/97 p-3 shadow-[0_32px_80px_rgba(0,0,0,0.20)] backdrop-blur-xl dark:border-white/15 dark:bg-zinc-900/97 md:hidden"
+            >
+              <Link
+                href={`/${locale}`}
+                onClick={() => setIsOpen(false)}
+                className="rounded-xl px-3.5 py-3 text-sm font-semibold text-[#111211] hover:bg-[#f4f4f2] dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {t.has("common.home") ? t("common.home") : "Home"}
+              </Link>
+              <Link
+                href={`/${locale}/products`}
+                onClick={() => setIsOpen(false)}
+                className="rounded-xl px-3.5 py-3 text-sm font-semibold text-[#111211] hover:bg-[#f4f4f2] dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {t.has("nav.products") ? t("nav.products") : "Shop All"}
+              </Link>
+              <Link
+                href={`/${locale}/categories`}
+                onClick={() => setIsOpen(false)}
+                className="rounded-xl px-3.5 py-3 text-sm font-semibold text-[#111211] hover:bg-[#f4f4f2] dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {t.has("nav.categories") ? t("nav.categories") : "Categories"}
+              </Link>
+              <Link
+                href={`/${locale}/brands`}
+                onClick={() => setIsOpen(false)}
+                className="rounded-xl px-3.5 py-3 text-sm font-semibold text-[#111211] hover:bg-[#f4f4f2] dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {t.has("nav.brands") ? t("nav.brands") : "Brands"}
+              </Link>
+              <Link
+                href={`/${locale}/track-order`}
+                onClick={() => setIsOpen(false)}
+                className="rounded-xl px-3.5 py-3 text-sm font-semibold text-[#111211] hover:bg-[#f4f4f2] dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {t.has("nav.trackOrder") ? t("nav.trackOrder") : "Track Order"}
+              </Link>
+              <Link
+                href={`/${locale}/account`}
+                onClick={() => setIsOpen(false)}
+                className="rounded-xl px-3.5 py-3 text-sm font-semibold text-[#111211] hover:bg-[#f4f4f2] dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {t.has("common.account") ? t("common.account") : "My Account"}
+              </Link>
+            </nav>
+          ) : null}
+
+          {/* Mounted Drawers & Popups */}
+          {cartDrawerMounted ? (
+            <CartDrawer open={isCartOpen} onOpenChange={setIsCartOpen} />
+          ) : null}
           <NotificationsPopupSheet
             open={notificationsPopupOpen}
             onOpenChange={setNotificationsPopupOpen}
